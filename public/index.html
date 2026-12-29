@@ -101,9 +101,15 @@
       <p id="modetext"></p>
       <h3 id="who"></h3>
       <div id="about"></div>
-      <div id="go"><p id="wait"></p><button id="start" class="big">Start the fight</button><button id="leave">Leave</button></div>
+      <div id="go"><p id="peek" hidden></p><p id="wait" role="status"></p><button id="start" class="big">Start the fight</button><button id="ready" class="big" type="button" hidden></button><button id="chatopen" type="button" aria-controls="chat">Chat</button><button id="leave">Leave</button></div>
     </div>
   </div>
+</section>
+
+<section id="chat" aria-labelledby="chathead" hidden>
+  <div id="chattop"><h3 id="chathead">Chat</h3><button id="chatclose" type="button">Close</button></div>
+  <ol id="chatlog" role="log" tabindex="0" aria-labelledby="chathead"></ol>
+  <form id="chatform"><input id="chattext" maxlength="120" placeholder="Say something" aria-label="Message" autocomplete="off" enterkeyhint="send"><button>Send</button></form>
 </section>
 
 <div id="hud" hidden>

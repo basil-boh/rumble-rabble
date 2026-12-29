@@ -39,7 +39,7 @@ function wholeBody(v, cls) { // head to toe, weapon included, as large as the ca
   for (let y = 0; y < 420; y += 2) for (let x = 0; x < 700; x += 2) if (px[(y * 700 + x) * 4 + 3] > 60) { l = Math.min(l, x); r = Math.max(r, x + 2); t = Math.min(t, y); b = Math.max(b, y + 2); }
   v.width = 320; v.height = 240; const w = r - l, h = b - t, k = Math.min(304 / w, 224 / h, 1); v.getContext('2d').drawImage(big, l, t, w, h, (320 - w * k) / 2, 233 - h * k, w * k, h * k);
 }
-const grow = () => document.documentElement.style.setProperty('--z', Math.max(1, Math.min(1.7, innerWidth / 1200, innerHeight / 850)).toFixed(3)); // menus fill bigger screens
+const grow = () => { const z = Math.max(1, Math.min(1.7, innerWidth / 1200, innerHeight / 850)); document.documentElement.style.setProperty('--z', z.toFixed(3)); document.documentElement.classList.toggle('wide', innerWidth / z >= 1330); }; // menus fill bigger screens
 addEventListener('resize', grow); grow();
 $('quick').onclick = () => connect({ t: 'quick', mode: want });
 async function countPlayers() {
@@ -50,10 +50,11 @@ countPlayers(); setInterval(countPlayers, 5000);
 $('code').value = (new URLSearchParams(location.search).get('lobby') || '').toUpperCase().slice(0, 4);
 if ($('code').value) $('home').classList.add('invited'); // arrived through a friend's link
 const show = (id) => { for (const k of ['home', 'lobby', 'account', 'board', 'report']) $(k).hidden = k !== id; };
+const el = (tag, cls, ...kids) => { const o = document.createElement(tag); o.className = cls; o.append(...kids); return o; };
 let counted = '';
 setup(show);
 const send = (o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
-function leave(text = '') { const w = ws; ws = null; w?.close(); $('report').hidden = true; S = null; lob = null; song(); show('home'); $('hud').hidden = true; menu(false); $('msg').textContent = text; history.replaceState(null, '', '/'); }
+function leave(text = '') { const w = ws; ws = null; w?.close(); $('report').hidden = true; S = null; lob = null; chatting = false; song(); show('home'); placeChat(); $('hud').hidden = true; menu(false); $('msg').textContent = text; history.replaceState(null, '', '/'); }
 
 function sound() { // browsers only allow sound after a click or a key press
   if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); bus = ac.createGain(); bus.connect(ac.destination); loadVoice(); }
@@ -65,7 +66,7 @@ for (const r of document.querySelectorAll('.music input')) { r.value = load('mus
 setVolume(load('music', 50) / 100);
 function connect(first) {
   sound();
-  save('name', $('name').value.trim()); $('msg').textContent = 'Connecting…';
+  save('name', $('name').value.trim()); $('chatlog').replaceChildren(); $('chattext').value = ''; peek(); $('msg').textContent = 'Connecting…';
   ws?.close();
   const w = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
   w.onopen = () => w.send(JSON.stringify({ ...first, name: $('name').value }));
@@ -73,7 +74,7 @@ function connect(first) {
   w.onmessage = (e) => {
     if (ws !== w) return;
     const m = JSON.parse(e.data);
-    if (m.err) leave(m.err); else if (m.lobby) onLobby(m.lobby); else if ('counted' in m) counted = m.counted ? 'Your win is on the leaderboard.' : 'This match counted for the leaderboard.'; else onState(m);
+    if (m.err) leave(m.err); else if (m.chat) hear(m.chat); else if (m.lobby) onLobby(m.lobby); else if ('counted' in m) counted = m.counted ? 'Your win is on the leaderboard.' : 'This match counted for the leaderboard.'; else onState(m);
   };
 }
 $('create').onclick = () => connect({ t: 'create' });
@@ -134,7 +135,7 @@ function honours({ rows, mode }) {
   rows.forEach((r, k) => give(k, 'Good sport', `${plural(r.kills, 'kill')} and ${n(r.dealt)} damage`)); return { mvp, titles };
 }
 function report({ last: t, row }) {
-  const el = (tag, cls, ...kids) => { const o = document.createElement(tag); o.className = cls; o.append(...kids); return o; }, team = MODES[t.mode].coop, unit = { hill: 'Points', souls: 'Souls', giant: 'Points' }[t.mode], most = Math.max(1, ...t.rows.map((r) => r.dealt)), all = t.rows.reduce((n, r) => n + r.dealt, 0) || 1;
+  const team = MODES[t.mode].coop, unit = { hill: 'Points', souls: 'Souls', giant: 'Points' }[t.mode], most = Math.max(1, ...t.rows.map((r) => r.dealt)), all = t.rows.reduce((n, r) => n + r.dealt, 0) || 1;
   $('r-title').textContent = team ? (t.team ? 'Victory!' : 'Defeat') : t.winner === row ? 'You won!' : `${t.rows[t.winner].name} won`;
   $('r-sub').textContent = `${MODES[t.mode].name}, ${MAPS[t.map].name}, ${Math.floor(t.secs / 60)}:${String(t.secs % 60).padStart(2, '0')}. ${counted}`.trim();
   $('r-score').textContent = unit || ''; $('r-score').hidden = !unit;
@@ -172,10 +173,40 @@ $('towatch').onclick = () => { send({ t: 'watch' }); menu(false); };
 // Spectators follow one fighter at a time.
 function look(step) { if (!S) return; cam.follow = (Math.max(0, cam.follow) + step + S.f.length) % S.f.length; hud(); }
 $('prev').onclick = () => { look(-1); $('prev').blur(); }; $('next').onclick = () => { look(1); $('next').blur(); };
+// ---------- lobby chat ----------
+// On a wide screen the chat is a third column. Otherwise it is a panel that opens over the lobby.
+let unread = 0, chatting = false;
+const isWide = () => document.documentElement.classList.contains('wide');
+function placeChat() {
+  const wide = isWide(), on = !!lob && !lob.open, home = wide ? $('cols') : document.body, c = $('chat');
+  if (c.parentElement !== home) home.append(c); c.classList.toggle('card', !wide);
+  $('lobby').classList.toggle('chatty', wide && on); c.hidden = !on || (!wide && (!chatting || $('lobby').hidden)); $('chatopen').hidden = !on || wide;
+  if (!c.hidden) { peek(); $('chatlog').scrollTop = 1e6; }
+}
+function peek(line) { // the newest message, while the chat is closed
+  unread = line ? unread + 1 : 0; $('peek').hidden = !line; if (line) $('peek').replaceChildren(el('b', '', line.by + ': '), line.text);
+  $('chatopen').textContent = unread ? `Chat (${unread})` : 'Chat'; $('chatopen').classList.toggle('new', !!unread);
+}
+function hear(lines) {
+  const log = $('chatlog'), low = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  for (const l of lines) {
+    log.append(l.by ? el('li', l.you ? 'you' : '', el('b', '', l.by), l.text) : el('li', 'news', l.text));
+    if (l.by && !l.you) { if ($('chat').hidden) peek(l); if (lines.length === 1 && !S) chime(660); }
+  }
+  while (log.children.length > 80) log.firstChild.remove(); if (low) log.scrollTop = 1e6;
+}
+function chime(...notes) { if (!ac || muted) return; notes.forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.12; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.32); }); }
+$('chatform').onsubmit = (e) => { e.preventDefault(); const t = $('chattext'); if (t.value.trim()) send({ t: 'say', text: t.value }); t.value = ''; t.focus(); };
+$('chatopen').onclick = () => { chatting = true; placeChat(); $('chattext').focus(); };
+$('chatclose').onclick = () => { chatting = false; placeChat(); $('chatopen').focus(); };
+$('ready').onclick = () => { if (lob) send({ t: 'ready', on: !lob.members[lob.you].ready }); };
+addEventListener('resize', placeChat);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && chatting && !isWide() && !$('chat').hidden) $('chatclose').click(); });
+let allSet = false;
 function onLobby(l) {
   const was = lob; lob = l;
   history.replaceState(null, '', l.open ? '/' : '?lobby=' + l.code); startsAt = performance.now() + l.starts * 1000;
-  if (l.playing) { if (!was?.playing) { S = null; me = -1; $('report').hidden = true; counted = ''; cam.follow = -1; seq = 0; pending = []; off = []; resetDraw(); show(''); } document.activeElement?.blur?.(); return; }
+  if (l.playing) { if (!was?.playing) { S = null; me = -1; $('report').hidden = true; counted = ''; cam.follow = -1; seq = 0; pending = []; off = []; resetDraw(); show(''); } document.activeElement?.blur?.(); chatting = false; placeChat(); return; }
   S = null; song(); $('hud').hidden = true; menu(false); const fresh = l.last && was?.playing && l.last.id !== seen; if (!fresh && $('report').hidden) show('lobby');
   if (!was) { const c = +load('cls', -1); if (CLASSES[c] && c !== l.members[l.you].cls) send({ t: 'class', cls: c }); }
   const host = l.you === 0 && !l.open, local = ['localhost', '127.0.0.1'].includes(location.hostname), mine = l.members[l.you].cls;
@@ -190,14 +221,20 @@ function onLobby(l) {
   $('slots').replaceChildren(...Array.from({ length: MAX }, (_, i) => {
     const li = document.createElement('li'), m = l.members[i], s = document.createElement('small');
     if (!m) { li.className = 'empty'; li.textContent = l.open ? 'Waiting…' : l.fill ? 'Bot' : 'Empty'; return li; }
-    s.textContent = [CLASSES[m.cls].name, m.wins && `${m.wins} win${m.wins > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+    const state = l.open ? '' : i === 0 ? 'Host' : m.ready ? '\u2713' : 'Choosing\u2026'; if (state && i && m.ready) li.className = 'ready';
+    s.textContent = [state.startsWith('C') ? state : state === '\u2713' ? `\u2713 ${CLASSES[m.cls].name}` : [state, CLASSES[m.cls].name].filter(Boolean).join(', '), m.wins && `${m.wins} win${m.wins > 1 ? 's' : ''}`].filter(Boolean).join(', ');
     li.append(`${flag(m.country)} ${m.name}${i === l.you ? ' (you)' : ''}`.trim(), s); return li;
   }));
   $('fill').checked = l.fill; $('level').value = l.level; $('fill').disabled = $('level').disabled = !host;
   Object.keys(MODES).forEach((k, i) => { const b = $('modes').children[i]; b.setAttribute('aria-pressed', k === l.mode); b.disabled = !host; });
   const team = MODES[l.mode].coop; $('modetext').textContent = MODES[l.mode].text; $('modename').textContent = MODES[l.mode].name; $('modetag').textContent = tagOf(l.mode); for (const b of $('terrains').children) { b.setAttribute('aria-pressed', b.dataset.map === l.terrain); b.disabled = !host; } $('hostnote').textContent = host ? '' : 'The host picks the mode and terrain'; $('modetag').className = team ? 'team' : ''; $('leveltext').textContent = team ? 'Monsters' : 'Bot skill';
   $('start').hidden = l.open ? l.members.length > 1 : !host; $('start').disabled = !l.fill && l.members.length < 2 && !team;
-  if (!l.open) $('wait').textContent = host ? ($('start').disabled ? 'You need at least two fighters.' : '') : `Waiting for ${l.members[0].name} to start.`;
+  const others = l.members.slice(1), late = others.filter((m) => !m.ready), set = others.length > 0 && !late.length, my = l.members[l.you];
+  $('ready').hidden = l.open || host; $('ready').textContent = my.ready ? '\u2713 Confirmed' : `Confirm ${CLASSES[mine].name}`; $('ready').setAttribute('aria-pressed', my.ready);
+  if (host && late.length) $('start').textContent = 'Start anyway'; $('start').classList.toggle('early', host && late.length > 0);
+  if (!l.open) $('wait').textContent = host ? ($('start').disabled ? 'You need at least two fighters.' : set ? 'Everyone is ready!' : late.length ? `Waiting for ${late.map((m) => m.name).join(', ')} to confirm.` : '')
+    : my.ready ? `Waiting for ${l.members[0].name} to start.` : `Happy with your pick? Let ${l.members[0].name} know.`;
+  if (host && set && !allSet) chime(523, 784); allSet = set; placeChat();
 }
 
 // ---------- input ----------

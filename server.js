@@ -60,21 +60,27 @@ function matchmake(want, pid) {
 class Room {
   constructor(open = false, mode = 'ffa') {
     this.open = open; this.any = false; this.wait = PUBLIC_WAIT; // open rooms are online matches: no host, they start by themselves
-    this.code = newCode(); this.members = []; this.level = open ? 1 : 0; this.mode = mode; this.fill = true; this.terrain = 'random'; this.s = null; rooms.set(this.code, this);
+    this.code = newCode(); this.members = []; this.level = open ? 1 : 0; this.mode = mode; this.fill = true; this.terrain = 'random'; this.s = null; this.chat = []; rooms.set(this.code, this);
   }
 
   // In team modes bots are your teammates, so they play well whatever the difficulty.
   botLevel() { return MODES[this.mode].coop ? 2 : this.level; }
   join(ws, name, account) {
-    const m = { ws, name, account, pid: account?.id, cls: this.free(this.members.length), row: -1, wins: 0, f: null, q: [], ack: 0, seen: Date.now() };
-    this.members.push(m);
+    const m = { ws, name, account, pid: account?.id, cls: this.free(this.members.length), row: -1, wins: 0, f: null, q: [], ack: 0, seen: Date.now(), ready: false, said: [] };
+    this.members.push(m); if (this.chat.length) send(ws, { chat: this.chat });
     if (this.open) {
       this.wait = this.members.length >= MAX ? Math.min(this.wait, 5) : Math.max(this.wait, 8);
       const b = this.spare(); // match already running: take over from a bot
       if (b) { Object.assign(b, { name: this.title(m), level: -1, in: noInput() }); m.f = b; if (m.pid) this.ledger.enter(m.pid, this.s.tick); }
     }
-    this.lobby();
+    this.lobby(); this.say(null, `${this.title(m)} joined`);
     return m;
+  }
+  // Lobby chat, for private lobbies only: strangers in online matches cannot write to each other. Lines without a name are news.
+  say(m, text) {
+    if (this.open) return;
+    const line = { by: m ? this.title(m) : '', text }; this.chat.push(line); this.chat = this.chat.slice(-40);
+    for (const o of this.members) send(o.ws, { chat: [{ ...line, you: o === m || undefined }] });
   }
   // Everyone in a lobby plays a different fighter.
   taken(cls, me) { return this.members.some((m) => m !== me && m.cls === cls); }
@@ -99,17 +105,17 @@ class Room {
   }
   spare() { return this.s && this.s.phase !== 'over' ? this.s.f.find((p) => p.level >= 0) : null; }
   leave(m) {
-    this.members = this.members.filter((x) => x !== m);
+    const name = this.title(m); this.members = this.members.filter((x) => x !== m);
     this.drop(m); // a bot finishes the fight for them
-    if (!this.members.length) rooms.delete(this.code); else this.lobby();
+    if (!this.members.length) rooms.delete(this.code); else { this.lobby(); this.say(null, `${name} left`); }
   }
   lobby() {
-    const members = this.members.map((m) => ({ name: this.title(m), cls: m.cls, wins: m.wins, country: m.account?.country || undefined, signed: !!m.pid }));
+    const members = this.members.map((m) => ({ name: this.title(m), cls: m.cls, wins: m.wins, country: m.account?.country || undefined, signed: !!m.pid, ready: m.ready }));
     this.members.forEach((m, you) => send(m.ws, { lobby: { code: this.code, members, you, level: this.level, mode: this.mode, fill: this.fill, terrain: this.terrain, last: this.s ? undefined : this.last, row: m.row, playing: !!this.s, open: this.open, starts: Math.ceil(this.wait), lan: this.open ? '' : lan()[0] || '' } }));
   }
   start() {
     if (this.s || (!this.fill && this.members.length < 2 && !MODES[this.mode].coop)) return;
-    const f = this.members.map((m) => { m.q = []; m.ack = 0; m.seen = Date.now(); return (m.f = makeFighter(this.title(m), m.cls)); });
+    const f = this.members.map((m) => { m.q = []; m.ack = 0; m.seen = Date.now(); m.ready = false; return (m.f = makeFighter(this.title(m), m.cls)); });
     this.ledger = new Ledger(); this.match = randomUUID(); for (const m of this.members) if (m.pid) this.ledger.enter(m.pid, 0);
     const names = BOT_NAMES.filter((n) => !f.some((p) => p.name === n)).sort(() => Math.random() - 0.5);
     while (this.fill && f.length < MAX) f.push(makeFighter(names.pop(), rarest(f), this.botLevel()));
@@ -165,7 +171,12 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'in') { if (me.f && me.q.length < 60 && Number.isInteger(m.b) && Number.isInteger(m.seq) && Number.isFinite(m.a) && Number.isFinite(m.d) && Number.isFinite(m.g)) me.seen = Date.now(), me.q.push({ b: m.b & 8191, g: m.g % 7, a: m.a % 7, d: Math.max(0, Math.min(2000, m.d)), seq: m.seq }); }
     else if (m.t === 'watch') { if (room.s) room.drop(me); } // a bot plays on, they look on
     else if (room.s) return;
-    else if (m.t === 'class' && Number.isInteger(m.cls) && CLASSES[m.cls]) { if (!room.taken(m.cls, me)) me.cls = m.cls; room.lobby(); }
+    else if (m.t === 'class' && Number.isInteger(m.cls) && CLASSES[m.cls]) { if (m.cls !== me.cls && !room.taken(m.cls, me)) { me.cls = m.cls; me.ready = false; } room.lobby(); }
+    else if (m.t === 'ready' && !room.open && typeof m.on === 'boolean') { me.ready = m.on; room.lobby(); } // tells the host they have settled on a fighter
+    else if (m.t === 'say' && typeof m.text === 'string') {
+      const text = m.text.replace(/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/gu, ' ').trim().slice(0, 120), now = Date.now();
+      me.said = me.said.filter((t) => now - t < 8000); if (text && me.said.length < 6) { me.said.push(now); room.say(me, text); } // at most 6 lines in 8 seconds
+    }
     else if (m.t === 'opts' && host) { if ([0, 1, 2, 3].includes(m.level)) room.level = m.level; if (Object.hasOwn(MODES, m.mode)) room.mode = m.mode; if (m.terrain === 'random' || Object.hasOwn(MAPS, m.terrain)) room.terrain = m.terrain; if (typeof m.fill === 'boolean') room.fill = m.fill; room.lobby(); }
     else if (m.t === 'start' && (host || (room.open && room.members.length === 1))) room.start();
   });

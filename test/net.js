@@ -6,7 +6,7 @@ const port = 3980, srv = spawn('node', ['server.js'], { env: { ...process.env, P
 const wait = (n) => new Promise((r) => setTimeout(r, n));
 const conn = (msg) => new Promise((res) => {
   const ws = new WebSocket(`ws://localhost:${port}`), c = { ws, send: (o) => ws.send(JSON.stringify(o)) };
-  ws.on('message', (d) => { const m = JSON.parse(d); if (m.lobby) c.lobby = m.lobby; if (m.err) c.err = m.err; if (m.s) c.game = m; });
+  ws.on('message', (d) => { const m = JSON.parse(d); if (m.lobby) c.lobby = m.lobby; if (m.err) c.err = m.err; if (m.chat) (c.chat ??= []).push(...m.chat); if (m.s) c.game = m; });
   ws.on('open', async () => { c.send(msg); await wait(60); res(c); });
 });
 const b0 = () => watched.game.s.f; let watched;
@@ -17,6 +17,12 @@ try {
   for (let i = 1; i < 5; i++) all.push(await conn({ t: 'join', code: code.toLowerCase(), name: 'P' + i }));
   assert.equal(a.lobby.members.length, 5);
   all[2].send({ t: 'class', cls: 9 }); all[2].send({ t: 'class', cls: 99 }); await wait(60); assert.equal(a.lobby.members[2].cls, 9); all[3].send({ t: 'class', cls: 9 }); await wait(60); assert.notEqual(a.lobby.members[3].cls, 9, 'no two players share a fighter'); assert.equal(new Set(a.lobby.members.map((m) => m.cls)).size, 5);
+  // Confirming a fighter, and lobby chat.
+  all[2].send({ t: 'ready', on: true }); all[3].send({ t: 'ready', on: 'x' }); await wait(60); assert.deepEqual(a.lobby.members.map((m) => m.ready), [false, false, true, false, false]);
+  all[2].send({ t: 'class', cls: 9 }); await wait(60); assert(a.lobby.members[2].ready, 'same fighter, still ready'); all[2].send({ t: 'class', cls: 12 }); await wait(60); assert(!a.lobby.members[2].ready, 'a new fighter must be confirmed again'); all[2].send({ t: 'ready', on: true });
+  all[1].send({ t: 'say', text: '  hi <b>\n\u202e there ' }); all[1].send({ t: 'say', text: '   ' }); all[1].send({ t: 'say', text: 5 }); await wait(60); const said = (c) => c.chat.filter((l) => l.by);
+  assert.deepEqual(said(a), [{ by: 'P1', text: 'hi <b>   there' }]); assert.equal(said(all[1])[0].you, true); assert(all[4].chat.some((l) => l.text === 'P3 joined'), 'late arrivals see what was said');
+  for (let i = 0; i < 20; i++) all[2].send({ t: 'say', text: 'x'.repeat(200) }); await wait(80); assert.equal(said(a).length, 7, 'no flooding'); assert.equal(said(a)[6].text.length, 120);
   assert.match((await conn({ t: 'join', code, name: 'x' })).err, /full/);
   assert.match((await conn({ t: 'join', code: '????', name: 'x' })).err, /No lobby/);
   all[1].send({ t: 'start' }); await wait(60); assert(!a.lobby.playing, 'only the host can start');
@@ -24,7 +30,7 @@ try {
   a.ws.send('junk'); a.ws.send('null'); a.send({ t: 'in', b: 'x' }); a.send({ t: 'in', b: 1, seq: 1, a: 'x', d: null });
   all[1].send({ t: 'opts', mode: 'boss' }); a.send({ t: 'opts', mode: 'constructor' }); await wait(60); assert.equal(a.lobby.mode, 'ffa', 'only the host picks, and only real modes');
   a.send({ t: 'opts', mode: 'crystal' }); await wait(60); assert.equal(a.lobby.mode, 'crystal');
-  watched = a; a.send({ t: 'start' }); await wait(200); assert(a.game.s.crystal.hp > 0);
+  watched = a; a.send({ t: 'start' }); await wait(200); assert(a.game.s.crystal.hp > 0); assert(a.lobby.members.every((m) => !m.ready), 'everyone confirms again next time');
   assert.equal(a.game.s.f.length, 5); assert.equal(a.game.s.f.filter((f) => f.level >= 0).length, 1);
   assert.equal(new Set(all.slice(0, 4).map((c) => c.game.you)).size, 4);
   // Joining a lobby mid-match means watching; giving up your fighter hands it to a bot.
@@ -38,6 +44,7 @@ try {
   const q1 = await conn({ t: 'quick', mode: 'hill', name: 'Q1' }), q2 = await conn({ t: 'quick', mode: 'any', name: 'Q2' }), q3 = await conn({ t: 'quick', mode: 'boss', name: 'Q3' });
   assert.equal(q1.lobby.code, q2.lobby.code); assert.notEqual(q1.lobby.code, q3.lobby.code); assert.notEqual(q1.lobby.code, code, 'never put into a private lobby'); assert.equal(q1.lobby.members.length, 2); assert.equal(q1.lobby.lan, '');
   assert.equal((await (await fetch(`http://localhost:${port}/status`)).json()).players, 3);
+  q1.send({ t: 'say', text: 'hey' }); q1.send({ t: 'ready', on: true }); await wait(60); assert(!q2.chat && !q2.lobby.members[0].ready, 'no chat between strangers');
   q1.send({ t: 'opts', mode: 'ffa', level: 3 }); q1.send({ t: 'start' }); await wait(80); assert.equal(q1.lobby.mode, 'hill'); assert.equal(q1.lobby.level, 1); assert(!q1.lobby.playing, 'one of several cannot start it');
   q3.send({ t: 'start' }); await wait(150); assert(q3.lobby.playing, 'alone you can start with bots');
   const late = await conn({ t: 'quick', mode: 'boss', name: 'Late' }); await wait(120);
