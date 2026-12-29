@@ -314,20 +314,7 @@ const HEROES = [
       put('M-12 -12L-8 -12L-8 12L-12 12ZM12 -12L8 -12L8 12L12 12Z', '#e8b93f', 2.2); put('M-8 -9Q0 -7 0 0Q0 7 -8 9ZM8 -9Q0 -7 0 0Q0 7 8 9Z', '#d8f4ff', 1.8); put('M-8 -5Q-3 -4 -1 0Q-3 4 -8 5Z', '#ffb84a', 0); const u = (t * 1.5) % 1; dot(-1 + u * 7, 0, 1.2, '#ffb84a'); put('M8 -3L5 0L8 3Z', '#ffb84a', 0); g.restore(); g.save(); g.translate(52, 5); g.rotate(t * 1.3); for (const a of [0, 2.09, 4.19]) { g.save(); g.rotate(a); put('M0 -22l2 3l3 1l-3 1l-2 3l-2 -3l-3 -1l3 -1Z', '#ffe9a8', 1.2); g.restore(); } g.restore();
     },
   },
-  { // Monk: shaved head with a topknot, saffron robe over one shoulder, big prayer beads
-    back({ t, fl }) { live(`M-11 -16Q${-24 + fl * 2} ${-14 + Math.sin(t * 6) * 3} ${-31 + fl * 2} ${-5 + Math.sin(t * 6 + 1) * 4}L${-25 + fl * 2} ${1 + Math.sin(t * 6 + 1) * 4}Q-18 -6 -9 -9Z`, '#c2412d', 2.6); },
-    body({ fl }) {
-      tone(TORSO, '#e0a06c', '#b67443'); tone('M-14 -33L-2 -36L16 -13L16 -7Q0 -1 -16 -7Z', '#f39a2b', '#c26c14'); stroke('M-12 -28L10 -9M-13 -20L0 -9', '#c26c14', 2); stroke('M8 -30Q11 -26 9 -22', '#b67443', 1.8);
-      live(`M-15 -10L15 -10L${17 + fl} -1L${6 + fl} -4L${fl} 1L${-6 + fl} -4L${-17 + fl} -1Z`, '#f39a2b', 2.6); put('M-16 -14L16 -14L16 -8L-16 -8Z', '#c2412d', 2.2); live(`M5 -9L10 -9L${13 + fl} 3L${7 + fl} 2Z`, '#c2412d', 2); for (let k = 0; k < 9; k++) { const a = 0.15 + k * 0.35; dot(Math.cos(a) * 13, -33 + Math.sin(a) * 12, 3.1, k === 4 ? '#e8b93f' : '#7a3f22', 1.7); }
-    },
-    head({ back }) {
-      dot(-3, -65, 6, '#2c2226', 2.6); stroke('M-7 -60.5L2 -60.5', '#c2412d', 3.4); tone(HEAD, '#e0a06c', '#b67443'); dot(-13, -43, 3.6, '#d08c58', 2); if (back) { put('M-8 -60Q0 -64 7 -60L4 -52L-5 -52Z', '#2c2226', 0); return; }
-      stroke('M-9 -54Q-3 -58 2 -58', '#f3c497', 2.4); eyes('#6a4322', 1.6); stroke('M-1 -51L5 -49.8M9.5 -49.8L15 -51.5', '#2c2226', 3.4); stroke('M3 -36Q8 -34.5 12 -37', '#7a3f22', 2.2); put('M4 -32.5Q7 -31 10 -33L8 -24L6 -24Z', '#2c2226', 1.6); for (const x of [4, 8]) dot(x, -55.5, 1.1, '#c2412d');
-    },
-    weapon({ p, t }) {
-      const q = p.swing > 0 ? Math.sin((1 - p.swing / 0.22) * Math.PI) : 0; for (const s of [-1, 1]) { g.save(); g.translate(0, s * 9 + 1); const lead = p.combo % 2 === (s > 0 ? 1 : 0), x = 17 + (lead ? Math.abs(q) * 24 : 0); arm(x, 0, '#e0a06c', '#c2412d', '#f3e4c8'); stroke(`M${x - 3} -4L${x - 1} 4M${x + 1} -5L${x + 3} 4`, '#cdb68c', 1.5); if (lead && q) { dot(x + 7, 0, 7, '#ffd35c80'); } else if (p.cd[1] <= 0) dot(x, 0, 7.5 + Math.sin(t * 6), '#ffd35c38'); g.restore(); }
-    },
-  },
+  { whole: monk }, // the Monk has a stance of his own, so he is drawn all at once
   { // Jester: two-tone motley, belled cap, white-painted grin
     back({ fl }) { live(`M-14 -34L0 -34L${-2 + fl} -4L${-11 + fl} 3L${-14 + fl} -5L${-22 + fl} 0Z`, '#5b2a86'); live(`M0 -34L14 -34L${22 + fl} 0L${14 + fl} -5L${9 + fl} 3L${-2 + fl} -4Z`, '#1f8f8a'); },
     body() {
@@ -379,6 +366,40 @@ function bear(p, t, st) {
   g.save(); g.translate(30, -46 + w); g.rotate(q * 0.25); for (const x of [-11, 9]) { dot(x, -17, 6.5, f, 2.8); dot(x, -17, 3, '#d99a72'); } tone('M-20 -4Q-20 -21 0 -21Q19 -20 20 -4Q19 13 1 13Q-18 13 -20 -4Z', f, d, 3.2); tone('M2 -4Q14 -9 24 -2Q27 7 17 10Q5 12 1 5Z', '#d9b083', '#b0855a', 2.6); put('M16 -7Q24 -8 25 -2Q21 2 16 -1Z', INK, 1.5);
   put(`M4 6L20 5L${17} ${9 + q * 7}L7 ${9 + q * 6}Z`, '#6e1f16', 2); put('M7 6L10 6L8.5 11ZM15 6L18 5.6L17 10.5Z', '#fff', 1); for (const x of [-4, 9]) { dot(x, -8, 3, '#c8f58a', 1.8); dot(x + 0.8, -8, 1.3, INK); } stroke('M-9 -14L-1 -11.5M13 -13.5L6 -11.5', INK, 2.8); g.restore();
   if (q > 0) { g.save(); g.translate(34 + q * 22, -26 - q * 8); tone('M-14 -8L4 -9Q13 -4 11 5Q4 11 -14 8Z', f, d, 3); for (const y of [-6, 0, 6]) put(`M9 ${y - 2}L20 ${y}L9 ${y + 2}Z`, '#f3ead6', 1.6); g.restore(); }
+}
+
+// The Monk: an old kung fu master with a long white beard, wide trousers, heavy prayer beads and glowing wrapped fists.
+function monk({ p, t, st, fl, back }, a) {
+  const q = p.swing > 0 ? Math.sin((1 - p.swing / 0.22) * Math.PI) : 0, near = p.combo % 2 === 1, way = Math.atan2(Math.sin(a), Math.abs(Math.cos(a))), kick = p.dash > 0, sway = Math.sin(t * 3) * 1.2 + fl * 0.8;
+  const skin = '#d99a66', shade = '#ad6d3f', robe = '#f2a02e', fold = '#c8741a', red = '#a8322a', dark = '#741f1c';
+  if (kick) { g.translate(0, -10); g.rotate(-0.42); }
+  const leg = (x, k) => { // puffed trousers tied at the ankle, cloth shoes
+    g.save(); g.translate(x + (kick ? -4 : st * k * 0.5), kick ? -4 : -Math.max(0, st * k) * 0.6);
+    tone('M-6 -6L6 -6L7 -1Q13 0 12 4L-6 4Z', '#2f3440', '#1c2029', 2.6, 2, -2); stroke('M-5 -5L6 -5', '#f4ead2', 3);
+    tone('M-9 -21L9 -21Q17 -11 8 -6L-7 -6Q-16 -11 -9 -21Z', red, dark, 3); stroke('M-3 -17Q-6 -12 -3 -8M4 -17Q7 -12 4 -8', dark, 1.8); g.restore();
+  };
+  const fist = (x, y, hx, hy, on) => { // shoulder, resting hand, whether this one is punching
+    const r = on ? q : 0, ex = hx + (x + Math.cos(way) * 46 - hx) * r, ey = hy + (y + 2 + Math.sin(way) * 44 - hy) * r, mx = (x + ex) / 2 + 1, my = (y + ey) / 2 + 6 * (1 - r), d = Math.atan2(ey - my, ex - mx);
+    dot(ex, ey, 10 + Math.sin(t * 6 + x) * 0.8 + r * 5, r ? '#ffd35c90' : '#ffd35c48'); g.lineCap = 'round';
+    live(`M${x} ${y}L${mx} ${my}L${ex} ${ey}`, null, 12, INK); live(`M${mx} ${my}L${ex} ${ey}`, null, 7, skin); live(`M${x} ${y}L${mx} ${my}`, null, 14, INK); live(`M${x} ${y}L${mx} ${my}`, null, 9, robe);
+    g.save(); g.translate(ex, ey); g.rotate(d); put('M-9 -5L-4 -5L-4 5L-9 5Z', red, 2); dot(0, 0, 6.6, '#f7ecd2', 2.6); stroke('M-3 -5L-1 5M1.5 -5.5L3.5 5', '#cbb588', 1.6); g.restore();
+  };
+  live(`M-12 -18Q${-25 + fl * 2} ${-20 + Math.sin(t * 6) * 3} ${-35 + fl * 2} ${-10 + Math.sin(t * 6 + 1) * 4}L${-30 + fl * 2} ${-3 + Math.sin(t * 6 + 1) * 4}Q-20 -10 -10 -11Z`, '#d9483b', 2.6);
+  if (back) fist(12, -30, 22, -36, !near); leg(-10, -1); if (!back) fist(12, -30, 28, -33, !near);
+  if (kick) { dot(45, -12, 15, '#ffd35c70'); live('M6 -14L30 -12', null, 19, INK); live('M6 -14L30 -12', null, 13.5, red); put('M34 -19L39 -19L39 -5L34 -5Z', '#f4ead2', 2.2); tone('M39 -29Q47 -30 48 -22L48 -4L39 -4Z', '#3c4352', '#1c2029', 2.6); } else leg(10, 1);
+  tone('M-19 -33Q0 -41 19 -33L15 -13L-15 -13Z', robe, fold, 3.2); if (!back) { put('M-9 -37L4 -18L9 -18L16 -34L9 -36L5 -25L-3 -38Z', '#f4ead2', 2); stroke('M-14 -27L-6 -17M13 -26L11 -18', fold, 2); } else stroke('M-8 -32L-5 -17M8 -32L5 -17', fold, 2);
+  put('M-17 -18L17 -18L17 -11L-17 -11Z', '#d9483b', 2.6); live(`M6 -14L12 -14L${15 + fl} 0L${8 + fl} -1Z`, '#d9483b', 2.2); put('M4 -19L12 -19L12 -10L4 -10Z', '#f0c75a', 2);
+  for (let k = 0; k < 9; k++) { const b = back ? -0.2 - k * 0.345 : 0.05 + k * 0.38; dot(Math.cos(b) * 15.5, (back ? -33 : -35) + Math.sin(b) * (back ? 5 : 13), 3.7, k === 4 && !back ? '#f0c75a' : '#6d3a22', 1.9); }
+  g.save(); g.translate(0, -3);
+  dot(-14, -45, 4, shade, 2.4); tone(HEAD, skin, shade, 3.2);
+  if (back) { stroke('M-9 -56Q-3 -59 3 -58', '#f0c08f', 2.6); live(`M-12 -34Q${-1} -28 13 -34L10 -30L${sway} -26L-9 -30Z`, '#f3f1ea', 2); }
+  else {
+    stroke('M-9 -54Q-4 -58 2 -58', '#f0c08f', 2.6); for (const x of [0, 4.2, 8.4]) for (const y of [-56.5, -53.5]) dot(x, y, 0.95, '#8f4a2b');
+    eyes('#5b3a1e', 0.6); live(`M-12 -41Q-6 -36 2 -38Q9 -40 15 -38Q17 -30 ${12 + sway * 0.5} -22L${7 + sway} -9L${2 + sway * 0.7} -20Q-10 -26 -12 -41Z`, '#f7f5ee', 2.6); live(`M1 -31Q${3 + sway * 0.4} -24 ${6 + sway * 0.8} -17M9 -31Q${10 + sway * 0.4} -25 ${8 + sway * 0.8} -18`, null, 1.8, '#c9c6b8');
+    put('M7 -39Q1 -40 -5 -33Q2 -33 7.5 -36Q13 -33 18 -34Q14 -40 7 -39Z', '#ffffff', 2); put('M-5 -50Q0 -54 7 -49L6 -46.5Q0 -49 -8 -45ZM9 -49Q14 -53 21 -47Q15 -49 9.5 -46.5Z', '#ffffff', 1.8);
+  }
+  g.restore();
+  fist(-13, -27, 17, -19, near);
 }
 
 // The Golem: a mossy boulder that crawls on its huge fists, with short back legs.

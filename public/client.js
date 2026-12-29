@@ -107,6 +107,21 @@ let startsAt = 0;
 setInterval(() => { nextUp(); if (lob?.open && !lob.playing) $('wait').textContent = `Match starts in ${Math.max(0, Math.ceil((startsAt - performance.now()) / 1000))}. Pick your fighter.`; }, 200);
 // How the last match went: a damage chart with the other numbers beside it.
 let seen = '';
+// One MVP, then a title for everyone else. Nobody gets a title someone else has earned more.
+function honours({ rows, mode }) {
+  const max = (k) => Math.max(1, ...rows.map((r) => r[k])), worth = (r) => (MODES[mode].coop ? 0 : 2 * r.score / max('score')) + 1.5 * r.dealt / max('dealt') + r.kills / max('kills') - 0.5 * r.deaths / max('deaths');
+  const mvp = rows.reduce((a, r, i) => (worth(r) > worth(rows[a]) ? i : a), 0), got = new Set([mvp]), titles = [], most = (f) => rows.reduce((a, r, i) => (f(r) > f(rows[a]) ? i : a), 0);
+  const give = (i, name, why, ok = true) => { if (ok && !got.has(i)) { got.add(i); titles.push([i, name, why]); } }, n = (v) => v.toLocaleString('en');
+  let i = most((r) => r.best); give(i, 'Unstoppable', `${rows[i].best} kills in a row`, rows[i].best > 2);
+  i = most((r) => r.dealt); give(i, 'Heavy hitter', `${n(rows[i].dealt)} damage, the most`, rows[i].dealt > 0);
+  i = most((r) => r.taken); give(i, 'Punching bag', `Took ${n(rows[i].taken)} damage`, rows[i].taken > 0);
+  i = most((r) => r.score); give(i, mode === 'souls' ? 'Soul collector' : 'Point machine', `${rows[i].score} scored, the most`, ['souls', 'hill', 'giant'].includes(mode) && rows[i].score > 0);
+  i = most((r) => r.deaths); give(i, 'Frequent flyer', `Went down ${rows[i].deaths} times`, rows[i].deaths > 1);
+  i = most((r) => -r.deaths); give(i, 'Slippery', rows[i].deaths ? `Went down only ${rows[i].deaths === 1 ? 'once' : rows[i].deaths + ' times'}` : 'Never went down');
+  i = most((r) => r.dealt / (r.taken + 50)); give(i, 'Sharp shooter', 'Dealt far more than they took', rows[i].dealt > rows[i].taken);
+  i = most((r) => -r.dealt); give(i, 'Peacekeeper', `Only ${n(rows[i].dealt)} damage`);
+  rows.forEach((r, k) => give(k, 'Good sport', `${plural(r.kills, 'kill')} and ${n(r.dealt)} damage`)); return { mvp, titles };
+}
 function report({ last: t, row }) {
   const el = (tag, cls, ...kids) => { const o = document.createElement(tag); o.className = cls; o.append(...kids); return o; }, team = MODES[t.mode].coop, unit = { hill: 'Points', souls: 'Souls', giant: 'Points' }[t.mode], most = Math.max(1, ...t.rows.map((r) => r.dealt)), all = t.rows.reduce((n, r) => n + r.dealt, 0) || 1;
   $('r-title').textContent = team ? (t.team ? 'Victory!' : 'Defeat') : t.winner === row ? 'You won!' : `${t.rows[t.winner].name} won`;
@@ -116,8 +131,9 @@ function report({ last: t, row }) {
     const face = document.createElement('canvas'); wholeBody(face, r.cls); const bar = el('i', ''), track = el('div', 'track', bar, el('b', '', r.dealt.toLocaleString('en'))); bar.style.width = 74 * r.dealt / most + '%'; track.title = `${Math.round(r.dealt / all * 100)}% of all the damage`;
     const n = (v) => el('td', 'num', v.toLocaleString('en')), name = el('b', '', r.name); return el('tr', i === row ? 'you' : '', el('td', 'who', el('div', '', face, el('span', '', name, el('small', '', [CLASSES[r.cls].name, i === row ? 'you' : r.bot && 'bot', !team && i === t.winner && 'winner'].filter(Boolean).join(', '))))), el('td', 'dmg', track), n(r.kills), n(r.deaths), ...(unit ? [n(r.score)] : []), n(r.taken));
   }));
-  const top = (k) => t.rows.reduce((a, b) => (b[k] > a[k] ? b : a)), tank = top('taken'), run = top('best'), per = t.rows.reduce((a, b) => (b.kills / Math.max(1, b.deaths) > a.kills / Math.max(1, a.deaths) ? b : a));
-  $('r-best').replaceChildren(...[tank.taken && ['Took the most hits', tank.name], run.best > 1 && ['Longest streak', `${run.name}, ${run.best} in a row`], per.kills && ['Best kills to deaths', `${per.name}, ${per.kills} to ${per.deaths}`]].filter(Boolean).map(([k, v]) => el('li', '', el('small', '', k), el('b', '', v))));
+  const { mvp, titles } = honours(t), m = t.rows[mvp], face = $('r-face'); wholeBody(face, m.cls); $('r-mvp').textContent = m.name + (mvp === row ? ' (you)' : '');
+  $('r-why').textContent = [plural(m.kills, 'kill'), `${m.dealt.toLocaleString('en')} damage`, t.mode === 'souls' ? plural(m.score, 'soul') : unit && plural(m.score, 'point')].filter(Boolean).join(', ');
+  $('r-best').replaceChildren(...titles.map(([i, name, why]) => el('li', i === row ? 'you' : '', el('b', '', name), el('span', '', t.rows[i].name), el('small', '', why))));
   $('report').hidden = false; nextUp(); $('r-close').focus();
 }
 const nextUp = () => { $('r-next').textContent = lob?.open && !$('report').hidden ? `Next match in ${Math.max(0, Math.ceil((startsAt - performance.now()) / 1000))}` : ''; };
