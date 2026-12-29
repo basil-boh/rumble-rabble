@@ -4,7 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { WebSocketServer } from 'ws';
+import { randomUUID } from 'node:crypto';
 import { cleanName } from './names.js';
+import { openDb } from './db.js';
+import { makeAccounts, sameSite, Ledger } from './accounts.js';
 import { makeFighter, makeState, step, MAX, CLASSES, noInput } from './public/sim.js';
 import { bot, BOT_NAMES } from './public/bots.js';
 import { MODES } from './public/modes.js';
@@ -12,11 +15,14 @@ import { MAPS } from './public/map.js';
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_WAIT = +(process.env.PUBLIC_WAIT || 15), MAX_ROOMS = 300; // seconds an online match waits for more players
+if (process.env.TEST_SECONDS) for (const m of Object.values(MODES)) m.time = +process.env.TEST_SECONDS; // short matches for the tests
+const accounts = makeAccounts(await openDb().catch((e) => { console.error('No accounts, the database did not open:', e.message); return null; }));
 const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', mp3: 'audio/mpeg' };
-const FILES = new Set(['index.html', 'style.css', 'sim.js', 'map.js', 'bots.js', 'draw.js', 'heroes.js', 'beasts.js', 'scenes.js', 'modes.js', 'client.js']);
+const FILES = new Set(['index.html', 'style.css', 'sim.js', 'map.js', 'bots.js', 'draw.js', 'heroes.js', 'beasts.js', 'scenes.js', 'modes.js', 'client.js', 'account.js', 'countries.js']);
 const lan = () => Object.values(os.networkInterfaces()).flat().filter((a) => a.family === 'IPv4' && !a.internal).map((a) => `http://${a.address}:${PORT}`);
 const server = http.createServer(async (req, res) => {
   const f = req.url.split('?')[0].slice(1) || 'index.html';
+  if (f.startsWith('api/')) { await accounts.handle(req, res); return; }
   if (f === 'status') { // how many people are in online matches, for the menu
     let players = 0; for (const r of rooms.values()) if (r.open) players += r.members.length;
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ players })); return;
@@ -44,8 +50,8 @@ function rarest(f) {
 
 const randomMode = (not) => { const k = Object.keys(MODES).filter((m) => m !== not); return k[Math.floor(Math.random() * k.length)]; };
 // Online: a waiting room first (the fullest), then a running match with a bot to replace, then a new room.
-function matchmake(want) {
-  const any = !Object.hasOwn(MODES, want), ok = [...rooms.values()].filter((r) => r.open && r.members.length < MAX && (any || r.mode === want)).sort((a, b) => b.members.length - a.members.length);
+function matchmake(want, pid) {
+  const any = !Object.hasOwn(MODES, want), ok = [...rooms.values()].filter((r) => r.open && r.members.length < MAX && !(pid && r.members.some((m) => m.pid === pid)) && (any || r.mode === want)).sort((a, b) => b.members.length - a.members.length);
   const r = ok.find((q) => !q.s) ?? ok.find((q) => q.spare()); if (r) return r;
   if (rooms.size >= MAX_ROOMS) return null;
   const n = new Room(true, any ? randomMode() : want); n.any = any; return n;
@@ -59,30 +65,44 @@ class Room {
 
   // In team modes bots are your teammates, so they play well whatever the difficulty.
   botLevel() { return MODES[this.mode].coop ? 2 : this.level; }
-  join(ws, name) {
-    const m = { ws, name, cls: this.members.length % CLASSES.length, wins: 0, f: null, q: [], ack: 0, seen: Date.now() };
+  join(ws, name, account) {
+    const m = { ws, name, account, pid: account?.id, cls: this.members.length % CLASSES.length, wins: 0, f: null, q: [], ack: 0, seen: Date.now() };
     this.members.push(m);
     if (this.open) {
       this.wait = this.members.length >= MAX ? Math.min(this.wait, 5) : Math.max(this.wait, 8);
       const b = this.spare(); // match already running: take over from a bot
-      if (b) { Object.assign(b, { name, level: -1, in: noInput() }); m.f = b; }
+      if (b) { Object.assign(b, { name: this.title(m), level: -1, in: noInput() }); m.f = b; if (m.pid) this.ledger.enter(m.pid, this.s.tick); }
     }
     this.lobby();
     return m;
   }
+  // Players who share a name show their number too, or a count if they are guests.
+  title(m) {
+    const same = this.members.filter((o) => o.name.toLowerCase() === m.name.toLowerCase()); if (same.length < 2) return m.name;
+    return m.account ? `${m.name}#${m.account.tag}` : same.indexOf(m) ? `${m.name} (${same.indexOf(m) + 1})` : m.name;
+  }
+  // Hands a member's fighter to a bot.
+  drop(m) { if (!m.f) return; m.f.level = this.botLevel(); m.f.in = noInput(); m.f = null; if (m.pid) this.ledger.exit(m.pid, this.s.tick); }
+  // Only online matches with two or more signed-in players go on the leaderboard.
+  settle() {
+    const s = this.s, by = (f) => this.members.find((m) => m.f === f)?.pid, list = this.open && this.ledger.finish(s.tick, (s.team === undefined ? [s.f[s.winner]] : s.team ? s.f : []).map(by).filter(Boolean));
+    if (!list) return;
+    accounts.record(this.match, this.mode, list).then(() => { for (const r of list) for (const m of this.members) if (m.pid === r.pid) send(m.ws, { counted: r.won }); }, (e) => console.error('could not save a result:', e.message));
+  }
   spare() { return this.s && this.s.phase !== 'over' ? this.s.f.find((p) => p.level >= 0) : null; }
   leave(m) {
     this.members = this.members.filter((x) => x !== m);
-    if (m.f) { m.f.level = this.botLevel(); m.f.in = noInput(); } // a bot finishes the fight for them
+    this.drop(m); // a bot finishes the fight for them
     if (!this.members.length) rooms.delete(this.code); else this.lobby();
   }
   lobby() {
-    const members = this.members.map((m) => ({ name: m.name, cls: m.cls, wins: m.wins }));
+    const members = this.members.map((m) => ({ name: this.title(m), cls: m.cls, wins: m.wins, country: m.account?.country || undefined, signed: !!m.pid }));
     this.members.forEach((m, you) => send(m.ws, { lobby: { code: this.code, members, you, level: this.level, mode: this.mode, fill: this.fill, terrain: this.terrain, playing: !!this.s, open: this.open, starts: Math.ceil(this.wait), lan: this.open ? '' : lan()[0] || '' } }));
   }
   start() {
     if (this.s || (!this.fill && this.members.length < 2 && !MODES[this.mode].coop)) return;
-    const f = this.members.map((m) => { m.q = []; m.ack = 0; m.seen = Date.now(); return (m.f = makeFighter(m.name, m.cls)); });
+    const f = this.members.map((m) => { m.q = []; m.ack = 0; m.seen = Date.now(); return (m.f = makeFighter(this.title(m), m.cls)); });
+    this.ledger = new Ledger(); this.match = randomUUID(); for (const m of this.members) if (m.pid) this.ledger.enter(m.pid, 0);
     const names = BOT_NAMES.filter((n) => !f.some((p) => p.name === n)).sort(() => Math.random() - 0.5);
     while (this.fill && f.length < MAX) f.push(makeFighter(names.pop(), rarest(f), this.botLevel()));
     f.sort(() => Math.random() - 0.5);
@@ -103,7 +123,7 @@ class Room {
     }
     s.f.forEach((f, i) => { if (f.level >= 0) f.in = bot(s, i, this.mem[i]); });
     step(s); this.ev.push(...s.ev);
-    if (s.phase === 'over' && !this.over++) for (const m of this.members) if (m.f && (s.team || m.f === s.f[s.winner])) m.wins++;
+    if (s.phase === 'over' && !this.over++) { for (const m of this.members) if (m.f && (s.team || m.f === s.f[s.winner])) m.wins++; this.settle(); }
     if (this.over > 60 * 7) { this.s = null; this.members.forEach((m) => { m.f = null; }); this.wait = PUBLIC_WAIT; if (this.any) this.mode = randomMode(this.mode); this.lobby(); return; }
     if (++this.n % 2) return;
     const body = JSON.stringify({ ...s, ev: this.ev }, (k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v));
@@ -116,24 +136,26 @@ const wss = new WebSocketServer({ server, maxPayload: 1024, perMessageDeflate: {
 // Drop connections that died without saying so, such as a phone that lost signal.
 setInterval(() => { for (const ws of wss.clients) { if (ws.quiet) { ws.terminate(); continue; } ws.quiet = true; ws.ping(); } }, 20000);
 process.on('SIGTERM', () => process.exit(0));
-wss.on('connection', (ws) => {
-  let room = null, me = null;
+wss.on('connection', (ws, req) => {
+  let room = null, me = null, busy = false;
   ws.on('error', () => {}); ws.on('pong', () => { ws.quiet = false; });
-  ws.on('message', (raw) => {
+  ws.on('message', async (raw) => {
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== 'object') return;
     if (!room) {
-      if (!['create', 'join', 'quick'].includes(m.t)) return;
-      const r = m.t === 'quick' ? matchmake(String(m.mode)) : m.t === 'join' ? rooms.get(String(m.code || '').toUpperCase().trim()) : rooms.size < MAX_ROOMS ? new Room() : null;
+      if (busy || !['create', 'join', 'quick'].includes(m.t)) return;
+      busy = true; const account = sameSite(req) ? await accounts.who(req).catch(() => null) : null; busy = false; if (ws.readyState !== 1) return;
+      const r = m.t === 'quick' ? matchmake(String(m.mode), account?.id) : m.t === 'join' ? rooms.get(String(m.code || '').toUpperCase().trim()) : rooms.size < MAX_ROOMS ? new Room() : null;
       if (!r && m.t !== 'join') { send(ws, { err: 'The server is full right now. Try again in a few minutes.' }); return; }
       if (!r) { send(ws, { err: 'No lobby with that code. Check it with your friend.' }); return; }
       if (r.members.length >= MAX) { send(ws, { err: 'That lobby is full (5 players).' }); return; }
-      room = r; me = r.join(ws, cleanName(m.name));
+      room = r; me = r.join(ws, account?.name ?? cleanName(m.name), account);
       return;
     }
     const host = !room.open && room.members[0] === me;
     if (m.t === 'in') { if (me.f && me.q.length < 60 && Number.isInteger(m.b) && Number.isInteger(m.seq) && Number.isFinite(m.a) && Number.isFinite(m.d) && Number.isFinite(m.g)) me.seen = Date.now(), me.q.push({ b: m.b & 8191, g: m.g % 7, a: m.a % 7, d: Math.max(0, Math.min(2000, m.d)), seq: m.seq }); }
+    else if (m.t === 'watch') { if (room.s) room.drop(me); } // a bot plays on, they look on
     else if (room.s) return;
     else if (m.t === 'class' && Number.isInteger(m.cls) && CLASSES[m.cls]) { me.cls = m.cls; room.lobby(); }
     else if (m.t === 'opts' && host) { if ([0, 1, 2, 3].includes(m.level)) room.level = m.level; if (Object.hasOwn(MODES, m.mode)) room.mode = m.mode; if (m.terrain === 'random' || Object.hasOwn(MAPS, m.terrain)) room.terrain = m.terrain; if (typeof m.fill === 'boolean') room.fill = m.fill; room.lobby(); }

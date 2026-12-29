@@ -12,7 +12,7 @@
 
 <main id="home" class="card">
   <canvas id="heroes" width="1720" height="300" role="img" aria-label="The eighteen fighters"></canvas>
-  <div id="top"><h1>Rumble Rabble</h1><label>Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false"></label></div>
+  <div id="top"><h1>Rumble Rabble</h1><div id="who-am-i"><button id="toboard" type="button" hidden>Leaderboard</button><button id="mine" type="button" hidden></button><span id="guest"><button id="signin" type="button" hidden>Sign in</button><label>Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false"></label></span></div></div>
   <div id="ways">
     <section id="online">
       <h2>Play online</h2>
@@ -35,8 +35,53 @@
   <p id="msg" role="status"></p>
 </main>
 
+<section id="account" class="card" aria-labelledby="a-title" hidden>
+  <div id="a-tabs" role="group" aria-label="Account"><button type="button" data-part="in">Sign in</button><button type="button" data-part="up">New account</button></div>
+  <h2 id="a-title"></h2>
+  <form id="a-in">
+    <label>Name and number <input name="name" placeholder="phoenix#4821" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label>Password <input name="password" type="password" maxlength="128" autocomplete="current-password" required></label>
+    <button class="big">Sign in</button><button type="button" id="a-forgot" class="plain">Forgot your password?</button>
+  </form>
+  <form id="a-up" hidden>
+    <label>Name <input name="name" minlength="2" maxlength="12" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+    <small>Names can be shared. You also get your own number, like #4821.</small>
+    <label>Password <input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label><small>At least 8 characters.</small>
+    <label>Country <select name="country"></select></label><small>Shown next to your name for everyone to see.</small>
+    <button class="big">Create account</button>
+  </form>
+  <form id="a-lost" hidden>
+    <label>Name and number <input name="name" placeholder="phoenix#4821" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label>Recovery code <input name="code" placeholder="ABCD-EFGH-JKLM" maxlength="20" autocomplete="off" spellcheck="false" required></label>
+    <label>New password <input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+    <button class="big">Change password</button>
+  </form>
+  <div id="a-code" hidden>
+    <p>You sign in with <b id="a-full"></b> and your password.</p>
+    <p>If you forget the password, this recovery code is the only way back in. It is shown just once.</p>
+    <output id="a-secret"></output>
+    <button type="button" id="a-copy">Copy both</button><button type="button" id="a-saved" class="big">I saved it</button>
+  </div>
+  <div id="a-me" hidden>
+    <label>Country <select id="a-country"></select></label><small>You can change it once a week, or hide it any time.</small>
+    <button type="button" id="a-out">Sign out</button>
+    <details id="a-gone"><summary>Delete account</summary><form id="a-gone-form"><p>This removes your name and all your wins for good.</p><label>Password <input name="password" type="password" maxlength="128" autocomplete="current-password" required></label><button>Delete my account</button></form></details>
+  </div>
+  <p id="a-say" role="alert"></p>
+  <button type="button" id="a-close" class="plain">Back</button>
+</section>
+
+<section id="board" class="card" aria-labelledby="b-title" hidden>
+  <header><h2 id="b-title">Leaderboard</h2><button type="button" id="b-close">Back</button></header>
+  <div id="b-modes" role="group" aria-label="Game mode"></div>
+  <div id="b-bar"><div id="b-when" role="group" aria-label="Period"><button type="button" data-when="all">All time</button><button type="button" data-when="month">This month</button></div><label>Players from <select id="b-country"></select></label></div>
+  <p id="b-note"></p>
+  <div id="b-list"><table><thead id="b-head"><tr><th>Rank</th><th>Player</th><th class="num">Wins</th><th class="num">Win rate</th></tr></thead><tbody id="b-rows"></tbody></table><p id="b-empty" role="status"></p></div>
+  <footer><div><b id="b-you"></b><small>Only online matches with at least two signed-in players count.</small></div><button type="button" id="b-signin" hidden>Sign in or join</button></footer>
+</section>
+
 <section id="lobby" class="card" hidden>
-  <header><div><small id="ltitle">Lobby code</small><h2 id="lcode"></h2></div><p id="invite"></p></header>
+  <header><div><small id="ltitle">Lobby code</small><h2 id="lcode"></h2></div><div id="invite"><small id="invitetext" role="status"></small><button id="copy" type="button">Copy invite link</button></div></header>
   <div id="cols">
     <div id="left">
       <div id="modebox"><h3>Game mode <small id="hostnote"></small></h3><div id="modes" class="picks" role="group" aria-label="Game mode"></div><h3>Terrain</h3><div id="terrains" role="group" aria-label="Terrain"></div></div>
@@ -65,8 +110,17 @@
   <ol id="scores"></ol><div id="clock"></div><div id="goal" hidden><i></i><span></span></div><ul id="feed"></ul><div id="slain"></div>
   <div id="stick" hidden><i></i></div>
   <div id="bar"><div id="hp"><i></i><span></span></div><div id="skills"></div></div>
+  <button id="menu" type="button">Menu</button>
+  <div id="watch" hidden><button id="prev" type="button" aria-label="Previous player">&#9664;</button><div><b id="watched"></b><small id="watchtip"></small></div><button id="next" type="button" aria-label="Next player">&#9654;</button></div>
   <div id="note"></div><div id="offer" hidden></div>
 </div>
+<section id="pause" class="card" role="dialog" aria-modal="true" aria-labelledby="pausehead" hidden>
+  <h2 id="pausehead">Leave the match?</h2>
+  <p id="pausetext"></p>
+  <button id="resume" class="big">Keep playing</button>
+  <button id="towatch">Stop playing and watch</button>
+  <button id="quit">Leave match</button>
+</section>
 <script type="module" src="/client.js"></script>
 </body>
 </html>

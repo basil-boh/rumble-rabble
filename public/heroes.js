@@ -1,4 +1,5 @@
 // Character art. Everyone is drawn facing right with their feet at 0,0; the caller flips the canvas.
+import { CLASSES } from './sim.js';
 const INK = '#1d2a2b', TAU = Math.PI * 2;
 let g;
 const cache = new Map();
@@ -360,19 +361,7 @@ const HEROES = [
       const q = p.swing > 0 ? Math.sin((1 - p.swing / 0.22) * Math.PI) * 38 : 0; g.translate(q, 0); stroke('M-30 4L62 4', INK, 8.5); stroke('M-30 4L62 4', '#a8713d', 4.6); live(`M46 7Q${44 + Math.sin(t * 6) * 3} 18 38 23L50 17L53 7Z`, '#4aa3dc', 2); put('M56 -3L62 -3L62 11L56 11Z', '#f3c54b', 2.2); put('M61 -5L70 -9L94 4L70 17L61 13Z', '#eef4f8', 2.8); stroke('M64 4L87 4', '#9fb0bb', 2.2); arm(14 - q * 0.4, 4, '#e8eef3', '#f3c54b', '#f6cfa8'); dot(34 - q * 0.2, 4, 5.2, '#f6cfa8', 2.3);
     },
   },
-  { // Golem: stacked mossy boulders with a glowing core and rune eyes
-    back() { tone('M-24 -50Q-14 -64 0 -60Q18 -64 25 -48L22 -20Q0 -12 -22 -20Z', '#7c8189', '#565b64'); put('M-20 -53Q-12 -64 -2 -60Q-4 -52 -12 -51Q-15 -47 -20 -53Z', '#6fa045', 2); for (const [x, y] of [[-14, -61], [-7, -65]]) { stroke(`M${x} ${y}l-1 -6`, '#4c7a2e', 2); dot(x - 1, y - 8, 2.4, '#ff9fc0', 1.3); } },
-    body({ t }) {
-      tone('M-21 -40Q0 -49 22 -40L20 -10Q10 -1 0 -3Q-12 -1 -20 -10Z', '#9aa0a8', '#6b717a', 3.4); stroke('M-19 -27L-9 -24L-6 -14L-12 -5M19 -30L11 -25L13 -14M9 -4L6 -10', '#565b64', 2.4); const b = 0.5 + Math.sin(t * 3) * 0.5; dot(1, -22, 8.5, '#3b4048', 2.6); dot(1, -22, 5 + b, '#ff9a3c'); dot(1, -22, 2.6 + b * 0.6, '#ffe9a8'); stroke('M1 -31L1 -35M-8 -22L-12 -21M10 -22L14 -23M1 -13L0 -9', '#ffb35c', 2);
-      put('M-21 -39Q-15 -45 -7 -44Q-8 -37 -15 -36Q-18 -33 -21 -39Z', '#6fa045', 1.8);
-    },
-    head({ back }) {
-      g.save(); g.translate(4, 0); tone('M-14 -40L-16 -54L-8 -64L8 -65L17 -55L15 -40L6 -35L-7 -35Z', '#aab0b8', '#757b85', 3.2); put('M-15 -55L-8 -65L8 -66L14 -59Q8 -56 4 -60Q0 -55 -5 -59Q-10 -53 -15 -55Z', '#7fb84a', 2.2); if (!back) { put('M-6 -53L15 -53L14 -45L-5 -45Z', '#2c3037', 2); for (const x of [0, 10]) { g.fillStyle = '#ffb35c'; g.fillRect(x - 2.6, -51.5, 5.2, 5); g.fillStyle = '#fff0c4'; g.fillRect(x - 1, -50, 2.2, 2.2); } stroke('M-1 -40L4 -41L8 -40L12 -41', '#3b4048', 2.6); stroke('M-12 -48L-9 -43', '#757b85', 2); } else stroke('M-6 -56L-2 -48L-5 -40', '#757b85', 2.4); g.restore();
-    },
-    weapon({ p }) {
-      const q = p.swing > 0 ? Math.sin((1 - p.swing / 0.22) * Math.PI) : 0; for (const s of [-1, 1]) { g.save(); g.translate(0, s * 13); const x = 21 + (p.combo % 2 === (s > 0 ? 1 : 0) ? q * 26 : 0); g.lineCap = 'round'; live(`M-4 0L${x - 6} 1`, null, 17, INK); live(`M-4 0L${x - 6} 1`, null, 11.5, '#868c95'); g.translate(x + 3, 1); tone('M-11 -9L-3 -13L8 -11L13 -2L10 9L-1 12L-11 8Z', '#aab0b8', '#6b717a', 3); stroke('M6 -8L3 -2L8 2', '#6b717a', 2); dot(-4, 0, 2.6, '#ffb35c', 1.4); g.restore(); }
-    },
-  },
+  { whole: golem }, // the Golem crawls, so it is drawn all at once
 ];
 const BOOTS = [['#6b4626', '#43290f', '#b8863b'], ['#33385e', '#20243f', '#f3ead6'], ['#3d2d68', '#281c48', '#efe9d8'], ['#5a2f22', '#38191f', '#ff8a2a'], ['#dfeefa', '#9ab6cc', '#7fe0ff'], ['#7a4d28', '#4f2f14', '#4c8a57'], ['#dde5ea', '#97a6b1', '#e8b93f'], ['#332e4e', '#1d1930', '#c92f58'], ['#7a4d28', '#4f2f14', '#ffc93c'], ['#8a5a33', '#543320', '#d9d4df'], ['#3a2a30', '#21161b', '#e8b93f'], ['#33283d', '#17111d', '#c22643'], ['#7a5230', '#523318', '#7fb84a'], ['#232d63', '#151b40', '#e8b93f'], ['#e0a06c', '#b67443', '#c2412d'], ['#8a3fc4', '#5b2a86', '#ffd35c'], ['#e8eef3', '#a4b4c1', '#f3c54b'], ['#868c95', '#5d636c', '#6fa045']];
 
@@ -392,13 +381,36 @@ function bear(p, t, st) {
   if (q > 0) { g.save(); g.translate(34 + q * 22, -26 - q * 8); tone('M-14 -8L4 -9Q13 -4 11 5Q4 11 -14 8Z', f, d, 3); for (const y of [-6, 0, 6]) put(`M9 ${y - 2}L20 ${y}L9 ${y + 2}Z`, '#f3ead6', 1.6); g.restore(); }
 }
 
+// The Golem: a mossy boulder that crawls on its huge fists, with short back legs.
+function golem({ p, t, st }, a) {
+  const q = p.swing > 0 ? Math.sin((1 - p.swing / 0.22) * Math.PI) : 0, w = Math.sin(t * 2.4) * 0.8, near = p.combo % 2 === 1, way = Math.atan2(Math.sin(a), Math.abs(Math.cos(a)));
+  if (p.dash > 0) { // rolling along as a ball
+    g.save(); g.translate(0, -27); g.rotate(t * 20); tone('M-27 -6L-19 -22L-2 -28L18 -21L28 -4L22 17L5 27L-15 23L-26 10Z', '#9aa0a8', '#6b717a', 3.4); put('M-19 -22L-2 -28L18 -21Q10 -14 3 -18Q-4 -11 -11 -16Q-17 -14 -19 -22Z', '#7fb84a', 2.2); stroke('M-14 0L-4 6L-6 16M10 -4L16 6L10 14', '#565b64', 2.6); dot(1, 1, 6, '#ff9a3c', 2.6); g.restore(); return;
+  }
+  const leg = (x, k, c, d) => { g.save(); g.translate(x + st * k * 0.6, -Math.max(0, st * k) * 0.5); tone('M-9 -18L8 -18L11 -1L5 2L-9 2L-12 -3Z', c, d, 3); stroke('M-6 1L-6 -3M0 1L0 -3', d, 2); g.restore(); };
+  const fist = (x, y, k, c, d, on) => { // shoulder, step phase, colours, whether this one is punching
+    const r = on ? q : 0, hx = (x + 13 + st * k) * (1 - r) + (x + Math.cos(way) * 47) * r, hy = (-10 - Math.max(0, st * k) * 0.9) * (1 - r) + (y + 10 + Math.sin(way) * 36) * r;
+    const ex = (x + hx) / 2 + 7 * (1 - r), ey = (y + hy) / 2 - 2; g.lineCap = 'round'; live(`M${x} ${y}L${ex} ${ey}L${hx} ${hy - 4 * (1 - r)}`, null, 19, INK); live(`M${x} ${y}L${ex} ${ey}L${hx} ${hy - 4 * (1 - r)}`, null, 13, d); dot(ex, ey, 3, '#ffb35c', 1.4);
+    g.save(); g.translate(hx, hy); g.rotate(way * r); tone('M-14 -8L-6 -14L8 -13L15 -4L14 8L6 12L-10 12L-15 5Z', c, d, 3.2); stroke('M5 11L5 4M-2 11L-2 5M11 9L11 3', '#565b64', 2.2); put('M-14 -8L-6 -14L4 -13.5Q1 -7 -5 -8Q-9 -3 -14 -8Z', '#6fa045', 1.7); g.restore();
+  };
+  leg(-14, -1, '#7c8189', '#565b64'); fist(17, -33, 1, '#8b9199', '#5d636c', !near);
+  g.save(); g.translate(0, w * 0.6);
+  for (const [x, y, k] of [[-20, -47, 7], [-13, -52, 9]]) { stroke(`M${x} ${y}l-2 ${-k}`, '#4c7a2e', 2.4); dot(x - 2, y - k - 1, 3, '#ff9fc0', 1.5); }
+  tone('M-34 -17L-36 -33L-25 -48L-6 -57L14 -53L26 -40L25 -22L12 -11L-20 -9Z', '#9aa0a8', '#6b717a', 3.6); put('M-36 -33L-25 -48L-6 -57L14 -53L20 -46Q12 -42 7 -47Q2 -38 -6 -43Q-12 -34 -20 -39Q-27 -30 -36 -33Z', '#7fb84a', 2.4); stroke('M-29 -27L-20 -23L-22 -14M-13 -33L-6 -29', '#565b64', 2.5);
+  const b = 0.5 + Math.sin(t * 3) * 0.5; dot(-8, -23, 7.5, '#3b4048', 2.6); dot(-8, -23, 4.4 + b, '#ff9a3c'); dot(-8, -23, 2.2 + b * 0.6, '#ffe9a8'); g.restore();
+  leg(-24, 1, '#aab0b8', '#6b717a');
+  g.save(); g.translate(27 + q * 3, -34 + w); g.rotate(way * 0.2); tone('M-14 -8L-7 -17L8 -17L17 -8L17 6L9 14L-6 13L-14 4Z', '#aab0b8', '#757b85', 3.2); put('M-14 -8L-7 -17L8 -17L15 -10Q9 -7 6 -11Q1 -6 -4 -10Q-9 -5 -14 -8Z', '#7fb84a', 2.1); put('M-3 -5L16 -6L16 2L-2 3Z', '#2c3037', 1.8); for (const x of [2.5, 11]) { g.fillStyle = '#ffb35c'; g.fillRect(x - 2.4, -4, 4.8, 5); g.fillStyle = '#fff0c4'; g.fillRect(x - 1, -2.6, 2, 2.2); } stroke('M2 8L7 7L12 8', '#3b4048', 2.4); g.restore();
+  fist(7, -30, -1, '#aab0b8', '#757b85', near);
+}
+
 export function drawHero(ctx, p, time) {
   g = ctx; g.save(); g.lineJoin = g.lineCap = 'round';
   const a = p.in.a, f = Math.cos(a) < 0 ? -1 : 1, moving = Math.hypot(p.vx, p.vy) > 40 && !(p.stun > 0), st = moving ? Math.sin(time * 12) * 8 : 0;
   const v = { p, t: time, st, fl: (moving ? -4 : 0) + Math.sin(time * (moving ? 9 : 2.5)) * (moving ? 2.5 : 1), back: Math.sin(a) < -0.45 }, h = HEROES[p.cls];
   const bob = moving ? Math.abs(Math.sin(time * 12)) * 3.5 : Math.sin(time * 3) * 0.8;
-  g.scale(f, 1);
+  const k = p.big ? 1 : CLASSES[p.cls].size; g.scale(f * k, k);
   if (p.form > 0) { bear(p, time, st); g.restore(); return; }
+  if (h.whole) { h.whole(v, a); g.restore(); return; }
   const weapon = () => { g.save(); g.translate(0, -20); g.rotate(Math.atan2(Math.sin(a), Math.abs(Math.cos(a)))); h.weapon(v); g.restore(); };
   g.save(); g.translate(0, -bob); if (v.back) weapon(); h.back(v); g.restore();
   boots(st, ...BOOTS[p.cls]);

@@ -1,4 +1,4 @@
-import { CLASSES, PREVIEW, target } from './sim.js';
+import { CLASSES, PREVIEW, HEAL_WAIT, target } from './sim.js';
 import { drawHero, flame as fire } from './heroes.js';
 import { drawTurret, drawBeast, drawCrystal, drawAltar, drawOrb } from './beasts.js';
 import { MODES } from './modes.js';
@@ -9,7 +9,7 @@ const cv = document.getElementById('c');
 let g = cv.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let shake = 0, bits = [], words = [], fx = [], banner = null, marks = {};
-export const cam = { x: W / 2, y: H / 2, k: 1 };
+export const cam = { x: W / 2, y: H / 2, k: 1, follow: -1 }; // follow: who a spectator is watching
 
 export const kick = (v) => { if (!calm) shake = Math.max(shake, v); };
 export const say = (text, x, y, color = '#fff', size = 22) => words.push({ text, x: x + (Math.random() - 0.5) * 24, y, color, size, t: 0 });
@@ -189,6 +189,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
   let tx = W / 2 + (s ? 0 : Math.sin(time * 0.1) * 250), ty = H / 2;
   if (p) { const look = touch ? 0 : 0.04; // barely follows the cursor, so aiming stays steady
     tx = p.x + (aim.x - w / 2) / k * look; ty = p.y - 15 + (aim.y - h / 2) / k * look; }
+  else if (s?.f[cam.follow]) { tx = s.f[cam.follow].x; ty = s.f[cam.follow].y - 15; }
   else if (s) { const l = s.f.filter((f) => f.dead <= 0); if (l.length) { tx = l.reduce((t, f) => t + f.x, 0) / l.length; ty = l.reduce((t, f) => t + f.y, 0) / l.length; } }
   const e = 1 - Math.exp(-dt * 9); cam.x += (tx - cam.x) * e; cam.y += (ty - cam.y) * e;
   const lim = (v, half, size) => (half * 2 > size + 480 ? size / 2 : Math.max(half - 240, Math.min(size - half + 240, v)));
@@ -199,7 +200,8 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
   const look = LOOK[MAP]; g.fillStyle = look.front; g.fillRect(-16, -16, W + 32, H + 32); g.drawImage(ground(), 0, 0); floor(time);
 
   HEALS.forEach((q, i) => {
-    const on = !s || s.heals[i] <= 0; circle(q.x, q.y, 25); g.fillStyle = '#2b4038'; g.fill(); line(on ? '#8fd16a' : '#55665c', 3);
+    const on = !s || s.heals[i] <= 0; circle(q.x, q.y, 25); g.fillStyle = '#2b4038'; g.fill(); line(on ? '#8fd16a' : '#1d2a2b', on ? 3 : 7);
+    if (!on) { const u = 1 - s.heals[i] / HEAL_WAIT; g.beginPath(); g.moveTo(q.x, q.y); g.arc(q.x, q.y, 22, -Math.PI / 2, -Math.PI / 2 + TAU * u); g.closePath(); fill('#8fd16a30'); g.beginPath(); g.arc(q.x, q.y, 25, -Math.PI / 2, -Math.PI / 2 + TAU * u); g.lineCap = 'round'; line('#8fd16a', 5); g.globalAlpha = 0.4; g.fillStyle = '#d8dcd2'; g.fillRect(q.x - 2.5, q.y - 8, 5, 16); g.fillRect(q.x - 8, q.y - 2.5, 16, 5); g.globalAlpha = 1; } // fills clockwise until it is back
     if (on) { const y = q.y - 7 + Math.sin(time * 3) * 3; circle(q.x, y, 13); fill('#d8443a'); line(INK, 3); g.fillStyle = '#fff'; g.fillRect(q.x - 2.5, y - 7, 5, 14); g.fillRect(q.x - 7, y - 2.5, 14, 5); glow(q.x, y, 50, '#8fd16a', 0.35); }
   });
   if (s) {
@@ -242,7 +244,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
       g.globalAlpha = 0.65; g.translate(-26, 4); g.rotate(1.5); drawHero(g, { ...f, vx: 0, vy: 0, in: { a: 0.1 } }, 1); g.restore(); text(i === me ? 'You are down' : `Revive ${f.name}`, f.x, f.y - 48, 15, '#a8ec86'); } }); });
     s.f.forEach((f, i) => { if (f.dead <= 0) list.push({ y: f.y, d: () => {
       const team = TEAM[i]; g.save(); g.translate(f.x, f.y);
-      g.beginPath(); g.ellipse(0, 1, f.form > 0 ? 40 : 25, f.form > 0 ? 18 : 14, 0, 0, TAU); g.fillStyle = '#0003'; g.fill(); line(team, i === me ? 5 : 3.5);
+      g.beginPath(); const z = f.big ? 1.6 : CLASSES[f.cls].size; g.ellipse(0, 1, (f.form > 0 ? 40 : 25) * z, (f.form > 0 ? 18 : 14) * z, 0, 0, TAU); g.fillStyle = '#0003'; g.fill(); line(team, i === me ? 5 : 3.5);
       if (f.air > 0) { const u = f.air / f.airT, up = 4 * u * (1 - u) * (f.sky ? 420 : 110); f.y -= up; g.translate(0, -up); } // up in the air: only the shadow stays behind
       if (f.regen > 0) { glow(0, -24, 52, '#8fe07a', 0.4); if (Math.random() < 0.25) sparks(f.x, f.y - 10, 1, '#a8ec86', 60, 5, 70); }
       const near = me < 0 || team1 || Math.hypot(f.x - s.f[me].x, f.y - s.f[me].y) < 85; if (f.pool > 0) { // a vampire hiding in its own blood
@@ -257,7 +259,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
       if (f.guard > 0) { g.beginPath(); g.arc(0, -20, 42, 0, TAU); line('#d8f4ff', 5); glow(0, -20, 75, '#9fdcff', 0.5); }
       if (f.burn > 0) flame(Math.sin(time * 9) * 9, -10, 9, time);
       g.restore();
-      const up = f.big ? 70 : 0; if (f.souls > 0) { text(String(f.souls), f.x + 40, f.y - 88, 18, '#e4d8ff'); drawOrb(g, { x: f.x + 40, y: f.y - 58, id: i }, time); }
+      const up = f.big ? 70 : Math.max(0, (CLASSES[f.cls].size - 1.1) * 40); if (f.souls > 0) { text(String(f.souls), f.x + 40, f.y - 88, 18, '#e4d8ff'); drawOrb(g, { x: f.x + 40, y: f.y - 58, id: i }, time); }
       g.save(); g.translate(0, -up); if (i !== me) text(f.name, f.x, f.y - 101, 14, team, 700);
       g.fillStyle = INK; g.fillRect(f.x - 26, f.y - 95, 52, 9); g.fillStyle = i === me || team1 ? '#7fd06b' : '#e0584a'; g.fillRect(f.x - 24, f.y - 93, 48 * f.hp / f.max, 5); if (f.shield > 0) { g.fillStyle = '#ffe9a8'; g.fillRect(f.x - 24, f.y - 93, 48 * Math.min(1, f.shield / f.max), 2.5); } g.restore();
     } }); });

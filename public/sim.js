@@ -6,60 +6,61 @@ export const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, FIRE = 16, Q = 32, E = 64, U
 export const BITS = [FIRE, Q, SK_W, E, ULT]; // basic attack, then Q W E R
 export const E_AIMED = [1, 2, 6, 7, 9, 13, 14, 15, 16, 17];          // classes whose E goes at the cursor rather than where they walk
 
+// size: how big they are, and how easy to hit. power: multiplies all their damage. armor: the share of damage they shrug off.
 // skills: basic attack, Q, W, E, R. The number is the cooldown in seconds.
 export const CLASSES = [
-  { name: 'Gunner', hp: 115, speed: 215, role: 'Keeps enemies at range with bullets and explosives.', skills: [
+  { name: 'Gunner', hp: 115, speed: 215, size: 1, power: 1, armor: 0, role: 'Keeps enemies at range with bullets and explosives.', skills: [
     ['Machine gun', 'Hold to spray. Gets less accurate the longer you fire.', 0.1], ['Rocket', 'Big blast that knocks people back.', 4], ['Stun grenade', 'Pops at your cursor and stuns.', 9],
     ['Combat roll', 'Quick roll. Nothing hurts you mid-roll.', 4], ['Airstrike', 'Bombs rain down around your cursor.', 32]] },
-  { name: 'Samurai', hp: 135, speed: 236, role: 'Gets in close, cuts people down, gets out.', skills: [
+  { name: 'Samurai', hp: 130, speed: 236, size: 1, power: 1.02, armor: 0, role: 'Gets in close, cuts people down, gets out.', skills: [
     ['Katana', 'Wide slashes. Every third hits harder.', 0.43], ['Deflect', 'Send shots and spells back at people.', 5], ['Whirlwind', 'Spin and cut everyone around you.', 7],
     ['Dash slash', 'Cut through your path. A kill resets it.', 3.2], ['Thousand cuts', 'Flash between nearby enemies, untouchable.', 32]] },
-  { name: 'Necromancer', hp: 110, speed: 208, role: 'Lets the dead do the fighting. Kills raise more of them.', skills: [
+  { name: 'Necromancer', hp: 105, speed: 205, size: 0.95, power: 0.95, armor: 0, role: 'Lets the dead do the fighting. Kills raise more of them.', skills: [
     ['Soul bolt', 'Curves toward enemies.', 0.42], ['Raise dead', 'Summon two skeletons, six at most.', 6], ['Grasping hands', 'Hands from the ground slow and hurt.', 8],
     ['Shadow step', 'Teleport toward your cursor.', 6], ['Bone giant', 'Summon a huge skeleton for 14 seconds.', 32]] },
-  { name: 'Pyromancer', hp: 134, speed: 222, role: 'Sets people, and the floor, on fire.', skills: [
+  { name: 'Pyromancer', hp: 128, speed: 220, size: 1, power: 1, armor: 0, role: 'Sets people, and the floor, on fire.', skills: [
     ['Flamethrower', 'Hold to burn everything in front of you.', 0.1], ['Fireball', 'Explodes and leaves burning ground.', 4], ['Flame burst', 'Blast everyone near you away, alight.', 8],
     ['Flame dash', 'Dash, leaving a trail of fire.', 5], ['Meteor', 'Aim with your cursor. Lands after a moment.', 32]] },
-  { name: 'Frost Witch', hp: 122, speed: 212, role: 'Slows people down, then freezes them solid.', skills: [
+  { name: 'Frost Witch', hp: 122, speed: 212, size: 0.95, power: 1.08, armor: 0, role: 'Slows people down, then freezes them solid.', skills: [
     ['Ice shard', 'Each hit slows.', 0.42], ['Ice lance', 'Pierces. Freezes anyone already slowed.', 5], ['Frost nova', 'Freeze everyone close to you.', 10],
     ['Ice slide', 'Slide, leaving slippery ice behind.', 5], ['Blizzard', 'A storm that slows and shreds a huge area.', 32]] },
-  { name: 'Ranger', hp: 108, speed: 226, role: 'Long shots, sneaky traps and quick feet.', skills: [
+  { name: 'Ranger', hp: 104, speed: 230, size: 0.92, power: 1.05, armor: 0, role: 'Long shots, sneaky traps and quick feet.', skills: [
     ['Longbow', 'Fast arrows with huge range.', 0.5], ['Volley', 'Seven arrows in a fan.', 5], ['Bear trap', 'Hidden trap that holds whoever steps in it.', 7],
     ['Vault', 'Leap out of trouble.', 4.5], ['Hunter\'s arrow', 'Giant arrow that flies through walls and stuns.', 32]] },
-  { name: 'Paladin', hp: 172, speed: 218, role: 'Hard to kill. Stuns people and shields up.', skills: [
+  { name: 'Paladin', hp: 155, speed: 208, size: 1.15, power: 1.06, armor: 0.15, role: 'Hard to kill. Stuns people and shields up.', skills: [
     ['Warhammer', 'Heavy swings that shove people.', 0.55], ['Holy hammer', 'Throw a hammer that stuns.', 6], ['Divine shield', 'Absorbs the next 50 damage.', 9],
     ['Charge', 'Crash into people and stun them.', 6], ['Judgement', 'Light strikes around you and heals you.', 32]] },
-  { name: 'Assassin', hp: 124, speed: 246, role: 'Vanishes, appears behind you, vanishes again.', skills: [
+  { name: 'Assassin', hp: 104, speed: 256, size: 0.88, power: 1.02, armor: 0, role: 'Vanishes, appears behind you, vanishes again.', skills: [
     ['Daggers', 'Very quick stabs.', 0.27], ['Fan of knives', 'Knives in every direction.', 5], ['Vanish', 'Turn invisible. Your next stab hits harder.', 9],
     ['Shadow strike', 'Appear behind the enemy near your cursor.', 6], ['Execute', 'Strike from anywhere near. Double if they are weak.', 32]] },
-  { name: 'Engineer', hp: 118, speed: 212, role: 'Builds turrets and lets them do the work.', skills: [
+  { name: 'Engineer', hp: 118, speed: 208, size: 0.95, power: 1, armor: 0.05, role: 'Builds turrets and lets them do the work.', skills: [
     ['Scrap gun', 'Short blast of junk. Brutal up close.', 0.72], ['Turret', 'Shoots anyone near it. Two at most.', 8], ['Magnet bomb', 'Drags everyone together and slows them.', 8],
     ['Rocket boots', 'Blast off, scorching anyone behind you.', 5], ['Mega turret', 'A huge turret that fires rockets.', 32]] },
-  { name: 'Shaman', hp: 120, speed: 218, role: 'Lightning for enemies, healing for friends.', skills: [
+  { name: 'Shaman', hp: 120, speed: 216, size: 1, power: 0.95, armor: 0.05, role: 'Lightning for enemies, healing for friends.', skills: [
     ['Chain lightning', 'Jumps to two more enemies nearby.', 0.58], ['Healing totem', 'Heals you and teammates who stand near it.', 12], ['Thunderclap', 'Lightning strikes your cursor and stuns.', 9],
     ['Ball lightning', 'Zip through people, shocking them.', 5.5], ['Thunderstorm', 'A storm follows you, striking enemies.', 32]] },
-  { name: 'Pirate', hp: 128, speed: 220, role: 'Hooks people in, then blows them up.', skills: [
+  { name: 'Pirate', hp: 128, speed: 216, size: 1.06, power: 1.05, armor: 0, role: 'Hooks people in, then blows them up.', skills: [
     ['Flintlocks', 'Heavy pistol shots at medium range.', 0.48], ['Grappling hook', 'Yank the first enemy it hits over to you.', 8], ['Powder keg', 'Short fuse. Very big bang.', 8],
     ['Rope swing', 'Swing away. Nothing hurts you mid-swing.', 4.5], ['Broadside', 'Cannonballs pound a line in front of you.', 32]] },
-  { name: 'Vampire', hp: 134, speed: 234, role: 'Heals from every wound it causes.', skills: [
+  { name: 'Vampire', hp: 134, speed: 236, size: 1.02, power: 1.12, armor: 0, role: 'Heals from every wound it causes.', skills: [
     ['Claws', 'Quick swipes that heal you.', 0.36], ['Bat swarm', 'Three bats that chase people down.', 5], ['Blood pool', 'Melt into a puddle. Nothing can hurt you.', 11],
     ['Bat flight', 'Burst into bats and fly away unharmed.', 5], ['Crimson feast', 'Drain everyone around you as you move.', 32]] },
-  { name: 'Druid', hp: 132, speed: 220, role: 'Roots, regrowth and a very angry bear.', skills: [
+  { name: 'Druid', hp: 132, speed: 216, size: 1.08, power: 1.06, armor: 0.08, role: 'Roots, regrowth and a very angry bear.', skills: [
     ['Thorns', 'Sharp thorns at medium range.', 0.42], ['Tangling roots', 'Roots burst up and hold people still.', 8], ['Regrowth', 'Heal yourself and nearby teammates.', 11],
     ['Cat leap', 'Spring out of trouble.', 4.5], ['Bear form', 'Become a tough, mauling bear for 9 seconds.', 32]] },
-  { name: 'Time Mage', hp: 116, speed: 216, role: 'Slows, stops and rewinds time.', skills: [
+  { name: 'Time Mage', hp: 117, speed: 218, size: 0.95, power: 1.1, armor: 0, role: 'Slows, stops and rewinds time.', skills: [
     ['Returning cog', 'Cuts through people, then flies back.', 0.55], ['Slow time', 'A bubble that slows people and their shots.', 8], ['Rewind', 'Return to where, and how healthy, you were.', 12],
     ['Skip ahead', 'Teleport toward your cursor.', 6], ['Time stop', 'Everyone near you freezes completely.', 32]] },
-  { name: 'Monk', hp: 150, speed: 240, role: 'Fast fists and faster feet.', skills: [
+  { name: 'Monk', hp: 150, speed: 250, size: 0.95, power: 1.12, armor: 0.08, role: 'Fast fists and faster feet.', skills: [
     ['Fists', 'Rapid punches. Every third sends them flying.', 0.27], ['Palm wave', 'A wave of force that knocks people back.', 5], ['Leg sweep', 'Trip everyone around you.', 8],
     ['Flying kick', 'Kick through people. Ready again quickly.', 3], ['Hundred fists', 'Pummel everyone in front of you.', 32]] },
-  { name: 'Jester', hp: 118, speed: 230, role: 'Tricks, decoys and bouncing bombs.', skills: [
+  { name: 'Jester', hp: 114, speed: 240, size: 0.9, power: 1.1, armor: 0, role: 'Tricks, decoys and bouncing bombs.', skills: [
     ['Juggling balls', 'Bounce off walls, around corners.', 0.42], ['Jack-in-the-box', 'Hidden box that pops and stuns.', 7], ['Decoy', 'Vanish and leave a copy that explodes.', 9],
     ['Switcheroo', 'Swap places with the enemy near your cursor.', 7], ['Grand finale', 'Bouncing bombs in every direction.', 32]] },
-  { name: 'Valkyrie', hp: 148, speed: 224, role: 'Long spear, and wings to fly over walls.', skills: [
+  { name: 'Valkyrie', hp: 148, speed: 224, size: 1.06, power: 1.08, armor: 0.1, role: 'Long spear, and wings to fly over walls.', skills: [
     ['Spear', 'Long, narrow thrusts.', 0.5], ['Javelin', 'Flies through people and slows them.', 5.5], ['Wing gust', 'Blow people and their shots away.', 8],
     ['Winged leap', 'Fly to your cursor and land hard.', 6], ['Skyfall', 'Soar up and crash down far away.', 32]] },
-  { name: 'Golem', hp: 188, speed: 198, role: 'Slow, huge and very hard to move.', skills: [
+  { name: 'Golem', hp: 215, speed: 185, size: 1.45, power: 1.16, armor: 0.2, role: 'A crawling boulder. Slow, huge and very hard to move.', skills: [
     ['Stone fists', 'Heavy punches.', 0.62], ['Boulder', 'Rolls through people, shoving them along.', 6], ['Fissure', 'A line of spikes that stuns.', 8],
     ['Rock roll', 'Roll over people in your way.', 6], ['Earthquake', 'Three growing shockwaves.', 32]] },
 ];
@@ -107,6 +108,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const down = (v) => Math.max(0, v - DT);
 
+export const HEAL_WAIT = 14; // seconds before a health pickup comes back
 export function step(s) {
   useMap(s.map);
   s.ev = []; s.tick++;
@@ -123,7 +125,7 @@ export function step(s) {
     s.heals[k] = down(v);
     if (v > 0) return;
     const i = s.f.findIndex((p) => p.dead <= 0 && p.hp < p.max && dist(p, HEALS[k]) < 38);
-    if (i >= 0) { const p = s.f[i]; p.hp = Math.min(p.max, p.hp + 50); p.burn = 0; s.heals[k] = 14; s.ev.push({ t: 'heal', i, x: p.x, y: p.y }); }
+    if (i >= 0) { const p = s.f[i]; p.hp = Math.min(p.max, p.hp + 50); p.burn = 0; s.heals[k] = HEAL_WAIT; s.ev.push({ t: 'heal', i, x: p.x, y: p.y }); }
   });
   const end = rules(s, rand);
   if (end?.solo === undefined && end) { s.team = end.team; s.phase = 'over'; s.ev.push({ t: 'over', i: -1, team: end.team }); }
@@ -387,7 +389,7 @@ function raise(s, o, k, x, y) {
 // Everything player i can hurt: other players and their minions.
 export function foes(s, i) {
   const out = [];
-  s.f.forEach((e, j) => { if (j !== i && e.dead <= 0 && side(s, j) !== side(s, i)) out.push({ e, x: e.x, y: e.y, r: e.big ? 34 : R, p: 1, j, key: -1 - j }); });
+  s.f.forEach((e, j) => { if (j !== i && e.dead <= 0 && side(s, j) !== side(s, i)) out.push({ e, x: e.x, y: e.y, r: e.big ? 34 : R * CLASSES[e.cls].size, p: 1, j, key: -1 - j }); });
   s.minions.forEach((e) => { if (side(s, e.o) !== side(s, i) && e.hp > 0) out.push({ e, x: e.x, y: e.y, r: KINDS[e.k][5], p: 0, key: e.id }); });
   if (s.crystal && i === -1) out.push({ e: s.crystal, x: s.crystal.x, y: s.crystal.y, r: 95, p: 0, key: 'c' });
   return out;
@@ -421,7 +423,8 @@ const BOT_DAMAGE = [0.6, 0.72, 0.88]; // Beginner, Easy and Normal bots hit soft
 // Returns true if this killed the target.
 export function damage(s, e, n, by, kind) {
   const from = s.f[by];
-  if (from) n *= (BOT_DAMAGE[from.level] ?? 1) * (1 + from.up[0] * 0.15) * (from.big ? 1.45 : 1); else if (by === -1 && coop(s)) n *= s.mdmg;
+  if (from) n *= (BOT_DAMAGE[from.level] ?? 1) * (1 + from.up[0] * 0.15) * (from.big ? 1.45 : 1) * CLASSES[from.cls].power; else if (by === -1 && coop(s)) n *= s.mdmg;
+  if (e.cls !== undefined) n *= 1 - CLASSES[e.cls].armor;
   if (e.o !== undefined) { // minion
     if (e.hp <= 0) return false;
     if (e.k === 'crystal') { e.hurt = 0; e.hp -= n; return false; }
@@ -464,7 +467,7 @@ export function boom(s, x, y, r, dmg, by, kind, force = 520) {
 }
 
 // Distance from a shot to a target's whole drawn body, feet to head, not just the spot they stand on.
-const bodyDist = (o, q) => { const tall = o.p ? (o.e.big ? 85 : 50) : { giant: 50, ogre: 45, dragon: 50, crystal: 0, decoy: 50 }[o.e.k] ?? 12, y = Math.max(o.y - tall, Math.min(o.y, q.y)); return Math.hypot(o.x - q.x, y - q.y); };
+const bodyDist = (o, q) => { const tall = o.p ? (o.e.big ? 85 : 50 * CLASSES[o.e.cls].size) : { giant: 50, ogre: 45, dragon: 50, crystal: 0, decoy: 50 }[o.e.k] ?? 12, y = Math.max(o.y - tall, Math.min(o.y, q.y)); return Math.hypot(o.x - q.x, y - q.y); };
 const SPLASH = { rocket: 100, fireball: 85, bomb: 85 };
 function shots(s) {
   const bubbles = s.zones.filter((z) => z.k === 'bubble');

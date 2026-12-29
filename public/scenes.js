@@ -26,7 +26,7 @@ const SCENES = {
   ffa() {
     back('#3b2238', '#d9694a', '#6e3345', '#5a7a54'); glow(180, 70, 150, '#ffd98a90'); motes(12, '#ffe2a0', true);
     hero(5, 40, 122, 0.95, -0.15); hero(4, 322, 122, 0.95, Math.PI + 0.1); const hit = Math.max(0, Math.sin(t * 3)); star(181, 76, 21 + hit * 6, '#ffd35c'); star(181, 76, 11 + hit * 3, '#fff6d8');
-    hero(1, 118, 140, 1.22, -0.25, { swing: 0.06 }); hero(17, 246, 141, 1.22, Math.PI + 0.25, { swing: 0.1 });
+    hero(1, 118, 140, 1.22, -0.25, { swing: 0.06 }); hero(17, 246, 141, 0.92, Math.PI + 0.25, { swing: 0.1 });
   },
   crystal() {
     back('#142a4a', '#3d86a8', '#1f4a63', '#4c6f63'); glow(180, 70, 130, '#7fe0ffb0'); motes(14, '#c9f6ff', true);

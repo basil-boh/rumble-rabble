@@ -2,13 +2,14 @@
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
-const port = 3980, srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: port, PUBLIC_WAIT: 9 } });
+const port = 3980, srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: port, PUBLIC_WAIT: 9, DB: 'off' } });
 const wait = (n) => new Promise((r) => setTimeout(r, n));
 const conn = (msg) => new Promise((res) => {
   const ws = new WebSocket(`ws://localhost:${port}`), c = { ws, send: (o) => ws.send(JSON.stringify(o)) };
   ws.on('message', (d) => { const m = JSON.parse(d); if (m.lobby) c.lobby = m.lobby; if (m.err) c.err = m.err; if (m.s) c.game = m; });
   ws.on('open', async () => { c.send(msg); await wait(60); res(c); });
 });
+const b0 = () => watched.game.s.f; let watched;
 try {
   await new Promise((r) => srv.stdout.once('data', r));
   assert.equal((await fetch(`http://localhost:${port}/server.js`)).status, 404);
@@ -23,13 +24,16 @@ try {
   a.ws.send('junk'); a.ws.send('null'); a.send({ t: 'in', b: 'x' }); a.send({ t: 'in', b: 1, seq: 1, a: 'x', d: null });
   all[1].send({ t: 'opts', mode: 'boss' }); a.send({ t: 'opts', mode: 'constructor' }); await wait(60); assert.equal(a.lobby.mode, 'ffa', 'only the host picks, and only real modes');
   a.send({ t: 'opts', mode: 'crystal' }); await wait(60); assert.equal(a.lobby.mode, 'crystal');
-  a.send({ t: 'start' }); await wait(200); assert(a.game.s.crystal.hp > 0);
+  watched = a; a.send({ t: 'start' }); await wait(200); assert(a.game.s.crystal.hp > 0);
   assert.equal(a.game.s.f.length, 5); assert.equal(a.game.s.f.filter((f) => f.level >= 0).length, 1);
   assert.equal(new Set(all.slice(0, 4).map((c) => c.game.you)).size, 4);
+  // Joining a lobby mid-match means watching; giving up your fighter hands it to a bot.
+  const w = await conn({ t: 'join', code, name: 'Watcher' }); await wait(120); assert.equal(w.game.you, -1); assert.equal(w.game.s.f.length, 5); assert(w.lobby.playing);
+  all[3].send({ t: 'watch' }); await wait(120); assert.equal(all[3].game.you, -1); assert.equal(b0().filter((f) => f.level >= 0).length, 2); w.ws.close(); await wait(60);
   let seq = 0; const iv = setInterval(() => all.slice(0, 4).forEach((c) => c.ws.readyState === 1 && c.send({ t: 'in', b: 24, a: 0.5, d: 200, g: 0, seq: ++seq })), 16);
   a.ws.close(); await wait(4200); clearInterval(iv);
   const b = all[1]; assert.equal(b.lobby.you, 0, 'host passes on'); assert.equal(b.game.s.phase, 'fight'); assert(b.game.ack > 0);
-  assert.equal(b.game.s.f.filter((f) => f.level >= 0).length, 2, 'bot takes over a leaver');
+  assert.equal(b.game.s.f.filter((f) => f.level >= 0).length, 3, 'bot takes over a leaver');
   // Online matchmaking: strangers share a room, nobody is host, matches start alone, latecomers replace a bot.
   const q1 = await conn({ t: 'quick', mode: 'hill', name: 'Q1' }), q2 = await conn({ t: 'quick', mode: 'any', name: 'Q2' }), q3 = await conn({ t: 'quick', mode: 'boss', name: 'Q3' });
   assert.equal(q1.lobby.code, q2.lobby.code); assert.notEqual(q1.lobby.code, q3.lobby.code); assert.notEqual(q1.lobby.code, code, 'never put into a private lobby'); assert.equal(q1.lobby.members.length, 2); assert.equal(q1.lobby.lan, '');

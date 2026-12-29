@@ -3,6 +3,8 @@ import { MODES, UPGRADES, PICKS, coop } from './modes.js';
 import { scene } from './scenes.js';
 import { MAPS, clear, walk as steer, collide } from './map.js';
 import { draw, portrait, say, sparks, kick, announce, effect, resetDraw, cam, mapPicture, TEAM } from './draw.js';
+import { setup } from './account.js';
+import { flag } from './countries.js';
 
 const $ = (id) => document.getElementById(id);
 const load = (k, d) => { try { return localStorage.getItem('bb_' + k) ?? d; } catch { return d; } };
@@ -46,9 +48,11 @@ async function countPlayers() {
 countPlayers(); setInterval(countPlayers, 5000);
 $('code').value = (new URLSearchParams(location.search).get('lobby') || '').toUpperCase().slice(0, 4);
 if ($('code').value) $('home').classList.add('invited'); // arrived through a friend's link
-const show = (id) => { for (const k of ['home', 'lobby']) $(k).hidden = k !== id; };
+const show = (id) => { for (const k of ['home', 'lobby', 'account', 'board']) $(k).hidden = k !== id; };
+let counted = '';
+setup(show);
 const send = (o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
-function leave(text = '') { const w = ws; ws = null; w?.close(); S = null; lob = null; show('home'); $('hud').hidden = true; $('msg').textContent = text; history.replaceState(null, '', '/'); }
+function leave(text = '') { const w = ws; ws = null; w?.close(); S = null; lob = null; show('home'); $('hud').hidden = true; menu(false); $('msg').textContent = text; history.replaceState(null, '', '/'); }
 
 function connect(first) {
   if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); bus = ac.createGain(); bus.connect(ac.destination); loadVoice(); }
@@ -61,7 +65,7 @@ function connect(first) {
   w.onmessage = (e) => {
     if (ws !== w) return;
     const m = JSON.parse(e.data);
-    if (m.err) leave(m.err); else if (m.lobby) onLobby(m.lobby); else onState(m);
+    if (m.err) leave(m.err); else if (m.lobby) onLobby(m.lobby); else if ('counted' in m) counted = m.counted ? 'Your win is on the leaderboard.' : 'This match counted for the leaderboard.'; else onState(m);
   };
 }
 $('create').onclick = () => connect({ t: 'create' });
@@ -93,27 +97,52 @@ CLASSES.forEach((c, i) => {
 function about(cls) {
   $('who').textContent = CLASSES[cls].name; const c = CLASSES[cls], p = document.createElement('p'), dl = document.createElement('dl'); p.textContent = c.role;
   c.skills.forEach(([n, d], i) => { const k = document.createElement('dt'), v = document.createElement('dd'), b = document.createElement('b'); k.textContent = KEYS()[i]; b.textContent = n; v.append(b, d); dl.append(k, v); });
-  $('about').replaceChildren(p, dl);
+  const st = document.createElement('div'); st.className = 'stats'; // bars run from the lowest fighter to the highest
+  for (const [n, k] of [['Health', 'hp'], ['Damage', 'power'], ['Armour', 'armor'], ['Speed', 'speed'], ['Size', 'size']]) {
+    const all = CLASSES.map((o) => o[k]), lo = Math.min(...all), hi = Math.max(...all), d = document.createElement('div'), b = document.createElement('i'), f = document.createElement('u'); f.style.width = 12 + 88 * (c[k] - lo) / (hi - lo) + '%'; b.append(f); d.append(n, b); st.append(d);
+  }
+  $('about').replaceChildren(p, st, dl);
 }
 let startsAt = 0;
 setInterval(() => { if (lob?.open && !lob.playing) $('wait').textContent = `Match starts in ${Math.max(0, Math.ceil((startsAt - performance.now()) / 1000))}. Pick your fighter.`; }, 200);
+let invite = '', copied = 0;
+$('copy').onclick = async () => {
+  let ok = true;
+  try { await navigator.clipboard.writeText(invite); } catch { // plain http pages, such as a phone on the same Wi-Fi, need the old way
+    const t = document.createElement('textarea'); t.value = invite; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch { ok = false; } t.remove();
+  }
+  if (!ok) { $('invitetext').textContent = invite; return; }
+  $('copy').textContent = 'Link copied'; $('copy').classList.add('done'); clearTimeout(copied); copied = setTimeout(() => { $('copy').textContent = 'Copy invite link'; $('copy').classList.remove('done'); }, 2000);
+};
+// The in-match menu. The fight goes on behind it.
+let paused = false;
+function menu(on) {
+  if (on === paused) return; paused = on; $('pause').hidden = !on; if (!on) { document.activeElement?.blur?.(); return; }
+  keys.clear(); held.clear(); mouse = stick = casting = 0; walk = false; dest = null; const playing = me >= 0 && S?.phase !== 'over';
+  $('pausetext').textContent = playing ? 'The fight goes on while this is open. If you go, a bot takes your place.' : 'You are only watching, so nobody will miss you.';
+  $('towatch').hidden = !playing; $('resume').textContent = playing ? 'Keep playing' : 'Keep watching'; $('resume').focus();
+}
+$('menu').onclick = () => menu(true); $('resume').onclick = () => menu(false); $('quit').onclick = () => leave();
+$('towatch').onclick = () => { send({ t: 'watch' }); menu(false); };
+// Spectators follow one fighter at a time.
+function look(step) { if (!S) return; cam.follow = (Math.max(0, cam.follow) + step + S.f.length) % S.f.length; hud(); }
+$('prev').onclick = () => { look(-1); $('prev').blur(); }; $('next').onclick = () => { look(1); $('next').blur(); };
 function onLobby(l) {
   const was = lob; lob = l;
   history.replaceState(null, '', l.open ? '/' : '?lobby=' + l.code); startsAt = performance.now() + l.starts * 1000;
-  if (l.playing) { if (!was?.playing) { S = null; me = -1; seq = 0; pending = []; off = []; resetDraw(); show(''); } document.activeElement?.blur?.(); return; }
-  S = null; $('hud').hidden = true; show('lobby');
+  if (l.playing) { if (!was?.playing) { S = null; me = -1; counted = ''; cam.follow = -1; seq = 0; pending = []; off = []; resetDraw(); show(''); } document.activeElement?.blur?.(); return; }
+  S = null; $('hud').hidden = true; menu(false); show('lobby');
   if (!was) { const c = +load('cls', -1); if (CLASSES[c] && c !== l.members[l.you].cls) send({ t: 'class', cls: c }); }
   const host = l.you === 0 && !l.open, local = ['localhost', '127.0.0.1'].includes(location.hostname), mine = l.members[l.you].cls;
   $('ltitle').textContent = l.open ? 'Online match' : 'Lobby code'; $('lcode').textContent = l.open ? 'Finding players' : l.code; $('lcode').className = l.open ? 'mode' : '';
   $('modebox').hidden = l.open; $('fill').parentElement.hidden = $('level').parentElement.hidden = l.open; $('start').textContent = l.open ? 'Start now with bots' : 'Start the fight';
-  const link = document.createElement('b'); link.textContent = `${local && l.lan ? l.lan : location.origin}/?lobby=${l.code}`;
-  if (l.open) $('invite').textContent = `${l.members.length} of ${MAX} players here`; else $('invite').replaceChildren(local ? 'Friends on your Wi-Fi can join on a phone or computer: ' : 'Invite friends: ', link);
+  invite = `${local && l.lan ? l.lan : location.origin}/?lobby=${l.code}`; $('copy').hidden = l.open; $('invitetext').textContent = l.open ? `${l.members.length} of ${MAX} players here. ${l.members.filter((m) => m.signed).length > 1 ? 'This match counts for the leaderboard.' : 'Counts for the leaderboard once two are signed in.'}` : local ? 'Works for friends on your Wi-Fi' : '';
   [...$('classes').children].forEach((b, i) => b.setAttribute('aria-pressed', i === mine)); about(mine);
   $('slots').replaceChildren(...Array.from({ length: MAX }, (_, i) => {
     const li = document.createElement('li'), m = l.members[i], s = document.createElement('small');
     if (!m) { li.className = 'empty'; li.textContent = l.open ? 'Waiting…' : l.fill ? 'Bot' : 'Empty'; return li; }
     s.textContent = [CLASSES[m.cls].name, m.wins && `${m.wins} win${m.wins > 1 ? 's' : ''}`].filter(Boolean).join(', ');
-    li.append(m.name + (i === l.you ? ' (you)' : ''), s); return li;
+    li.append(`${flag(m.country)} ${m.name}${i === l.you ? ' (you)' : ''}`.trim(), s); return li;
   }));
   $('fill').checked = l.fill; $('level').value = l.level; $('fill').disabled = $('level').disabled = !host;
   Object.keys(MODES).forEach((k, i) => { const b = $('modes').children[i]; b.setAttribute('aria-pressed', k === l.mode); b.disabled = !host; });
@@ -134,7 +163,9 @@ const release = (bit) => { if (casting === bit) { casting = 0; pulse.set(bit, 3)
 let mouse = 0, walk = false, dest = null, stick = 0, stickId = null, last = { a: 0, d: 200 };
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || !S) return;
-  if (e.code === 'Escape') casting = 0;
+  if (e.code === 'Escape') { if (casting) casting = 0; else if (!e.repeat) menu(!paused); return; } // the first press cancels an ability being aimed
+  if (paused) return;
+  if (me < 0) { const d = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, Space: 1 }[e.code]; if (d) { e.preventDefault(); if (!e.repeat) look(d); } if (e.code !== 'KeyM') return; }
   const pickN = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (pickN >= 0 && S.f[me]?.offer.length) pulse.set(PICKS[pickN], 3);
   if (e.code in map() || e.code === 'Space') {
     e.preventDefault(); const bit = map()[e.code] ?? 0;
@@ -148,6 +179,7 @@ addEventListener('blur', () => { keys.clear(); held.clear(); mouse = stick = cas
 addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { aim.x = e.clientX; aim.y = e.clientY; } });
 addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') touch = true; });
 $('c').addEventListener('mousedown', (e) => {
+  if (me < 0 && S) { look(1); return; }
   if (touch || !S) return;
   if (e.button === 0) mouse |= FIRE;
   if (e.button === 2) { if (scheme === 'lol') { walk = true; setDest(); effect({ k: 'go', ...dest, life: 0.35 }); } else press(Q); }
@@ -344,8 +376,8 @@ function result(p) {
   return `${how}You got ${got} and dealt ${Math.round(p.dealt)} damage (${rank} of ${S.f.length}). Back to the lobby in a moment.`;
 }
 function status(p) {
-  if (!p) return 'Fight in progress. You join the next one.';
-  if (S.phase === 'over') return result(p);
+  if (!p) return S.phase === 'over' ? 'Match over. Back to the lobby in a moment.' : '';
+  if (S.phase === 'over') return `${result(p)} ${counted}`.trim();
   if (p.dead > 0) return coop(S) ? `You are down. A friend can revive you by standing next to you. Back in ${Math.ceil(p.dead)}` : `Back in ${Math.ceil(p.dead)}`;
   if (S.phase === 'intro') return MODES[S.mode].text + (touch ? '' : scheme === 'lol' ? ' Right-click to move, left click to attack, Q W E R for abilities.' : ' W A S D to move, left click to attack. Hold an ability to aim it, let go to cast.');
   if (p.stun > 0) return 'Stunned';
@@ -364,6 +396,8 @@ function hud() {
     scoreKey = key;
     $('scores').replaceChildren(...S.f.map((f, i) => ({ f, i })).sort((a, b) => (S.mode === 'boss' ? b.f.dealt - a.f.dealt : b.f.score - a.f.score)).map(({ f, i }) => { const li = document.createElement('li'), d = document.createElement('i'), b = document.createElement('b'); d.style.background = TEAM[i]; b.textContent = S.mode === 'souls' ? f.score + (f.souls ? ` +${f.souls}` : '') : S.mode === 'hill' || S.mode === 'giant' ? f.score : S.mode === 'boss' ? Math.round(f.dealt / 50) * 50 : `${f.score} / ${f.deaths}`; if (i === me) li.className = 'me'; li.append(d, f.name + (f.big ? ' (giant)' : ''), b); return li; }));
   }
+  $('watch').hidden = !!p; $('bar').hidden = !p; $('stick').hidden = !touch || !p;
+  if (!p) { if (!S.f[cam.follow]) cam.follow = Math.max(0, S.f.findIndex((f) => f.level < 0)); const f = S.f[cam.follow]; $('watched').textContent = `Watching ${f.name}, ${CLASSES[f.cls].name}`; $('watched').style.color = TEAM[cam.follow]; $('watchtip').textContent = touch ? 'You play in the next match' : 'You play in the next match. Click or press A and D to switch.'; }
   $('note').textContent = status(p);
   const ok = p && S.phase === 'fight' ? p.offer.join() : '';
   if (ok !== offerKey) {
