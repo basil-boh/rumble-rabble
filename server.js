@@ -18,7 +18,7 @@ const PUBLIC_WAIT = +(process.env.PUBLIC_WAIT || 15), MAX_ROOMS = 300; // second
 if (process.env.TEST_SECONDS) for (const m of Object.values(MODES)) m.time = +process.env.TEST_SECONDS; // short matches for the tests
 const accounts = makeAccounts(await openDb().catch((e) => { console.error('No accounts, the database did not open:', e.message); return null; }));
 const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', mp3: 'audio/mpeg' };
-const FILES = new Set(['index.html', 'style.css', 'sim.js', 'map.js', 'bots.js', 'draw.js', 'heroes.js', 'beasts.js', 'scenes.js', 'modes.js', 'client.js', 'account.js', 'countries.js']);
+const FILES = new Set(['index.html', 'style.css', 'sim.js', 'map.js', 'bots.js', 'draw.js', 'heroes.js', 'beasts.js', 'scenes.js', 'modes.js', 'client.js', 'account.js', 'countries.js', 'music.js']);
 const lan = () => Object.values(os.networkInterfaces()).flat().filter((a) => a.family === 'IPv4' && !a.internal).map((a) => `http://${a.address}:${PORT}`);
 const server = http.createServer(async (req, res) => {
   const f = req.url.split('?')[0].slice(1) || 'index.html';
@@ -27,10 +27,10 @@ const server = http.createServer(async (req, res) => {
     let players = 0; for (const r of rooms.values()) if (r.open) players += r.members.length;
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ players })); return;
   }
-  if (!FILES.has(f) && !/^voice\/[a-z]+-[a-z]+\.mp3$/.test(f)) { res.writeHead(404).end('Not found'); return; }
+  if (!FILES.has(f) && !/^(voice\/[a-z]+-[a-z]+|music\/(lobby|battle))\.mp3$/.test(f)) { res.writeHead(404).end('Not found'); return; }
   const body = await readFile(new URL('./public/' + f, import.meta.url)).catch(() => null);
   if (!body) { res.writeHead(404).end('Not found'); return; }
-  const head = { 'content-type': TYPES[f.split('.')[1]] + '; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', vary: 'accept-encoding' };
+  const head = { 'content-type': TYPES[f.split('.')[1]] + '; charset=utf-8', 'cache-control': f.endsWith('.mp3') ? 'public, max-age=604800' : 'no-cache', 'x-content-type-options': 'nosniff', vary: 'accept-encoding' };
   if (f.endsWith('.mp3') || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { res.writeHead(200, head).end(body); return; }
   res.writeHead(200, { ...head, 'content-encoding': 'gzip' }).end(await promisify(gzip)(body));
 });

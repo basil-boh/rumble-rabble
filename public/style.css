@@ -140,3 +140,8 @@ h2 { font-size: 40px; line-height: 1; margin: 0; letter-spacing: .06em; } #invit
 /* two dashes, two bars */
 #skills em { position: absolute; left: 7px; right: 7px; bottom: 4px; display: flex; gap: 4px; } #skills em u { flex: 1; height: 5px; border-radius: 1px; background: linear-gradient(90deg, #a9b5a6 var(--n, 0%), #0b1212 var(--n, 0%)); } #skills em u.full { background: var(--gold); } #skills div:has(em:not([hidden])) { padding-bottom: 13px; }
 
+/* music volume */
+.music { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; white-space: nowrap; } .music input[type=range] { width: 96px; padding: 0; border: 0; background: none; accent-color: var(--moss); cursor: pointer; } #home .music input { display: inline-block; width: 110px; margin: 0; }
+#foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 10px; } #foot #msg { margin: 0; flex: 1; } #pause .music { display: flex; margin: 14px 0 4px; } #pause .music input { flex: 1; }
+@media (max-width: 860px) { #invite .music { display: none; } }
+@media (max-width: 1500px) { #lobby #invitetext { max-width: 150px; line-height: 1.2; } }

@@ -3,6 +3,7 @@ import { MODES, UPGRADES, PICKS, coop } from './modes.js';
 import { scene } from './scenes.js';
 import { MAPS, clear, walk as steer, collide } from './map.js';
 import { draw, portrait, say, sparks, kick, announce, effect, resetDraw, cam, mapPicture, TEAM } from './draw.js';
+import { play, fetchSong, setVolume, dip, heat } from './music.js';
 import { setup } from './account.js';
 import { flag } from './countries.js';
 
@@ -52,11 +53,18 @@ const show = (id) => { for (const k of ['home', 'lobby', 'account', 'board', 're
 let counted = '';
 setup(show);
 const send = (o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
-function leave(text = '') { const w = ws; ws = null; w?.close(); $('report').hidden = true; S = null; lob = null; show('home'); $('hud').hidden = true; menu(false); $('msg').textContent = text; history.replaceState(null, '', '/'); }
+function leave(text = '') { const w = ws; ws = null; w?.close(); $('report').hidden = true; S = null; lob = null; song(); show('home'); $('hud').hidden = true; menu(false); $('msg').textContent = text; history.replaceState(null, '', '/'); }
 
-function connect(first) {
+function sound() { // browsers only allow sound after a click or a key press
   if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); bus = ac.createGain(); bus.connect(ac.destination); loadVoice(); }
-  ac.resume();
+  ac.resume(); song(); fetchSong(ac, 'battle'); // ready before the first fight
+}
+const song = () => { if (ac) play(ac, S && S.phase !== 'over' ? 'battle' : S || lob?.playing ? '' : 'lobby'); };
+for (const k of ['pointerup', 'keydown']) addEventListener(k, sound, { once: true });
+for (const r of document.querySelectorAll('.music input')) { r.value = load('music', 50); r.oninput = () => { save('music', r.value); for (const o of document.querySelectorAll('.music input')) o.value = r.value; if (!muted) setVolume(r.value / 100); }; }
+setVolume(load('music', 50) / 100);
+function connect(first) {
+  sound();
   save('name', $('name').value.trim()); $('msg').textContent = 'Connecting…';
   ws?.close();
   const w = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
@@ -168,7 +176,7 @@ function onLobby(l) {
   const was = lob; lob = l;
   history.replaceState(null, '', l.open ? '/' : '?lobby=' + l.code); startsAt = performance.now() + l.starts * 1000;
   if (l.playing) { if (!was?.playing) { S = null; me = -1; $('report').hidden = true; counted = ''; cam.follow = -1; seq = 0; pending = []; off = []; resetDraw(); show(''); } document.activeElement?.blur?.(); return; }
-  S = null; $('hud').hidden = true; menu(false); const fresh = l.last && was?.playing && l.last.id !== seen; if (!fresh && $('report').hidden) show('lobby');
+  S = null; song(); $('hud').hidden = true; menu(false); const fresh = l.last && was?.playing && l.last.id !== seen; if (!fresh && $('report').hidden) show('lobby');
   if (!was) { const c = +load('cls', -1); if (CLASSES[c] && c !== l.members[l.you].cls) send({ t: 'class', cls: c }); }
   const host = l.you === 0 && !l.open, local = ['localhost', '127.0.0.1'].includes(location.hostname), mine = l.members[l.you].cls;
   $('ltitle').textContent = l.open ? 'Online match' : 'Lobby code'; $('lcode').textContent = l.open ? 'Finding players' : l.code; $('lcode').className = l.open ? 'mode' : '';
@@ -213,7 +221,7 @@ addEventListener('keydown', (e) => {
     if (BITS.includes(bit)) { if (!e.repeat) press(bit); } else keys.add(e.code);
   }
   if (e.code === 'KeyS' && scheme === 'lol') dest = null; // stop, as in League
-  if (e.code === 'KeyM' && !e.repeat) { muted = !muted; if (muted && talking) talking.gain.gain.value = 0; }
+  if (e.code === 'KeyM' && !e.repeat) { muted = !muted; setVolume(muted ? 0 : load('music', 50) / 100); if (muted && talking) talking.gain.gain.value = 0; }
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); release(map()[e.code] ?? -1); });
 addEventListener('blur', () => { keys.clear(); held.clear(); mouse = stick = casting = 0; walk = false; });
@@ -303,7 +311,7 @@ function announceVoice(k, rank = 1) {
   if (talking) { talking.gain.gain.setTargetAtTime(0, ac.currentTime, 0.03); talking.src.stop(ac.currentTime + 0.15); }
   const t = ac.currentTime, src = ac.createBufferSource(), gain = ac.createGain(); src.buffer = clips[k]; gain.gain.value = 0.95;
   src.connect(gain).connect(ac.destination); src.start(t + (rank > 1 ? 0.09 : 0)); talking = { src, gain, rank, until: t + src.buffer.duration - 0.8 };
-  bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(0.4, t, 0.04); bus.gain.setTargetAtTime(1, t + src.buffer.duration - 0.8, 0.25); // other sounds dip
+  dip(t, src.buffer.duration - 0.6); bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(0.4, t, 0.04); bus.gain.setTargetAtTime(1, t + src.buffer.duration - 0.8, 0.25); // other sounds dip
   if (rank > 1) { // drum hit and a brass-like chord that grows with the moment
     const hit = (f, to, len, type, vol) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len); };
     hit(150, 38, 0.7, 'sine', 0.5); const root = 98 * 2 ** (Math.min(6, rank) / 12);
@@ -401,7 +409,7 @@ function onState(m) {
   const old = S?.f.map((f, i) => ({ x: f.x + off[i].x, y: f.y + off[i].y })), ev = m.s.ev;
   if (!S) { show(''); $('hud').hidden = false; $('hud').className = touch ? 'touch' : ''; $('stick').hidden = !touch || m.you < 0; $('bar').hidden = m.you < 0; $('feed').replaceChildren(); $('slain').replaceChildren(); dest = null; casting = 0; pulse.clear(); }
   const before = S?.phase === 'fight' ? S.t : 0;
-  S = m.s; me = m.you; if (before > 60 && S.t <= 60 && S.phase === 'fight') announceVoice('minute', 1);
+  S = m.s; me = m.you; song(); heat(S.t <= 60 && S.phase === 'fight'); if (before > 60 && S.t <= 60 && S.phase === 'fight') announceVoice('minute', 1);
   if (S.crystal && S.crystal.hurt < 0.3 && S.crystal.hp < S.crystal.max * 0.5 && performance.now() - warned > 20000) { warned = performance.now(); announceVoice('danger', 3); }
   pending = pending.filter((i) => i.seq > m.ack).slice(-40);
   for (const { b, a, d, g } of pending) { if (S.f[me]) S.f[me].in = { b, a, d, g }; step(S); }

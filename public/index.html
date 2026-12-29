@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Rumble Rabble</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M5 27 24 4l4 1-1 4L9 29z' fill='%23f0b23c' stroke='%231d2a2b' stroke-width='2'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='1.5' y='1.5' width='61' height='61' rx='14' fill='%2335564c' stroke='%231d2a2b' stroke-width='3'/><g stroke='%231d2a2b' stroke-width='3' stroke-linejoin='round'><g transform='translate(33 31) rotate(-45)'><path d='M-4.5 12V-14L-10 -26H10L4.5 -14V12Z' fill='%23f0b23c'/><path d='M-5.5 9H5.5L9 27H-4Z' fill='%23a35f34'/></g><g transform='translate(31 31) rotate(45)'><path d='M-5 11V-20L0 -28L5 -20V11Z' fill='%23f7f1df'/><path d='M-3.5 14H3.5V27H-3.5Z' fill='%23a35f34'/><path d='M-11 9H11V15.5H-11Z' fill='%23c23b2e'/></g></g></svg>">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -32,7 +32,7 @@
       </form>
     </section>
   </div>
-  <p id="msg" role="status"></p>
+  <div id="foot"><p id="msg" role="status"></p><label class="music">Music <input type="range" min="0" max="100" step="5" aria-label="Music volume"></label></div>
 </main>
 
 <section id="account" class="card" aria-labelledby="a-title" hidden>
@@ -81,7 +81,7 @@
 </section>
 
 <section id="lobby" class="card" hidden>
-  <header><div><small id="ltitle">Lobby code</small><h2 id="lcode"></h2></div><div id="invite"><small id="invitetext" role="status"></small><button id="lastmatch" type="button" hidden>Last match</button><button id="copy" type="button">Copy invite link</button></div></header>
+  <header><div><small id="ltitle">Lobby code</small><h2 id="lcode"></h2></div><div id="invite"><small id="invitetext" role="status"></small><label class="music">Music <input type="range" min="0" max="100" step="5" aria-label="Music volume"></label><button id="lastmatch" type="button" hidden>Last match</button><button id="copy" type="button">Copy invite link</button></div></header>
   <div id="cols">
     <div id="left">
       <div id="modebox"><h3>Game mode <small id="hostnote"></small></h3><div id="modes" class="picks" role="group" aria-label="Game mode"></div><h3>Terrain</h3><div id="terrains" role="group" aria-label="Terrain"></div></div>
@@ -125,7 +125,7 @@
   <h2 id="pausehead">Leave the match?</h2>
   <p id="pausetext"></p>
   <button id="resume" class="big">Keep playing</button>
-  <button id="towatch">Stop playing and watch</button>
+  <label class="music">Music <input type="range" min="0" max="100" step="5" aria-label="Music volume"></label><button id="towatch">Stop playing and watch</button>
   <button id="quit">Leave match</button>
 </section>
 <script type="module" src="/client.js"></script>
