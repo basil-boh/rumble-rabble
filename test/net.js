@@ -1,0 +1,44 @@
+// Boots the real server and walks five players through a lobby and into a fight.
+import assert from 'node:assert';
+import { spawn } from 'node:child_process';
+import WebSocket from 'ws';
+const port = 3980, srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: port, PUBLIC_WAIT: 9 } });
+const wait = (n) => new Promise((r) => setTimeout(r, n));
+const conn = (msg) => new Promise((res) => {
+  const ws = new WebSocket(`ws://localhost:${port}`), c = { ws, send: (o) => ws.send(JSON.stringify(o)) };
+  ws.on('message', (d) => { const m = JSON.parse(d); if (m.lobby) c.lobby = m.lobby; if (m.err) c.err = m.err; if (m.s) c.game = m; });
+  ws.on('open', async () => { c.send(msg); await wait(60); res(c); });
+});
+try {
+  await new Promise((r) => srv.stdout.once('data', r));
+  assert.equal((await fetch(`http://localhost:${port}/server.js`)).status, 404);
+  const a = await conn({ t: 'create', name: 'P0' }), code = a.lobby.code, all = [a];
+  for (let i = 1; i < 5; i++) all.push(await conn({ t: 'join', code: code.toLowerCase(), name: 'P' + i }));
+  assert.equal(a.lobby.members.length, 5);
+  all[2].send({ t: 'class', cls: 3 }); all[2].send({ t: 'class', cls: 99 }); await wait(60); assert.equal(a.lobby.members[2].cls, 3);
+  assert.match((await conn({ t: 'join', code, name: 'x' })).err, /full/);
+  assert.match((await conn({ t: 'join', code: '????', name: 'x' })).err, /No lobby/);
+  all[1].send({ t: 'start' }); await wait(60); assert(!a.lobby.playing, 'only the host can start');
+  all[4].ws.close(); await wait(60); assert.equal(a.lobby.members.length, 4);
+  a.ws.send('junk'); a.ws.send('null'); a.send({ t: 'in', b: 'x' }); a.send({ t: 'in', b: 1, seq: 1, a: 'x', d: null });
+  all[1].send({ t: 'opts', mode: 'boss' }); a.send({ t: 'opts', mode: 'constructor' }); await wait(60); assert.equal(a.lobby.mode, 'ffa', 'only the host picks, and only real modes');
+  a.send({ t: 'opts', mode: 'crystal' }); await wait(60); assert.equal(a.lobby.mode, 'crystal');
+  a.send({ t: 'start' }); await wait(200); assert(a.game.s.crystal.hp > 0);
+  assert.equal(a.game.s.f.length, 5); assert.equal(a.game.s.f.filter((f) => f.level >= 0).length, 1);
+  assert.equal(new Set(all.slice(0, 4).map((c) => c.game.you)).size, 4);
+  let seq = 0; const iv = setInterval(() => all.slice(0, 4).forEach((c) => c.ws.readyState === 1 && c.send({ t: 'in', b: 24, a: 0.5, d: 200, g: 0, seq: ++seq })), 16);
+  a.ws.close(); await wait(4200); clearInterval(iv);
+  const b = all[1]; assert.equal(b.lobby.you, 0, 'host passes on'); assert.equal(b.game.s.phase, 'fight'); assert(b.game.ack > 0);
+  assert.equal(b.game.s.f.filter((f) => f.level >= 0).length, 2, 'bot takes over a leaver');
+  // Online matchmaking: strangers share a room, nobody is host, matches start alone, latecomers replace a bot.
+  const q1 = await conn({ t: 'quick', mode: 'hill', name: 'Q1' }), q2 = await conn({ t: 'quick', mode: 'any', name: 'Q2' }), q3 = await conn({ t: 'quick', mode: 'boss', name: 'Q3' });
+  assert.equal(q1.lobby.code, q2.lobby.code); assert.notEqual(q1.lobby.code, q3.lobby.code); assert.notEqual(q1.lobby.code, code, 'never put into a private lobby'); assert.equal(q1.lobby.members.length, 2); assert.equal(q1.lobby.lan, '');
+  assert.equal((await (await fetch(`http://localhost:${port}/status`)).json()).players, 3);
+  q1.send({ t: 'opts', mode: 'ffa', level: 3 }); q1.send({ t: 'start' }); await wait(80); assert.equal(q1.lobby.mode, 'hill'); assert.equal(q1.lobby.level, 1); assert(!q1.lobby.playing, 'one of several cannot start it');
+  q3.send({ t: 'start' }); await wait(150); assert(q3.lobby.playing, 'alone you can start with bots');
+  const late = await conn({ t: 'quick', mode: 'boss', name: 'Late' }); await wait(120);
+  assert.equal(late.lobby.code, q3.lobby.code); assert.equal(late.game.s.f[late.game.you].name, 'Late'); assert.equal(late.game.s.f.filter((f) => f.level === -1).length, 2);
+  late.ws.close(); await wait(100); assert.equal(q3.game.s.f.filter((f) => f.level === -1).length, 1, 'and a bot takes over again');
+  await wait(9200); assert(q1.lobby.playing && q2.game.s.f.length === 5, 'starts by itself');
+  console.log('net ok');
+} finally { srv.kill(); process.exitCode ||= 0; setTimeout(() => process.exit(), 50); }

@@ -1,0 +1,16 @@
+{
+  "name": "rumble-rabble",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/arena.js && node test/aim.js && node test/net.js"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}

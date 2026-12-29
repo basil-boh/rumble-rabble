@@ -1,0 +1,190 @@
+// Game modes: setup, objectives, monsters and how each mode ends. Runs inside the shared simulation.
+import { W, H, clear, walk, collide } from './map.js';
+import { DT, foes, visible, damage, push, boom, burst, zone, shoot, afflict } from './sim.js';
+
+export const MODES = {
+  ffa: { name: 'Free for all', text: 'Everyone for themselves. First to 12 kills wins.', goal: 12, time: 240 },
+  crystal: { name: 'Defend the Crystal', coop: true, text: 'Team up. Protect the crystal through 10 waves, choose an upgrade after each one, and revive fallen friends by standing next to them.', time: 9999 },
+  hill: { name: 'King of the Hill', text: 'Hold the glowing circle alone to score. It moves every 30 seconds. First to 35 points wins.', goal: 35, time: 240 },
+  souls: { name: 'Soul Harvest', text: 'Collect souls and carry them to the altar. Die and you drop them all. First to 20 wins.', goal: 20, time: 240 },
+  boss: { name: 'Boss Raid', coop: true, text: 'Team up against a dragon. Red shapes on the ground show where it will strike, so get out of them. Stand next to fallen friends to revive them.', time: 300 },
+  giant: { name: 'One Against All', text: 'One player is a giant. Land the final blow to become the next giant. Killing the giant is worth 3, kills as the giant 1. First to 12 wins.', goal: 12, time: 240 },
+};
+export const coop = (s) => !!MODES[s.mode].coop;
+export const UPGRADES = [
+  ['Power', '15% more damage'], ['Vitality', '30 more health'], ['Haste', 'Abilities recharge 12% faster'], ['Swift feet', 'Move 8% faster'],
+  ['Life steal', 'Heal for 6% of your damage'], ['Second wind', 'Regain 2 health a second'], ['Repair', 'Restore 30% of the crystal'],
+];
+export const PICKS = [1024, 2048, 4096]; // input bits for choosing an upgrade
+const SPOTS = [[390, 600], [1060, 980], [740, 220], [1410, 600], [900, 440]];
+const GATES = [[60, 60], [W - 60, 60], [60, H - 60], [W - 60, H - 60], [W / 2, 50], [W / 2, H - 50]];
+// Monster strength for Beginner, Easy, Normal, Hard.
+const HP = [0.6, 0.8, 1.05, 1.35], DMG = [0.5, 0.75, 1, 1.3];
+export const KINDS = { // health, speed, reach, damage, seconds between attacks, body radius
+  skel: [30, 178, 42, 7.5, 0.85, 15], giant: [260, 150, 78, 27, 1.1, 34], turret: [60, 0, 350, 3.3, 0.3, 16], mega: [220, 0, 450, 21, 0.85, 30], decoy: [42, 95, 0, 0, 1, 18],
+  goblin: [34, 118, 44, 8, 1, 16], archer: [26, 105, 380, 9, 1.9, 15], sapper: [22, 150, 46, 26, 1, 15], ogre: [200, 82, 74, 24, 1.6, 32], dragon: [6000, 130, 0, 0, 0, 62],
+};
+const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const spotAt = (n) => ({ x: SPOTS[n % SPOTS.length][0], y: SPOTS[n % SPOTS.length][1] });
+
+// Which side something fights for. Different sides can hurt each other. Monsters belong to owner -1.
+export const side = (s, o) => (coop(s) ? (o === -1 ? 1 : 0) : s.mode === 'giant' ? (o === s.big ? 1 : 0) : o);
+
+export function setup(s, rand) {
+  s.t = 3; s.mdmg = DMG[s.hard]; s.mhp = HP[s.hard];
+  if (s.mode === 'crystal') { s.crystal = { k: 'crystal', o: -5, x: W / 2, y: H / 2, hp: 1200, max: 1200, kx: 0, ky: 0, tough: 9, slow: 0, stun: 0, hurt: 9 }; s.wave = 0; s.queue = []; s.rest = 4; s.gate = 0; s.f.forEach((p, i) => { const a = 1.57 + i / s.f.length * 6.283; p.x = W / 2 + Math.cos(a) * 165; p.y = H / 2 + Math.sin(a) * 165; collide(p, 22); }); }
+  if (s.mode === 'hill') s.hill = { ...spotAt(0), r: 130, t: 30, n: 0, by: -1 };
+  if (s.mode === 'souls') { s.altar = { ...spotAt(4), r: 85, t: 45, n: 4 }; s.orbs = []; s.orbT = 2; }
+  if (s.mode === 'boss') { s.mdmg *= [1, 1.15, 1.6, 2][s.hard]; spawn(s, 'dragon', W / 2, H / 2 - 190, 0.42 + 0.3 * s.f.length); s.minions.at(-1).cd = 4; s.f.forEach((p, i) => { p.x = W / 2 + (i - (s.f.length - 1) / 2) * 90; p.y = H - 130; }); }
+  if (s.mode === 'giant') crown(s, Math.floor(rand(s) * s.f.length));
+}
+export function spawn(s, k, x, y, scale = 1) {
+  const hp = Math.round(KINDS[k][0] * scale * s.mhp);
+  s.minions.push({ id: s.id++, o: -1, k, x, y, hp, max: hp, t: 9999, cd: 1, a: 0, sw: 0, kx: 0, ky: 0, slow: 0, stun: 0, tough: k === 'dragon' ? 1e9 : 0, burn: 0, burnBy: -1, n: 0, busy: 0, dash: 0, dx: 0, dy: 0, hits: [] });
+}
+function crown(s, i) {
+  s.big = i; const p = s.f[i];
+  Object.assign(p, { big: true, max: 150 + 115 * (s.f.length - 1), dead: 0, burn: 0, stun: 0, slow: 0, inv: 1.2 }); p.hp = p.max;
+  s.minions = s.minions.filter((m) => m.o !== i); s.ev.push({ t: 'giant', i, x: p.x, y: p.y });
+}
+
+// Called when a player dies. `f` is the killer, if there was one.
+export function onDeath(s, e, f, rand) {
+  if (s.mode === 'ffa' && f) f.score++;
+  if (s.mode === 'souls') {
+    for (let n = 0; n <= e.souls; n++) { const q = { x: e.x + (rand(s) - 0.5) * (30 + e.souls * 14), y: e.y + (rand(s) - 0.5) * (30 + e.souls * 14) }; collide(q, 14); s.orbs.push({ id: s.id++, x: q.x, y: q.y, t: 25 }); }
+    e.souls = 0;
+  }
+  if (s.mode === 'giant') {
+    if (e.big) { e.big = false; e.max = e.base; const next = f ? s.f.indexOf(f) : (s.big + 1) % s.f.length; if (f) f.score += 3; crown(s, next); }
+    else if (f?.big) { f.score++; f.hp = Math.min(f.max, f.hp + 25); }
+  }
+}
+
+// Runs every tick of a fight. Returns how the match ended, or null.
+export function rules(s, rand) {
+  const m = MODES[s.mode];
+  if (s.mode === 'hill') {
+    const h = s.hill; if ((h.t -= DT) <= 0) { h.n++; Object.assign(h, spotAt(h.n), { t: 30 }); s.ev.push({ t: 'moved' }); }
+    const on = s.f.map((p, i) => i).filter((i) => s.f[i].dead <= 0 && near(s.f[i], h) < h.r);
+    h.by = on.length === 1 ? on[0] : on.length ? -2 : -1; // -2 means contested
+    if (h.by >= 0) s.f[h.by].hold += DT, s.f[h.by].score = Math.floor(s.f[h.by].hold);
+  }
+  if (s.mode === 'souls') {
+    const a = s.altar; if ((a.t -= DT) <= 0) { a.n += 2; Object.assign(a, spotAt(a.n), { t: 45 }); s.ev.push({ t: 'moved' }); }
+    if ((s.orbT -= DT) <= 0) { s.orbT = 3; if (s.orbs.length < 14) { const q = { x: 60 + rand(s) * (W - 120), y: 60 + rand(s) * (H - 120) }; collide(q, 20); s.orbs.push({ id: s.id++, x: q.x, y: q.y, t: 40 }); } }
+    s.orbs = s.orbs.filter((o) => { const i = s.f.findIndex((p) => p.dead <= 0 && near(p, o) < 40); if (i >= 0) { s.f[i].souls++; s.ev.push({ t: 'orb', i, x: o.x, y: o.y }); return false; } return (o.t -= DT) > 0; });
+    s.f.forEach((p, i) => { if (p.dead <= 0 && p.souls > 0 && near(p, a) < a.r && (p.hold -= DT) <= 0) { p.hold = 0.4; p.souls--; p.score++; s.ev.push({ t: 'bank', i, x: p.x, y: p.y }); } });
+  }
+  if (coop(s)) {
+    if (s.f.every((p) => p.dead > 0)) return { team: false };
+    if (s.mode === 'boss') { if (!s.minions.some((q) => q.k === 'dragon')) return { team: true }; if (s.t <= 0) return { team: false }; }
+    if (s.mode === 'crystal') { s.crystal.hurt += DT; if (s.crystal.hp <= 0) { s.crystal.hp = 0; return { team: false }; } return waves(s, rand); }
+    return null;
+  }
+  return s.t <= 0 || s.f.some((p) => p.score >= m.goal) ? { solo: true } : null;
+}
+
+function waves(s, rand) {
+  if (s.rest > 0) {
+    s.f.forEach((p, i) => { const n = PICKS.findIndex((b) => p.in.b & b); if (n >= 0 && p.offer.length) choose(s, p, i, p.offer[n]); });
+    if (s.wave && s.rest > 4 && s.f.every((p) => !p.offer.length)) s.rest = 4;
+    if ((s.rest -= DT) > 0) return null;
+    s.f.forEach((p, i) => { if (p.offer.length) choose(s, p, i, p.offer[0]); });
+    s.wave++; const w = s.wave, k = 0.45 + 0.17 * s.f.length, q = [];
+    const add = (kind, n) => { for (let i = 0; i < Math.round(n * k); i++) q.push(kind); };
+    add('goblin', 4 + w * 1.5); if (w >= 2) add('archer', w * 0.9); if (w >= 3) add('sapper', w * 0.7); if (w >= 4) add('ogre', (w - 2) * 0.45);
+    for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(rand(s) * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
+    if (w % 5 === 0) q.unshift('dragon');
+    s.queue = q; s.rest = 0; s.gate = 0; s.ev.push({ t: 'wave', n: w, boss: w % 5 === 0 });
+    return null;
+  }
+  if (s.queue.length && (s.gate -= DT) <= 0) {
+    s.gate = Math.max(0.35, 1.1 - s.wave * 0.07); const g = GATES[Math.floor(rand(s) * GATES.length)], k = s.queue.shift();
+    spawn(s, k, g[0], g[1], k === 'dragon' ? (0.07 + 0.045 * s.f.length) * (s.wave / 10 + 0.35) : 1 + (s.wave - 1) * 0.08);
+  }
+  if (!s.queue.length && !s.minions.some((m) => m.o === -1)) {
+    if (s.wave >= 10) return { team: true };
+    s.rest = 14; s.crystal.hp = Math.min(s.crystal.max, s.crystal.hp + 120);
+    s.f.forEach((p) => { if (p.dead > 0) p.dead = 0.01; else p.hp = Math.min(p.max, p.hp + p.max * 0.5); const pool = UPGRADES.map((_, n) => n); p.offer = [0, 1, 2].map(() => pool.splice(Math.floor(rand(s) * pool.length), 1)[0]); });
+    s.ev.push({ t: 'cleared', n: s.wave });
+  }
+  return null;
+}
+function choose(s, p, i, n) {
+  p.offer = []; p.up[n]++; s.ev.push({ t: 'upgrade', i, n, x: p.x, y: p.y });
+  if (n === 1) { p.max += 30; p.hp += 30; } if (n === 6) s.crystal.hp = Math.min(s.crystal.max, s.crystal.hp + s.crystal.max * 0.3);
+}
+
+// One monster's turn. Returns false if the ordinary walk-and-hit behaviour should run instead.
+export function monster(s, m) {
+  if (m.k === 'dragon') { dragon(s, m); return true; }
+  if (m.k === 'archer') {
+    const t = pick(s, m, 420); if (!t) return true; const d = near(m, t), see = t.key === 'c' ? d < 420 : clear(m, t);
+    if (d < 370 && see) { m.a = Math.atan2(t.y - m.y, t.x - m.x); if (m.cd <= 0) { m.cd = KINDS.archer[4]; m.sw = 0.25; shoot(s, m, -1, 'bolt', m.a, 330, 1.6, KINDS.archer[3], 8); } return true; }
+  }
+  if (m.k === 'sapper') {
+    const t = pick(s, m, 90);
+    if (t && near(m, t) < KINDS.sapper[2] + t.r) { m.hp = 0; boom(s, m.x, m.y, 95, t.key === 'c' ? 45 : 26, -1, 'rocket', 420); return true; }
+  }
+  return false;
+}
+// Monsters head for the crystal but turn on players who come close.
+export function pick(s, m, range) {
+  let best = null, bd = Infinity;
+  for (const o of visible(s, m.o)) { if (o.key !== 'c' && o.p && o.e.inv > 0) continue; const d = near(o, m) + (o.p || o.key === 'c' ? 0 : o.e.k === 'decoy' ? -200 : 90); if (o.key !== 'c' && s.crystal && d > range) continue; if (d < bd - (o.key === 'c' && bd < range ? 1e4 : 0)) { bd = d; best = o; } }
+  return best;
+}
+export const reachOf = (m, o) => KINDS[m.k][2] + (o.key === 'c' ? 78 : m.k === 'skel' || m.k === 'giant' ? 0 : o.r - 20);
+
+function dragon(s, m) {
+  const angry = m.hp < m.max * 0.4, t = pick(s, m, 600);
+  if (m.dash > 0) {
+    m.dash -= DT; m.x += m.dx * DT; m.y += m.dy * DT;
+    for (const o of foes(s, -1)) if (near(o, m) < 78 + (o.key === 'c' ? 60 : 0) && !m.hits.includes(o.key)) { m.hits.push(o.key); damage(s, o.e, 30, -1, 'dragon'); push(o.e, Math.atan2(o.y - m.y, o.x - m.x), 700); }
+  } else if (m.busy > 0) m.busy -= DT;
+  else if (t) {
+    const d = near(m, t); m.a = Math.atan2(t.y - m.y, t.x - m.x);
+    if (d > 210) { const go = walk(m, t), dir = Math.atan2(go.y - m.y, go.x - m.x), v = KINDS.dragon[1] * (angry ? 1.35 : 1) * (m.slow > 0 ? 0.6 : 1); m.x += Math.cos(dir) * v * DT; m.y += Math.sin(dir) * v * DT; }
+    if (m.cd <= 0 && d < 520) {
+      const close = foes(s, -1).filter((o) => o.p && near(o, m) < 175).length, n = m.n++ % 4;
+      m.busy = 1; m.cd = (angry ? 2.2 : 3.2) * [1.1, 1, 0.8, 0.62][s.hard]; m.sw = 1;
+      if (close >= 2 || (close && n === 3)) zone(s, 'slam', m.x, m.y, 200, 1, -1);
+      else if (n === 0) s.zones.push({ id: s.id++, k: 'cone', x: m.x, y: m.y, r: 370, a: m.a, t: 1, o: -1, n: 0 });
+      else if (n === 1 || n === 3) s.f.forEach((p) => { if (p.dead <= 0) { zone(s, 'strike', p.x, p.y, 88, 1.1, -1); if (angry) zone(s, 'strike', p.x + p.vx * 0.7, p.y + p.vy * 0.7, 88, 1.5, -1); } });
+      else s.zones.push({ id: s.id++, k: 'lane', x: m.x, y: m.y, r: 560, a: m.a, t: 0.95, o: -1, n: m.id });
+      s.ev.push({ t: 'roar', x: m.x, y: m.y });
+    }
+  }
+  m.x = Math.max(70, Math.min(W - 70, m.x)); m.y = Math.max(70, Math.min(H - 70, m.y));
+  collide(m, 28); // walls stop it, so they are cover from its charge
+}
+// A dragon attack lands when its warning shape runs out.
+export function strikeZone(s, z) {
+  if (z.k === 'slam') { s.ev.push({ t: 'boom', x: z.x, y: z.y, r: z.r, k: 'rocket' }); burst(s, z.x, z.y, z.r, -1, (o, a) => { damage(s, o.e, 34, -1, 'dragon'); push(o.e, a, 650); }); }
+  if (z.k === 'cone') {
+    s.ev.push({ t: 'breath', x: z.x, y: z.y, a: z.a, r: z.r });
+    for (const o of foes(s, -1)) if (near(o, z) < z.r + o.r && Math.abs(Math.atan2(Math.sin(Math.atan2(o.y - z.y, o.x - z.x) - z.a), Math.cos(Math.atan2(o.y - z.y, o.x - z.x) - z.a))) < 0.5) { damage(s, o.e, 32, -1, 'dragon'); if (o.p && o.e.inv <= 0) { o.e.burn = 2; o.e.burnBy = -1; } }
+    for (let d = 110; d < z.r; d += 85) zone(s, 'fire', z.x + Math.cos(z.a) * d, z.y + Math.sin(z.a) * d, 30 + d * 0.12, 2.2, -1);
+  }
+  if (z.k === 'lane') { const m = s.minions.find((q) => q.id === z.n); if (m) { m.dash = 0.56; m.dx = Math.cos(z.a) * 1000; m.dy = Math.sin(z.a) * 1000; m.hits = []; } }
+}
+export const inZone = (z, p) => {
+  const d = near(z, p), a = Math.atan2(p.y - z.y, p.x - z.x) - z.a;
+  if (z.k === 'cone') return d < z.r + 20 && Math.cos(a) > 0.8; if (z.k === 'lane') return Math.cos(a) * d > -40 && Math.abs(Math.sin(a) * d) < 95 && d < z.r + 60; return d < z.r + 25;
+};
+
+// Where a bot should be heading for the current mode.
+export function objective(s, i) {
+  const p = s.f[i];
+  if (s.mode === 'hill') return { ...s.hill, r: 95, urgent: true };
+  if (s.mode === 'souls') {
+    if (p.souls >= 3 || (p.souls && near(p, s.altar) < 350)) return { x: s.altar.x, y: s.altar.y, r: 45, urgent: true };
+    const o = s.orbs.reduce((b, q) => (near(q, p) < (b ? near(b, p) : 520) ? q : b), null); return o && { x: o.x, y: o.y, r: 5, urgent: true };
+  }
+  if (coop(s)) {
+    const d = s.f.find((q) => q !== p && q.dead > 1 && near(q, p) < 800); if (d) return { x: d.x, y: d.y, r: 40, urgent: !s.zones.some((z) => z.o === -1 && near(z, d) < 150) };
+    if (s.crystal) return { x: W / 2, y: H / 2 + 110, r: 260, urgent: false };
+  }
+  return null;
+}

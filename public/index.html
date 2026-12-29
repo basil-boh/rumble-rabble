@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Rumble Rabble</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M5 27 24 4l4 1-1 4L9 29z' fill='%23f0b23c' stroke='%231d2a2b' stroke-width='2'/></svg>">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<main id="home" class="card">
+  <canvas id="heroes" width="1720" height="300" role="img" aria-label="The eighteen fighters"></canvas>
+  <div id="top"><h1>Rumble Rabble</h1><label>Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false"></label></div>
+  <div id="ways">
+    <section id="online">
+      <h2>Play online</h2>
+      <p>Get matched with whoever is around. Bots fill any empty spots.</p>
+      <div id="want" class="picks" role="group" aria-label="Game mode"></div>
+      <button id="quick" class="big">Find a match</button>
+      <small id="count" role="status"></small>
+    </section>
+    <section id="friends">
+      <h2>Play with friends</h2>
+      <p>Make a private lobby and share the link, or join with a code.</p>
+      <canvas id="gang" width="720" height="240" aria-hidden="true"></canvas>
+      <button id="create" class="big">Create a lobby</button>
+      <form id="joinform">
+        <label>Lobby code <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+        <button id="join">Join</button>
+      </form>
+    </section>
+  </div>
+  <p id="msg" role="status"></p>
+</main>
+
+<section id="lobby" class="card" hidden>
+  <header><div><small id="ltitle">Lobby code</small><h2 id="lcode"></h2></div><p id="invite"></p></header>
+  <div id="cols">
+    <div id="left">
+      <div id="modebox"><h3>Game mode <small id="hostnote"></small></h3><div id="modes" class="picks" role="group" aria-label="Game mode"></div><h3>Terrain</h3><div id="terrains" role="group" aria-label="Terrain"></div></div>
+      <h3 id="fighterhead">Your fighter</h3>
+      <div id="classes" role="group" aria-label="Pick your fighter"></div>
+      <ol id="slots"></ol>
+      <div id="opts">
+        <label class="row"><input type="checkbox" id="fill"> Fill with bots</label>
+        <label class="row"><span id="leveltext">Bot skill</span> <select id="level"><option value="0">Beginner</option><option value="1">Easy</option><option value="2">Normal</option><option value="3">Hard</option></select></label>
+        <label class="row" id="ctl">Controls <select id="controls"><option value="wasd">W A S D</option><option value="lol">League</option></select></label>
+        <label class="row">Announcer <select id="voice"><option value="warlord">Warlord</option><option value="valkyrie">Valkyrie</option><option value="off">Off</option></select></label>
+        <label class="row" id="aid"><input type="checkbox" id="assist"> Aim assist</label>
+      </div>
+    </div>
+    <div id="right">
+      <div id="mode"><canvas id="scene" width="760" height="316" aria-hidden="true"></canvas><div id="modebar"><h3 id="modename"></h3><small id="modetag"></small></div></div>
+      <p id="modetext"></p>
+      <h3 id="who"></h3>
+      <div id="about"></div>
+      <div id="go"><p id="wait"></p><button id="start" class="big">Start the fight</button><button id="leave">Leave</button></div>
+    </div>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <ol id="scores"></ol><div id="clock"></div><div id="goal" hidden><i></i><span></span></div><ul id="feed"></ul><div id="slain"></div>
+  <div id="stick" hidden><i></i></div>
+  <div id="bar"><div id="hp"><i></i><span></span></div><div id="skills"></div></div>
+  <div id="note"></div><div id="offer" hidden></div>
+</div>
+<script type="module" src="/client.js"></script>
+</body>
+</html>
