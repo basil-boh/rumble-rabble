@@ -7,14 +7,14 @@ export const BITS = [FIRE, Q, SK_W, E, ULT]; // basic attack, then Q W E R
 export const E_AIMED = [1, 2, 6, 7, 9, 13, 14, 15, 16, 17];          // classes whose E goes at the cursor rather than where they walk
 
 // size: how big they are, and how easy to hit. power: multiplies all their damage. armor: the share of damage they shrug off.
-// skills: basic attack, Q, W, E, R. The number is the cooldown in seconds.
+// skills: basic attack, Q, W, E, R. The number is the cooldown in seconds. A second number is how many uses it holds.
 export const CLASSES = [
   { name: 'Gunner', hp: 115, speed: 215, size: 1, power: 1, armor: 0, role: 'Keeps enemies at range with bullets and explosives.', skills: [
     ['Machine gun', 'Hold to spray. Gets less accurate the longer you fire.', 0.1], ['Rocket', 'Big blast that knocks people back.', 4], ['Stun grenade', 'Pops at your cursor and stuns.', 9],
     ['Combat roll', 'Quick roll. Nothing hurts you mid-roll.', 4], ['Airstrike', 'Bombs rain down around your cursor.', 32]] },
   { name: 'Samurai', hp: 130, speed: 236, size: 1, power: 1.02, armor: 0, role: 'Gets in close, cuts people down, gets out.', skills: [
     ['Katana', 'Wide slashes. Every third hits harder.', 0.43], ['Deflect', 'Send shots and spells back at people.', 5], ['Whirlwind', 'Spin and cut everyone around you.', 7],
-    ['Dash slash', 'Cut through your path. A kill resets it.', 3.2], ['Thousand cuts', 'Flash between nearby enemies, untouchable.', 32]] },
+    ['Dash slash', 'Two dashes that cut through your path. A kill gives one back.', 5, 2], ['Thousand cuts', 'Flash between nearby enemies, untouchable.', 32]] },
   { name: 'Necromancer', hp: 105, speed: 205, size: 0.95, power: 0.95, armor: 0, role: 'Lets the dead do the fighting. Kills raise more of them.', skills: [
     ['Soul bolt', 'Curves toward enemies.', 0.42], ['Raise dead', 'Summon two skeletons, six at most.', 6], ['Grasping hands', 'Hands from the ground slow and hurt.', 8],
     ['Shadow step', 'Teleport toward your cursor.', 6], ['Bone giant', 'Summon a huge skeleton for 14 seconds.', 32]] },
@@ -30,9 +30,9 @@ export const CLASSES = [
   { name: 'Paladin', hp: 155, speed: 208, size: 1.15, power: 1.06, armor: 0.15, role: 'Hard to kill. Stuns people and shields up.', skills: [
     ['Warhammer', 'Heavy swings that shove people.', 0.55], ['Holy hammer', 'Throw a hammer that stuns.', 6], ['Divine shield', 'Absorbs the next 50 damage.', 9],
     ['Charge', 'Crash into people and stun them.', 6], ['Judgement', 'Light strikes around you and heals you.', 32]] },
-  { name: 'Assassin', hp: 104, speed: 256, size: 0.88, power: 1.02, armor: 0, role: 'Vanishes, appears behind you, vanishes again.', skills: [
+  { name: 'Assassin', hp: 100, speed: 256, size: 0.88, power: 0.97, armor: 0, role: 'Vanishes, appears behind you, vanishes again.', skills: [
     ['Daggers', 'Very quick stabs.', 0.27], ['Fan of knives', 'Knives in every direction.', 5], ['Vanish', 'Turn invisible. Your next stab hits harder.', 9],
-    ['Shadow strike', 'Appear behind the enemy near your cursor.', 6], ['Execute', 'Strike from anywhere near. Double if they are weak.', 32]] },
+    ['Shadow strike', 'Appear behind the enemy near your cursor. Two uses.', 8, 2], ['Execute', 'Strike from anywhere near. Double if they are weak.', 32]] },
   { name: 'Engineer', hp: 118, speed: 208, size: 0.95, power: 1, armor: 0.05, role: 'Builds turrets and lets them do the work.', skills: [
     ['Scrap gun', 'Short blast of junk. Brutal up close.', 0.72], ['Turret', 'Shoots anyone near it. Two at most.', 8], ['Magnet bomb', 'Drags everyone together and slows them.', 8],
     ['Rocket boots', 'Blast off, scorching anyone behind you.', 5], ['Mega turret', 'A huge turret that fires rockets.', 32]] },
@@ -94,7 +94,7 @@ export function makeFighter(name, cls, level = -1) {
   return { name, cls, level, score: 0, kills: 0, deaths: 0, dealt: 0, taken: 0, best: 0, streak: 0, multi: 0, multiT: 0, x: 0, y: 0, in: noInput(), pb: 0, dead: 0, base: CLASSES[cls].hp, max: CLASSES[cls].hp, up: [0, 0, 0, 0, 0, 0, 0], offer: [], souls: 0, hold: 0, big: false, saved: false, ...fresh(cls) };
 }
 const fresh = (cls) => ({
-  vx: 0, vy: 0, kx: 0, ky: 0, hp: CLASSES[cls].hp, cd: [0, 0, 0, 0, 14], slow: 0, stun: 0, tough: 0, veil: 0, shield: 0, shT: 0, want: 0, wantT: 0, heat: 0, combo: 0, swing: 0, flame: 0,
+  vx: 0, vy: 0, kx: 0, ky: 0, hp: CLASSES[cls].hp, cd: [0, 0, 0, 0, 14], cd2: 0, slow: 0, stun: 0, tough: 0, veil: 0, shield: 0, shT: 0, want: 0, wantT: 0, heat: 0, combo: 0, swing: 0, flame: 0,
   burn: 0, burnBy: -1, guard: 0, storm: 0, pool: 0, form: 0, regen: 0, flurry: 0, air: 0, airT: 1, ax: 0, ay: 0, sky: 0, hist: [], dash: 0, dx: 0, dy: 0, trail: 0, hits: [], inv: 1.5, hurt: 9, foe: -1, foeT: 0, warp: 0,
 });
 export function makeState(f, seed = 1, mode = 'ffa', hard = 1, map = 'meadow') {
@@ -149,7 +149,7 @@ function player(s, p, i) {
     return;
   }
   const c = CLASSES[p.cls], q = p.in, tap = q.b & ~p.pb; p.pb = q.b;
-  for (let k = 0; k < 4; k++) p.cd[k] = down(p.cd[k]);
+  for (let k = 0; k < 4; k++) p.cd[k] = down(p.cd[k]); p.cd2 = down(p.cd2);
   for (const k of ['swing', 'guard', 'inv', 'flame', 'slow', 'stun', 'tough', 'veil', 'shT', 'pool', 'form', 'regen', 'flurry', 'foeT', 'warp']) p[k] = down(p[k]);
   // Remember ability presses briefly, so one made just before the cooldown ends still counts.
   if (tap & SKILLS) { p.want = p.wantT > 0 ? p.want | (tap & SKILLS) : tap & SKILLS; p.wantT = 0.3; } else if ((p.wantT = down(p.wantT)) <= 0) p.want = 0;
@@ -186,7 +186,7 @@ function player(s, p, i) {
       else if (p.cls === 14) { damage(s, o.e, 20, i, 'fist'); push(o.e, Math.atan2(p.dy, p.dx), 520); }
       else if (p.cls === 17) { damage(s, o.e, 22, i, 'stone'); push(o.e, Math.atan2(p.dy, p.dx), 560); afflict(o.e, 0.4, 0); }
       else if (p.cls === 9) { damage(s, o.e, 18, i, 'zap'); afflict(o.e, 0, 1.2); }
-      else if (damage(s, o.e, 24, i, 'blade') && o.p) p.cd[3] = 0;
+      else if (damage(s, o.e, 19, i, 'blade') && o.p) { if (p.cd[3] > 0) p.cd[3] = 0; else p.cd2 = 0; }
     });
     if ((p.cls === 3 || p.cls === 4) && (p.trail -= DT) <= 0) { p.trail = 0.05; zone(s, p.cls === 3 ? 'fire' : 'ice', p.x, p.y, p.cls === 3 ? 34 : 42, 2.6, i); }
     collide(p, R);
@@ -206,7 +206,9 @@ function player(s, p, i) {
   if (use(0) && p.guard <= 0) { p.cd[0] = c.skills[0][2]; p.inv = 0; PRIMARY[p.cls](s, p, i, q.a); p.veil = 0; }
   if (use(1)) { p.cd[1] = cool(p, 1); p.inv = 0; SKILL_Q[p.cls](s, p, i, q.a); p.veil = 0; }
   if (use(2)) { p.cd[2] = cool(p, 2); p.inv = 0; SKILL_W[p.cls](s, p, i, q.a); }
-  if (use(3)) { p.cd[3] = cool(p, 3); SKILL_E[p.cls](s, p, i, keyed && !E_AIMED.includes(p.cls) ? Math.atan2(my, mx) : q.a); }
+  if (use(3)) { // with two uses, each has its own cooldown: cd[3] is always the one that is ready first
+    if (c.skills[3][3]) { p.cd[3] = p.cd2; p.cd2 = cool(p, 3); } else p.cd[3] = cool(p, 3);
+    SKILL_E[p.cls](s, p, i, keyed && !E_AIMED.includes(p.cls) ? Math.atan2(my, mx) : q.a); }
   if (use(4)) { p.cd[4] = cool(p, 4); s.ev.push({ t: 'ult', i, x: p.x, y: p.y }); ULTS[p.cls](s, p, i, q.a); }
 }
 
@@ -323,7 +325,7 @@ const SKILL_E = [
   (s, p, i, a) => { lunge(p, a, 880, 0.32); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
   (s, p, i, a) => {
     s.ev.push({ t: 'blink', i, x: p.x, y: p.y }); const o = target(s, p, i, 360);
-    if (o) { behind(p, o); damage(s, o.e, 20, i, 'blade'); s.ev.push({ t: 'cut', x: o.x, y: o.y, a }); } else SKILL_E[2](s, p, i);
+    if (o) { behind(p, o); damage(s, o.e, 10, i, 'blade'); s.ev.push({ t: 'cut', x: o.x, y: o.y, a }); } else SKILL_E[2](s, p, i);
   },
   (s, p, i, a) => { boom(s, p.x, p.y, 95, 18, i, 'rocket', 420); lunge(p, a, 820, 0.3); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
   (s, p, i, a) => { lunge(p, a, 1050, 0.25); p.inv = Math.max(p.inv, 0.27); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },

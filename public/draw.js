@@ -202,7 +202,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
   HEALS.forEach((q, i) => {
     const on = !s || s.heals[i] <= 0; circle(q.x, q.y, 25); g.fillStyle = '#2b4038'; g.fill(); line(on ? '#8fd16a' : '#1d2a2b', on ? 3 : 7);
     if (!on) { const u = 1 - s.heals[i] / HEAL_WAIT; g.beginPath(); g.moveTo(q.x, q.y); g.arc(q.x, q.y, 22, -Math.PI / 2, -Math.PI / 2 + TAU * u); g.closePath(); fill('#8fd16a30'); g.beginPath(); g.arc(q.x, q.y, 25, -Math.PI / 2, -Math.PI / 2 + TAU * u); g.lineCap = 'round'; line('#8fd16a', 5); g.globalAlpha = 0.4; g.fillStyle = '#d8dcd2'; g.fillRect(q.x - 2.5, q.y - 8, 5, 16); g.fillRect(q.x - 8, q.y - 2.5, 16, 5); g.globalAlpha = 1; } // fills clockwise until it is back
-    if (on) { const y = q.y - 7 + Math.sin(time * 3) * 3; circle(q.x, y, 13); fill('#d8443a'); line(INK, 3); g.fillStyle = '#fff'; g.fillRect(q.x - 2.5, y - 7, 5, 14); g.fillRect(q.x - 7, y - 2.5, 14, 5); glow(q.x, y, 50, '#8fd16a', 0.35); }
+    if (on) { const y = q.y, r = 13 + Math.sin(time * 3) * 0.8; circle(q.x, y, r); fill('#d8443a'); line(INK, 3); g.fillStyle = '#fff'; g.fillRect(q.x - 2.5, y - 7, 5, 14); g.fillRect(q.x - 7, y - 2.5, 14, 5); glow(q.x, y, 50, '#8fd16a', 0.35); }
   });
   if (s) {
     if (s.hill) { const h = s.hill, c = h.by >= 0 ? TEAM[h.by] : h.by === -2 ? '#ff6b57' : '#ffe27a'; circle(h.x, h.y, h.r); fill(c + '38'); line(c, 6); glow(h.x, h.y, h.r * 1.3, c, 0.25 + Math.sin(time * 4) * 0.08); g.beginPath(); g.arc(h.x, h.y, h.r - 12, -1.57, -1.57 + TAU * h.t / 30); line('#fff', 4); }

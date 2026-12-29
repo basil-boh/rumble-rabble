@@ -14,6 +14,11 @@ if (!part || part === 'rules') {
     assert(Math.hypot(p.x - 90, p.y - 90) < 5, `cell ${c},${r} cut off`);
   }
   assert(clear({ x: 480, y: 700 }, { x: 560, y: 700 }));
+  for (const c of [1, 7]) { // two dashes, each on its own cooldown
+    const s = ready(c, 0), f = s.f[0], tap = (t, ...at) => at.some((n) => t >= n && t < n + 2); s.f[1].x = 1500; s.f[1].y = 200; const n = () => run(s, 60, (t) => { f.in = { b: tap(t, 1, 25, 49) ? E : 0, a: 0, d: 120 }; }).filter((e) => e.t === (c === 1 ? 'dash' : 'blink') && e.i === 0).length;
+    assert.equal(n(), c === 1 ? 2 : 6, 'two in a row, not three'); const cd = CLASSES[c].skills[3][2]; assert(f.cd[3] > cd - 1.1 && f.cd2 - f.cd[3] > 0.3 && f.cd2 - f.cd[3] < 0.5, 'they come back one after the other');
+    run(s, Math.ceil(f.cd[3] * 60) + 2, () => { f.in = { b: 0, a: 0, d: 120 }; }); assert(f.cd[3] === 0 && f.cd2 > 0, 'the first is back before the second');
+  }
   for (const c of CLASSES.keys()) {
     let s = ready(c, 0); run(s, 40, () => { s.f[0].in = { b: FIRE, a: 0, d: 80 }; }); assert(s.f[1].hp < 115, CLASSES[c].name + ' primary');
     s = ready(c, 0); s.f[0].cd[4] = 0; s.f[1].x = 620; run(s, 150, (t) => { s.f[1].x = 620; s.f[1].y = 700; s.f[0].in = { b: t < 2 ? ULT : 0, a: 0, d: 140 }; }); assert(s.f[1].deaths || s.f[1].hp < 115, CLASSES[c].name + ' ultimate');

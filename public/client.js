@@ -48,7 +48,7 @@ async function countPlayers() {
 countPlayers(); setInterval(countPlayers, 5000);
 $('code').value = (new URLSearchParams(location.search).get('lobby') || '').toUpperCase().slice(0, 4);
 if ($('code').value) $('home').classList.add('invited'); // arrived through a friend's link
-const show = (id) => { for (const k of ['home', 'lobby', 'account', 'board']) $(k).hidden = k !== id; };
+const show = (id) => { for (const k of ['home', 'lobby', 'account', 'board', 'report']) $(k).hidden = k !== id; };
 let counted = '';
 setup(show);
 const send = (o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
@@ -120,12 +120,15 @@ function honours({ rows, mode }) {
   i = most((r) => -r.deaths); give(i, 'Slippery', rows[i].deaths ? `Went down only ${rows[i].deaths === 1 ? 'once' : rows[i].deaths + ' times'}` : 'Never went down');
   i = most((r) => r.dealt / (r.taken + 50)); give(i, 'Sharp shooter', 'Dealt far more than they took', rows[i].dealt > rows[i].taken);
   i = most((r) => -r.dealt); give(i, 'Peacekeeper', `Only ${n(rows[i].dealt)} damage`);
+  const next = (f) => rows.reduce((a, r, k) => (got.has(k) || (a >= 0 && f(r) <= f(rows[a])) ? a : k), -1); // whoever is left, by what they did best
+  i = next((r) => r.kills); if (i >= 0) give(i, 'Troublemaker', `${plural(rows[i].kills, 'kill')} and ${n(rows[i].dealt)} damage`, rows[i].kills > 0);
+  i = next((r) => r.dealt); if (i >= 0) give(i, 'Hard worker', `${n(rows[i].dealt)} damage and ${plural(rows[i].kills, 'kill')}`, rows[i].dealt > 0);
   rows.forEach((r, k) => give(k, 'Good sport', `${plural(r.kills, 'kill')} and ${n(r.dealt)} damage`)); return { mvp, titles };
 }
 function report({ last: t, row }) {
   const el = (tag, cls, ...kids) => { const o = document.createElement(tag); o.className = cls; o.append(...kids); return o; }, team = MODES[t.mode].coop, unit = { hill: 'Points', souls: 'Souls', giant: 'Points' }[t.mode], most = Math.max(1, ...t.rows.map((r) => r.dealt)), all = t.rows.reduce((n, r) => n + r.dealt, 0) || 1;
   $('r-title').textContent = team ? (t.team ? 'Victory!' : 'Defeat') : t.winner === row ? 'You won!' : `${t.rows[t.winner].name} won`;
-  $('r-sub').textContent = `${MODES[t.mode].name}, ${MAPS[t.map].name}, ${Math.floor(t.secs / 60)}:${String(t.secs % 60).padStart(2, '0')}`;
+  $('r-sub').textContent = `${MODES[t.mode].name}, ${MAPS[t.map].name}, ${Math.floor(t.secs / 60)}:${String(t.secs % 60).padStart(2, '0')}. ${counted}`.trim();
   $('r-score').textContent = unit || ''; $('r-score').hidden = !unit;
   $('r-rows').replaceChildren(...t.rows.map((r, i) => ({ r, i })).sort((a, b) => b.r.dealt - a.r.dealt).map(({ r, i }) => {
     const face = document.createElement('canvas'); wholeBody(face, r.cls); const bar = el('i', ''), track = el('div', 'track', bar, el('b', '', r.dealt.toLocaleString('en'))); bar.style.width = 74 * r.dealt / most + '%'; track.title = `${Math.round(r.dealt / all * 100)}% of all the damage`;
@@ -134,11 +137,11 @@ function report({ last: t, row }) {
   const { mvp, titles } = honours(t), m = t.rows[mvp], face = $('r-face'); wholeBody(face, m.cls); $('r-mvp').textContent = m.name + (mvp === row ? ' (you)' : '');
   $('r-why').textContent = [plural(m.kills, 'kill'), `${m.dealt.toLocaleString('en')} damage`, t.mode === 'souls' ? plural(m.score, 'soul') : unit && plural(m.score, 'point')].filter(Boolean).join(', ');
   $('r-best').replaceChildren(...titles.map(([i, name, why]) => el('li', i === row ? 'you' : '', el('b', '', name), el('span', '', t.rows[i].name), el('small', '', why))));
-  $('report').hidden = false; nextUp(); $('r-close').focus();
+  show('report'); nextUp(); $('r-close').focus();
 }
 const nextUp = () => { $('r-next').textContent = lob?.open && !$('report').hidden ? `Next match in ${Math.max(0, Math.ceil((startsAt - performance.now()) / 1000))}` : ''; };
-$('r-close').onclick = () => { $('report').hidden = true; }; $('lastmatch').onclick = () => report(lob);
-addEventListener('keydown', (e) => { if (e.key === 'Escape') $('report').hidden = true; });
+const closeReport = () => { if (!$('report').hidden) show(lob ? 'lobby' : 'home'); }; $('r-close').onclick = closeReport; $('lastmatch').onclick = () => report(lob);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeReport(); });
 let invite = '', copied = 0;
 $('copy').onclick = async () => {
   let ok = true;
@@ -165,7 +168,7 @@ function onLobby(l) {
   const was = lob; lob = l;
   history.replaceState(null, '', l.open ? '/' : '?lobby=' + l.code); startsAt = performance.now() + l.starts * 1000;
   if (l.playing) { if (!was?.playing) { S = null; me = -1; $('report').hidden = true; counted = ''; cam.follow = -1; seq = 0; pending = []; off = []; resetDraw(); show(''); } document.activeElement?.blur?.(); return; }
-  S = null; $('hud').hidden = true; menu(false); show('lobby');
+  S = null; $('hud').hidden = true; menu(false); const fresh = l.last && was?.playing && l.last.id !== seen; if (!fresh && $('report').hidden) show('lobby');
   if (!was) { const c = +load('cls', -1); if (CLASSES[c] && c !== l.members[l.you].cls) send({ t: 'class', cls: c }); }
   const host = l.you === 0 && !l.open, local = ['localhost', '127.0.0.1'].includes(location.hostname), mine = l.members[l.you].cls;
   $('ltitle').textContent = l.open ? 'Online match' : 'Lobby code'; $('lcode').textContent = l.open ? 'Finding players' : l.code; $('lcode').className = l.open ? 'mode' : '';
@@ -175,7 +178,7 @@ function onLobby(l) {
     const by = l.members.findIndex((m) => m.cls === i), other = by >= 0 && by !== l.you; // taken fighters are greyed out and carry their player's name
     b.setAttribute('aria-pressed', i === mine); b.disabled = other; b.querySelector('.tag').textContent = by < 0 ? '' : other ? l.members[by].name : 'You'; b.title = other ? `${l.members[by].name} is playing ${CLASSES[i].name}` : '';
   }); about(mine);
-  $('lastmatch').hidden = !l.last; if (l.last && was?.playing && l.last.id !== seen) { seen = l.last.id; report(l); }
+  $('lastmatch').hidden = !l.last; if (fresh) { seen = l.last.id; report(l); }
   $('slots').replaceChildren(...Array.from({ length: MAX }, (_, i) => {
     const li = document.createElement('li'), m = l.members[i], s = document.createElement('small');
     if (!m) { li.className = 'empty'; li.textContent = l.open ? 'Waiting…' : l.fill ? 'Bot' : 'Empty'; return li; }
@@ -234,7 +237,7 @@ $('stick').addEventListener('pointerdown', (e) => { stickId = e.pointerId; $('st
 $('stick').addEventListener('pointermove', (e) => { if (e.pointerId === stickId) joy(e); });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { held.delete(e.pointerId); if (e.pointerId === stickId) { stickId = null; stick = 0; $('stick').firstChild.style.transform = ''; } });
 const tiles = BITS.map((bit) => {
-  const d = document.createElement('div'); d.append(document.createElement('i'), document.createElement('span'), document.createElement('small'), document.createElement('b'));
+  const d = document.createElement('div'); d.append(document.createElement('i'), document.createElement('span'), document.createElement('small'), document.createElement('b'), document.createElement('em')); if (bit === E) d.children[4].append(document.createElement('u'), document.createElement('u'));
   d.addEventListener('pointerdown', (e) => { held.set(e.pointerId, bit); }); $('skills').append(d); return d;
 });
 function read() {
@@ -408,13 +411,12 @@ function onState(m) {
 let scoreKey = '', offerKey = '';
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function result(p) {
-  const rank = ['most', '2nd most', '3rd most', '4th most', 'least'][S.f.filter((f) => f.dealt > p.dealt).length];
   const how = S.mode === 'crystal' ? (S.team ? 'The crystal is safe. ' : S.crystal.hp <= 0 ? `The crystal fell on wave ${S.wave}. ` : `Your team fell on wave ${S.wave}. `) : S.mode === 'boss' ? (S.team ? 'The dragon is slain. ' : S.t <= 0 ? 'The dragon got away. ' : 'Your team fell to the dragon. ') : '';
   const got = { hill: plural(p.score, 'point') + ' and ' + plural(p.kills, 'kill'), souls: plural(p.score, 'soul') + ' and ' + plural(p.kills, 'kill'), giant: plural(p.score, 'point') + ' and ' + plural(p.kills, 'kill') }[S.mode] ?? plural(p.kills, 'kill');
-  return `${how}You got ${got} and dealt ${Math.round(p.dealt)} damage (${rank} of ${S.f.length}). Back to the lobby in a moment.`;
+  return how || `You got ${got}.`;
 }
 function status(p) {
-  if (!p) return S.phase === 'over' ? 'Match over. Back to the lobby in a moment.' : '';
+  if (!p) return S.phase === 'over' ? 'Match over' : '';
   if (S.phase === 'over') return `${result(p)} ${counted}`.trim();
   if (p.dead > 0) return coop(S) ? `You are down. A friend can revive you by standing next to you. Back in ${Math.ceil(p.dead)}` : `Back in ${Math.ceil(p.dead)}`;
   if (S.phase === 'intro') return MODES[S.mode].text + (touch ? '' : scheme === 'lol' ? ' Right-click to move, left click to attack, Q W E R for abilities.' : ' W A S D to move, left click to attack. Hold an ability to aim it, let go to cast.');
@@ -444,6 +446,9 @@ function hud() {
   }
   if (!p) return;
   const c = CLASSES[p.cls]; $('hp').firstChild.style.transform = `scaleX(${p.hp / p.max})`; $('hp').lastChild.textContent = Math.ceil(p.hp); $('hp').className = p.hp < p.max * 0.35 ? 'low' : '';
+  { // abilities with two uses show a bar for each, filling as it comes back
+    const em = tiles[3].children[4], two = c.skills[3][3]; em.hidden = !two; if (two) [p.cd[3], p.cd2].forEach((left, k) => { const u = em.children[k], full = left <= 0; u.className = full ? 'full' : ''; u.style.setProperty('--n', full ? '100%' : `${Math.max(0, 1 - left / c.skills[3][2]) * 100}%`); });
+  }
   tiles.forEach((d, i) => { const left = i ? p.cd[i] : 0, v = Math.min(1, left / c.skills[i][2]); d.children[3].textContent = left <= 0 ? '' : left < 1 ? left.toFixed(1) : Math.ceil(left); d.children[0].style.transform = `scaleY(${v})`; d.children[1].textContent = c.skills[i][0]; d.children[2].textContent = KEYS()[i]; d.children[2].className = KEYS()[i].length > 1 ? 'word' : ''; d.className = casting === BITS[i] ? 'on' : left > 0 ? 'cool' : i === 4 ? 'ready' : [...held.values()].includes(BITS[i]) ? 'on' : ''; });
 }
 function tick() {

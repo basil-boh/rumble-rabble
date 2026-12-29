@@ -137,3 +137,6 @@ h2 { font-size: 40px; line-height: 1; margin: 0; letter-spacing: .06em; } #invit
 #r-best { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; } #r-best li { border: 2px solid var(--ink); border-radius: 3px; padding: 7px 10px; line-height: 1.25; } #r-best li.you { background: #ffe3a0; } #r-best b { font-size: 15px; color: #a02a1f; } #r-best span { display: block; font-weight: 700; font-size: 14px; overflow-wrap: anywhere; } #r-best small { font-size: 12.5px; }
 @media (max-width: 680px) { #r-best { grid-template-columns: 1fr 1fr; } #r-face { width: 72px; height: 54px; } #r-star strong { font-size: 30px; } } @media (max-height: 480px) { #r-star { padding: 4px 10px; } #r-face { width: 56px; height: 42px; } }
 #classes .tag { top: auto; bottom: 29px; }
+/* two dashes, two bars */
+#skills em { position: absolute; left: 7px; right: 7px; bottom: 4px; display: flex; gap: 4px; } #skills em u { flex: 1; height: 5px; border-radius: 1px; background: linear-gradient(90deg, #a9b5a6 var(--n, 0%), #0b1212 var(--n, 0%)); } #skills em u.full { background: var(--gold); } #skills div:has(em:not([hidden])) { padding-bottom: 13px; }
+

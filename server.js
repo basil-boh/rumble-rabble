@@ -132,7 +132,7 @@ class Room {
     s.f.forEach((f, i) => { if (f.level >= 0) f.in = bot(s, i, this.mem[i]); });
     step(s); this.ev.push(...s.ev);
     if (s.phase === 'over' && !this.over++) { for (const m of this.members) if (m.f && (s.team || m.f === s.f[s.winner])) m.wins++; this.sum(); this.settle(); }
-    if (this.over > 60 * 7) { this.s = null; this.members.forEach((m) => { m.f = null; }); this.wait = PUBLIC_WAIT; if (this.any) this.mode = randomMode(this.mode); this.lobby(); return; }
+    if (this.over > 60 * 2.5) { this.s = null; this.members.forEach((m) => { m.f = null; }); this.wait = PUBLIC_WAIT; if (this.any) this.mode = randomMode(this.mode); this.lobby(); return; }
     if (++this.n % 2) return;
     const body = JSON.stringify({ ...s, ev: this.ev }, (k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v));
     this.ev = [];
