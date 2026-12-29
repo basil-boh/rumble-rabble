@@ -52,7 +52,7 @@ const show = (id) => { for (const k of ['home', 'lobby', 'account', 'board']) $(
 let counted = '';
 setup(show);
 const send = (o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
-function leave(text = '') { const w = ws; ws = null; w?.close(); S = null; lob = null; show('home'); $('hud').hidden = true; menu(false); $('msg').textContent = text; history.replaceState(null, '', '/'); }
+function leave(text = '') { const w = ws; ws = null; w?.close(); $('report').hidden = true; S = null; lob = null; show('home'); $('hud').hidden = true; menu(false); $('msg').textContent = text; history.replaceState(null, '', '/'); }
 
 function connect(first) {
   if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); bus = ac.createGain(); bus.connect(ac.destination); loadVoice(); }
@@ -92,19 +92,37 @@ function paintScene(now) { // the chosen mode's banner moves while you wait in t
 // The class cards are built once; only their state changes.
 CLASSES.forEach((c, i) => {
   const b = document.createElement('button'), v = document.createElement('canvas'); b.type = 'button'; wholeBody(v, i);
-  b.append(v, c.name); b.onclick = () => { save('cls', i); send({ t: 'class', cls: i }); }; $('classes').append(b);
+  const tag = document.createElement('span'); tag.className = 'tag'; b.append(v, tag, c.name); b.onclick = () => { save('cls', i); send({ t: 'class', cls: i }); }; $('classes').append(b);
 });
 function about(cls) {
   $('who').textContent = CLASSES[cls].name; const c = CLASSES[cls], p = document.createElement('p'), dl = document.createElement('dl'); p.textContent = c.role;
   c.skills.forEach(([n, d], i) => { const k = document.createElement('dt'), v = document.createElement('dd'), b = document.createElement('b'); k.textContent = KEYS()[i]; b.textContent = n; v.append(b, d); dl.append(k, v); });
   const st = document.createElement('div'); st.className = 'stats'; // bars run from the lowest fighter to the highest
   for (const [n, k] of [['Health', 'hp'], ['Damage', 'power'], ['Armour', 'armor'], ['Speed', 'speed'], ['Size', 'size']]) {
-    const all = CLASSES.map((o) => o[k]), lo = Math.min(...all), hi = Math.max(...all), d = document.createElement('div'), b = document.createElement('i'), f = document.createElement('u'); f.style.width = 12 + 88 * (c[k] - lo) / (hi - lo) + '%'; b.append(f); d.append(n, b); st.append(d);
+    const all = CLASSES.map((o) => o[k]), lo = Math.min(...all), hi = Math.max(...all), d = document.createElement('div'), b = document.createElement('i'), f = document.createElement('u'); d.className = k; f.style.width = 12 + 88 * (c[k] - lo) / (hi - lo) + '%'; b.append(f); d.append(n, b); st.append(d);
   }
   $('about').replaceChildren(p, st, dl);
 }
 let startsAt = 0;
-setInterval(() => { if (lob?.open && !lob.playing) $('wait').textContent = `Match starts in ${Math.max(0, Math.ceil((startsAt - performance.now()) / 1000))}. Pick your fighter.`; }, 200);
+setInterval(() => { nextUp(); if (lob?.open && !lob.playing) $('wait').textContent = `Match starts in ${Math.max(0, Math.ceil((startsAt - performance.now()) / 1000))}. Pick your fighter.`; }, 200);
+// How the last match went: a damage chart with the other numbers beside it.
+let seen = '';
+function report({ last: t, row }) {
+  const el = (tag, cls, ...kids) => { const o = document.createElement(tag); o.className = cls; o.append(...kids); return o; }, team = MODES[t.mode].coop, unit = { hill: 'Points', souls: 'Souls', giant: 'Points' }[t.mode], most = Math.max(1, ...t.rows.map((r) => r.dealt)), all = t.rows.reduce((n, r) => n + r.dealt, 0) || 1;
+  $('r-title').textContent = team ? (t.team ? 'Victory!' : 'Defeat') : t.winner === row ? 'You won!' : `${t.rows[t.winner].name} won`;
+  $('r-sub').textContent = `${MODES[t.mode].name}, ${MAPS[t.map].name}, ${Math.floor(t.secs / 60)}:${String(t.secs % 60).padStart(2, '0')}`;
+  $('r-score').textContent = unit || ''; $('r-score').hidden = !unit;
+  $('r-rows').replaceChildren(...t.rows.map((r, i) => ({ r, i })).sort((a, b) => b.r.dealt - a.r.dealt).map(({ r, i }) => {
+    const face = document.createElement('canvas'); wholeBody(face, r.cls); const bar = el('i', ''), track = el('div', 'track', bar, el('b', '', r.dealt.toLocaleString('en'))); bar.style.width = 74 * r.dealt / most + '%'; track.title = `${Math.round(r.dealt / all * 100)}% of all the damage`;
+    const n = (v) => el('td', 'num', v.toLocaleString('en')), name = el('b', '', r.name); return el('tr', i === row ? 'you' : '', el('td', 'who', el('div', '', face, el('span', '', name, el('small', '', [CLASSES[r.cls].name, i === row ? 'you' : r.bot && 'bot', !team && i === t.winner && 'winner'].filter(Boolean).join(', '))))), el('td', 'dmg', track), n(r.kills), n(r.deaths), ...(unit ? [n(r.score)] : []), n(r.taken));
+  }));
+  const top = (k) => t.rows.reduce((a, b) => (b[k] > a[k] ? b : a)), tank = top('taken'), run = top('best'), per = t.rows.reduce((a, b) => (b.kills / Math.max(1, b.deaths) > a.kills / Math.max(1, a.deaths) ? b : a));
+  $('r-best').replaceChildren(...[tank.taken && ['Took the most hits', tank.name], run.best > 1 && ['Longest streak', `${run.name}, ${run.best} in a row`], per.kills && ['Best kills to deaths', `${per.name}, ${per.kills} to ${per.deaths}`]].filter(Boolean).map(([k, v]) => el('li', '', el('small', '', k), el('b', '', v))));
+  $('report').hidden = false; nextUp(); $('r-close').focus();
+}
+const nextUp = () => { $('r-next').textContent = lob?.open && !$('report').hidden ? `Next match in ${Math.max(0, Math.ceil((startsAt - performance.now()) / 1000))}` : ''; };
+$('r-close').onclick = () => { $('report').hidden = true; }; $('lastmatch').onclick = () => report(lob);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') $('report').hidden = true; });
 let invite = '', copied = 0;
 $('copy').onclick = async () => {
   let ok = true;
@@ -130,14 +148,18 @@ $('prev').onclick = () => { look(-1); $('prev').blur(); }; $('next').onclick = (
 function onLobby(l) {
   const was = lob; lob = l;
   history.replaceState(null, '', l.open ? '/' : '?lobby=' + l.code); startsAt = performance.now() + l.starts * 1000;
-  if (l.playing) { if (!was?.playing) { S = null; me = -1; counted = ''; cam.follow = -1; seq = 0; pending = []; off = []; resetDraw(); show(''); } document.activeElement?.blur?.(); return; }
+  if (l.playing) { if (!was?.playing) { S = null; me = -1; $('report').hidden = true; counted = ''; cam.follow = -1; seq = 0; pending = []; off = []; resetDraw(); show(''); } document.activeElement?.blur?.(); return; }
   S = null; $('hud').hidden = true; menu(false); show('lobby');
   if (!was) { const c = +load('cls', -1); if (CLASSES[c] && c !== l.members[l.you].cls) send({ t: 'class', cls: c }); }
   const host = l.you === 0 && !l.open, local = ['localhost', '127.0.0.1'].includes(location.hostname), mine = l.members[l.you].cls;
   $('ltitle').textContent = l.open ? 'Online match' : 'Lobby code'; $('lcode').textContent = l.open ? 'Finding players' : l.code; $('lcode').className = l.open ? 'mode' : '';
   $('modebox').hidden = l.open; $('fill').parentElement.hidden = $('level').parentElement.hidden = l.open; $('start').textContent = l.open ? 'Start now with bots' : 'Start the fight';
   invite = `${local && l.lan ? l.lan : location.origin}/?lobby=${l.code}`; $('copy').hidden = l.open; $('invitetext').textContent = l.open ? `${l.members.length} of ${MAX} players here. ${l.members.filter((m) => m.signed).length > 1 ? 'This match counts for the leaderboard.' : 'Counts for the leaderboard once two are signed in.'}` : local ? 'Works for friends on your Wi-Fi' : '';
-  [...$('classes').children].forEach((b, i) => b.setAttribute('aria-pressed', i === mine)); about(mine);
+  [...$('classes').children].forEach((b, i) => {
+    const by = l.members.findIndex((m) => m.cls === i), other = by >= 0 && by !== l.you; // taken fighters are greyed out and carry their player's name
+    b.setAttribute('aria-pressed', i === mine); b.disabled = other; b.querySelector('.tag').textContent = by < 0 ? '' : other ? l.members[by].name : 'You'; b.title = other ? `${l.members[by].name} is playing ${CLASSES[i].name}` : '';
+  }); about(mine);
+  $('lastmatch').hidden = !l.last; if (l.last && was?.playing && l.last.id !== seen) { seen = l.last.id; report(l); }
   $('slots').replaceChildren(...Array.from({ length: MAX }, (_, i) => {
     const li = document.createElement('li'), m = l.members[i], s = document.createElement('small');
     if (!m) { li.className = 'empty'; li.textContent = l.open ? 'Waiting…' : l.fill ? 'Bot' : 'Empty'; return li; }

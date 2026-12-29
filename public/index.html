@@ -81,7 +81,7 @@
 </section>
 
 <section id="lobby" class="card" hidden>
-  <header><div><small id="ltitle">Lobby code</small><h2 id="lcode"></h2></div><div id="invite"><small id="invitetext" role="status"></small><button id="copy" type="button">Copy invite link</button></div></header>
+  <header><div><small id="ltitle">Lobby code</small><h2 id="lcode"></h2></div><div id="invite"><small id="invitetext" role="status"></small><button id="lastmatch" type="button" hidden>Last match</button><button id="copy" type="button">Copy invite link</button></div></header>
   <div id="cols">
     <div id="left">
       <div id="modebox"><h3>Game mode <small id="hostnote"></small></h3><div id="modes" class="picks" role="group" aria-label="Game mode"></div><h3>Terrain</h3><div id="terrains" role="group" aria-label="Terrain"></div></div>
@@ -114,6 +114,12 @@
   <div id="watch" hidden><button id="prev" type="button" aria-label="Previous player">&#9664;</button><div><b id="watched"></b><small id="watchtip"></small></div><button id="next" type="button" aria-label="Next player">&#9654;</button></div>
   <div id="note"></div><div id="offer" hidden></div>
 </div>
+<section id="report" class="card" role="dialog" aria-modal="true" aria-labelledby="r-title" hidden>
+  <h2 id="r-title"></h2><p id="r-sub"></p>
+  <div id="r-scroll"><table><thead><tr><th>Player</th><th>Damage dealt</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num" id="r-score"></th><th class="num">Damage taken</th></tr></thead><tbody id="r-rows"></tbody></table></div>
+  <ul id="r-best"></ul>
+  <div id="r-go"><b id="r-next" role="status"></b><button id="r-close" class="big" type="button">Back to lobby</button></div>
+</section>
 <section id="pause" class="card" role="dialog" aria-modal="true" aria-labelledby="pausehead" hidden>
   <h2 id="pausehead">Leave the match?</h2>
   <p id="pausetext"></p>

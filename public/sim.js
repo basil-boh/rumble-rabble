@@ -91,7 +91,7 @@ export const noInput = () => ({ b: 0, a: 0, d: 200, g: 0 });
 const SPAWNS = [[90, 90], [W - 90, 90], [90, H - 90], [W - 90, H - 90], [W / 2, 90], [W / 2, H - 90], [90, H / 2 + 100], [W - 90, H / 2 - 100]];
 
 export function makeFighter(name, cls, level = -1) {
-  return { name, cls, level, score: 0, kills: 0, deaths: 0, dealt: 0, streak: 0, multi: 0, multiT: 0, x: 0, y: 0, in: noInput(), pb: 0, dead: 0, base: CLASSES[cls].hp, max: CLASSES[cls].hp, up: [0, 0, 0, 0, 0, 0, 0], offer: [], souls: 0, hold: 0, big: false, saved: false, ...fresh(cls) };
+  return { name, cls, level, score: 0, kills: 0, deaths: 0, dealt: 0, taken: 0, best: 0, streak: 0, multi: 0, multiT: 0, x: 0, y: 0, in: noInput(), pb: 0, dead: 0, base: CLASSES[cls].hp, max: CLASSES[cls].hp, up: [0, 0, 0, 0, 0, 0, 0], offer: [], souls: 0, hold: 0, big: false, saved: false, ...fresh(cls) };
 }
 const fresh = (cls) => ({
   vx: 0, vy: 0, kx: 0, ky: 0, hp: CLASSES[cls].hp, cd: [0, 0, 0, 0, 14], slow: 0, stun: 0, tough: 0, veil: 0, shield: 0, shT: 0, want: 0, wantT: 0, heat: 0, combo: 0, swing: 0, flame: 0,
@@ -99,7 +99,7 @@ const fresh = (cls) => ({
 });
 export function makeState(f, seed = 1, mode = 'ffa', hard = 1, map = 'meadow') {
   useMap(map); const s = { tick: 0, phase: 'intro', t: 3, map, mode, hard, seed, id: 1, first: false, f, shots: [], zones: [], minions: [], heals: HEALS.map(() => 0), winner: -1, ev: [] };
-  f.forEach((p, i) => { Object.assign(p, fresh(p.cls), { score: 0, kills: 0, deaths: 0, dealt: 0, streak: 0, multi: 0, multiT: 0, dead: 0, max: p.base, up: [0, 0, 0, 0, 0, 0, 0], offer: [], souls: 0, hold: 0, big: false, x: SPAWNS[i][0], y: SPAWNS[i][1] }); });
+  f.forEach((p, i) => { Object.assign(p, fresh(p.cls), { score: 0, kills: 0, deaths: 0, dealt: 0, taken: 0, best: 0, streak: 0, multi: 0, multiT: 0, dead: 0, max: p.base, up: [0, 0, 0, 0, 0, 0, 0], offer: [], souls: 0, hold: 0, big: false, x: SPAWNS[i][0], y: SPAWNS[i][1] }); });
   setup(s, rand);
   return s;
 }
@@ -442,14 +442,14 @@ export function damage(s, e, n, by, kind) {
   if (e.guard > 0 && kind !== 'burn' && kind !== 'lava') n *= 0.3;
   if (e.shield > 0) { const k = Math.min(e.shield, n); e.shield -= k; n -= k; if (n <= 0) return false; }
   if (f) { f.dealt += Math.min(n, e.hp); sip(f, Math.min(n, e.hp), kind); }
-  e.hp -= n; e.hurt = 0;
+  e.taken += Math.min(n, e.hp); e.hp -= n; e.hurt = 0;
   if (f && f !== e && kind !== 'lava') { e.foe = by; e.foeT = 4; } // lava kills count for whoever hit them last
   if (f && kind !== 'burn' && kind !== 'lava') s.ev.push({ t: 'hit', i: by, j, n, x: e.x, y: e.y });
   if (e.hp > 0) return false;
   e.hp = 0; e.dead = coop(s) ? 12 : 3; e.deaths++; e.burn = 0; e.veil = 0;
   const shut = e.streak >= 3 ? e.streak : 0, first = !!f && !s.first; e.streak = 0; e.multi = 0;
   if (f) {
-    s.first = true; f.kills++; f.streak++; f.multi = f.multiT > 0 ? f.multi + 1 : 1; f.multiT = 8;
+    s.first = true; f.kills++; f.streak++; f.best = Math.max(f.best, f.streak); f.multi = f.multiT > 0 ? f.multi + 1 : 1; f.multiT = 8;
     if (f.cls === 2) raise(s, by, 'skel', e.x, e.y); f.hp = Math.min(f.max, f.hp + 20); }
   onDeath(s, e, f, rand);
   s.ev.push({ t: 'kill', i: by, j, x: e.x, y: e.y, k: kind, first, shut, streak: f?.streak ?? 0, multi: f?.multi ?? 0 });

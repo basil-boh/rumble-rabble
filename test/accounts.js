@@ -38,6 +38,7 @@ try {
   const c1 = await conn({ t: 'quick', mode: 'boss' }, A), c2 = await conn({ t: 'quick', mode: 'boss' }, B);
   const until = async (ok, ms) => { for (const end = Date.now() + ms; !ok() && Date.now() < end;) await wait(50); };
   await until(() => [p1, p2, c1, c2].every((c) => c.counted.length), 20000); assert.equal(p1.counted.length, 1); assert.equal(p2.counted.length, 1); assert.equal(g1.counted.length + twin.counted.length + h1.counted.length + h2.counted.length, 0); assert.deepEqual(c1.counted, [false], 'the dragon got away: a loss for both'); assert.deepEqual(c2.counted, [false]);
+  await until(() => c1.lobby.last, 9000); assert.equal(c1.lobby.last.rows.length, 5); assert.equal(c1.lobby.last.rows[c1.lobby.row].name, c1.lobby.members[c1.lobby.you].name); assert(c1.lobby.last.rows.every((r) => r.dealt >= 0 && r.taken >= 0));
   // The board only lists winners, so play until one of the two has won.
   let won = p1.counted[0] || p2.counted[0]; if (!won) { await until(() => [...p1.counted, ...p2.counted].includes(true), 45000); won = [...p1.counted, ...p2.counted].includes(true); } await wait(100);
   for (const c of [p1, p2, twin, g1, g2, h1, h2, evil, c1, c2]) c.ws.close();

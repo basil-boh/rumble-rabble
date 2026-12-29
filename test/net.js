@@ -16,7 +16,7 @@ try {
   const a = await conn({ t: 'create', name: 'P0' }), code = a.lobby.code, all = [a];
   for (let i = 1; i < 5; i++) all.push(await conn({ t: 'join', code: code.toLowerCase(), name: 'P' + i }));
   assert.equal(a.lobby.members.length, 5);
-  all[2].send({ t: 'class', cls: 3 }); all[2].send({ t: 'class', cls: 99 }); await wait(60); assert.equal(a.lobby.members[2].cls, 3);
+  all[2].send({ t: 'class', cls: 9 }); all[2].send({ t: 'class', cls: 99 }); await wait(60); assert.equal(a.lobby.members[2].cls, 9); all[3].send({ t: 'class', cls: 9 }); await wait(60); assert.notEqual(a.lobby.members[3].cls, 9, 'no two players share a fighter'); assert.equal(new Set(a.lobby.members.map((m) => m.cls)).size, 5);
   assert.match((await conn({ t: 'join', code, name: 'x' })).err, /full/);
   assert.match((await conn({ t: 'join', code: '????', name: 'x' })).err, /No lobby/);
   all[1].send({ t: 'start' }); await wait(60); assert(!a.lobby.playing, 'only the host can start');

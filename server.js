@@ -66,7 +66,7 @@ class Room {
   // In team modes bots are your teammates, so they play well whatever the difficulty.
   botLevel() { return MODES[this.mode].coop ? 2 : this.level; }
   join(ws, name, account) {
-    const m = { ws, name, account, pid: account?.id, cls: this.members.length % CLASSES.length, wins: 0, f: null, q: [], ack: 0, seen: Date.now() };
+    const m = { ws, name, account, pid: account?.id, cls: this.free(this.members.length), row: -1, wins: 0, f: null, q: [], ack: 0, seen: Date.now() };
     this.members.push(m);
     if (this.open) {
       this.wait = this.members.length >= MAX ? Math.min(this.wait, 5) : Math.max(this.wait, 8);
@@ -75,6 +75,14 @@ class Room {
     }
     this.lobby();
     return m;
+  }
+  // Everyone in a lobby plays a different fighter.
+  taken(cls, me) { return this.members.some((m) => m !== me && m.cls === cls); }
+  free(from) { let c = from; while (this.taken(c % CLASSES.length)) c++; return c % CLASSES.length; }
+  // How the match went, shown back in the lobby.
+  sum() {
+    const s = this.s, r = Math.round; for (const m of this.members) m.row = s.f.indexOf(m.f);
+    this.last = { id: this.match, mode: this.mode, map: this.map, secs: r(s.tick / 60) - 3, winner: s.winner, team: s.team, rows: s.f.map((f) => ({ name: f.name, cls: f.cls, bot: f.level >= 0, score: r(f.score), kills: f.kills, deaths: f.deaths, dealt: r(f.dealt), taken: r(f.taken), best: f.best })) };
   }
   // Players who share a name show their number too, or a count if they are guests.
   title(m) {
@@ -97,7 +105,7 @@ class Room {
   }
   lobby() {
     const members = this.members.map((m) => ({ name: this.title(m), cls: m.cls, wins: m.wins, country: m.account?.country || undefined, signed: !!m.pid }));
-    this.members.forEach((m, you) => send(m.ws, { lobby: { code: this.code, members, you, level: this.level, mode: this.mode, fill: this.fill, terrain: this.terrain, playing: !!this.s, open: this.open, starts: Math.ceil(this.wait), lan: this.open ? '' : lan()[0] || '' } }));
+    this.members.forEach((m, you) => send(m.ws, { lobby: { code: this.code, members, you, level: this.level, mode: this.mode, fill: this.fill, terrain: this.terrain, last: this.s ? undefined : this.last, row: m.row, playing: !!this.s, open: this.open, starts: Math.ceil(this.wait), lan: this.open ? '' : lan()[0] || '' } }));
   }
   start() {
     if (this.s || (!this.fill && this.members.length < 2 && !MODES[this.mode].coop)) return;
@@ -123,7 +131,7 @@ class Room {
     }
     s.f.forEach((f, i) => { if (f.level >= 0) f.in = bot(s, i, this.mem[i]); });
     step(s); this.ev.push(...s.ev);
-    if (s.phase === 'over' && !this.over++) { for (const m of this.members) if (m.f && (s.team || m.f === s.f[s.winner])) m.wins++; this.settle(); }
+    if (s.phase === 'over' && !this.over++) { for (const m of this.members) if (m.f && (s.team || m.f === s.f[s.winner])) m.wins++; this.sum(); this.settle(); }
     if (this.over > 60 * 7) { this.s = null; this.members.forEach((m) => { m.f = null; }); this.wait = PUBLIC_WAIT; if (this.any) this.mode = randomMode(this.mode); this.lobby(); return; }
     if (++this.n % 2) return;
     const body = JSON.stringify({ ...s, ev: this.ev }, (k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v));
@@ -157,7 +165,7 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'in') { if (me.f && me.q.length < 60 && Number.isInteger(m.b) && Number.isInteger(m.seq) && Number.isFinite(m.a) && Number.isFinite(m.d) && Number.isFinite(m.g)) me.seen = Date.now(), me.q.push({ b: m.b & 8191, g: m.g % 7, a: m.a % 7, d: Math.max(0, Math.min(2000, m.d)), seq: m.seq }); }
     else if (m.t === 'watch') { if (room.s) room.drop(me); } // a bot plays on, they look on
     else if (room.s) return;
-    else if (m.t === 'class' && Number.isInteger(m.cls) && CLASSES[m.cls]) { me.cls = m.cls; room.lobby(); }
+    else if (m.t === 'class' && Number.isInteger(m.cls) && CLASSES[m.cls]) { if (!room.taken(m.cls, me)) me.cls = m.cls; room.lobby(); }
     else if (m.t === 'opts' && host) { if ([0, 1, 2, 3].includes(m.level)) room.level = m.level; if (Object.hasOwn(MODES, m.mode)) room.mode = m.mode; if (m.terrain === 'random' || Object.hasOwn(MAPS, m.terrain)) room.terrain = m.terrain; if (typeof m.fill === 'boolean') room.fill = m.fill; room.lobby(); }
     else if (m.t === 'start' && (host || (room.open && room.members.length === 1))) room.start();
   });
