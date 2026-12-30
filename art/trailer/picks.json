@@ -1,0 +1,98 @@
+{
+ "m7": {
+  "seed": 9,
+  "skip": 17
+ },
+ "m6": {
+  "seed": 9,
+  "skip": 17
+ },
+ "m1": {
+  "seed": 12,
+  "skip": 17
+ },
+ "m5": {
+  "seed": 8,
+  "skip": 17
+ },
+ "m2": {
+  "seed": 16,
+  "skip": 17
+ },
+ "m0": {
+  "seed": 14,
+  "skip": 17
+ },
+ "m3": {
+  "seed": 1,
+  "skip": 17
+ },
+ "m4": {
+  "seed": 22,
+  "skip": 17
+ },
+ "ffa": {
+  "seed": 17,
+  "skip": 19
+ },
+ "giant": {
+  "seed": 11,
+  "skip": 19
+ },
+ "souls": {
+  "seed": 20,
+  "skip": 19
+ },
+ "hill": {
+  "seed": 23,
+  "skip": 19
+ },
+ "crystal": {
+  "seed": 14,
+  "skip": 11
+ },
+ "king2": {
+  "seed": 3,
+  "skip": 13
+ },
+ "yard": {
+  "seed": 17,
+  "skip": 2.6
+ },
+ "king": {
+  "seed": 20,
+  "skip": 11
+ },
+ "raid": {
+  "seed": 7,
+  "skip": 11
+ },
+ "inferno": {
+  "seed": 5,
+  "skip": 10
+ },
+ "barn": {
+  "seed": 14,
+  "skip": 3.4000000000000004
+ },
+ "glade": {
+  "seed": 7,
+  "skip": 3.4000000000000004
+ },
+ "camp": {
+  "seed": 22,
+  "skip": 2.6
+ },
+ "cross": {
+  "seed": 2,
+  "skip": 4.2
+ },
+ "pit": {
+  "seed": 13,
+  "skip": 2.6
+ },
+ "hollow": {
+  "seed": 22,
+  "skip": 3.4000000000000004
+ }
+}

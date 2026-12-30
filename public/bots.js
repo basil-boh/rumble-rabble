@@ -1,5 +1,7 @@
-import { UP, DOWN, LEFT, RIGHT, FIRE, Q, E, ULT, SK_W, E_AIMED, CLASSES, visible } from './sim.js';
+import { GO, UP, DOWN, LEFT, RIGHT, FIRE, Q, E, ULT, SK_W, E_AIMED, CLASSES, visible } from './sim.js';
 import { objective, inZone, coop, PICKS } from './modes.js';
+import { dodge } from './raid.js';
+import { MINI } from './horde.js';
 import { HEALS, useMap, avoid, clear, walk } from './map.js';
 export const BOT_NAMES = ['Grimble', 'Ash', 'Mordo', 'Quill', 'Vex', 'Thistle', 'Brakka', 'Sable'];
 // Beginner, Easy, Normal, Hard. err: aim error in radians. think: seconds between decisions.
@@ -51,7 +53,7 @@ export function bot(s, i, m) {
       if (v < best) { best = v; m.seen = o.key; }
     }
   }
-  const t = visible(s, i).find((o) => o.key === m.seen), worthy = t && (t.p || t.e.k === 'ogre' || t.e.k === 'dragon'), low = p.hp < p.max * 0.4;
+  const t = visible(s, i).find((o) => o.key === m.seen), worthy = t && (t.p || ['ogre', 'dragon', 'king'].includes(t.e.k) || MINI[t.e.k] || (s.crystal && visible(s, i).filter((o) => Math.hypot(o.x - p.x, o.y - p.y) < 300).length > 5)), low = p.hp < p.max * 0.4;
   let go = null, hop = false;
   if (low) { let bd = 900; HEALS.forEach((h, n) => { const d = Math.hypot(h.x - p.x, h.y - p.y); if (s.heals[n] <= 0 && d < bd) { bd = d; go = h; } }); }
   if (t) {
@@ -75,15 +77,18 @@ export function bot(s, i, m) {
   // Do what the mode asks for, unless hurt or already busy with someone close.
   const job = !low && objective(s, i);
   if (job && Math.hypot(job.x - p.x, job.y - p.y) > job.r && (job.urgent || !t || Math.hypot(t.x - p.x, t.y - p.y) > 520)) go = walk(p, job);
-  if (p.level !== 0) for (const z of s.zones) if (z.o !== i && 'strike slam meteor cone lane keg bolt magnet roots spike quake sky stop'.includes(z.k) && coop(s) === (z.o === -1) && inZone(z, p)) {
-    const side = z.k === 'cone' || z.k === 'lane' ? z.a + (Math.sin(Math.atan2(p.y - z.y, p.x - z.x) - z.a) > 0 ? 1.57 : -1.57) : Math.atan2(p.y - z.y, p.x - z.x);
+  if (p.level !== 0) for (const z of s.zones) if (z.o !== i && 'strike slam meteor cone lane keg bolt magnet roots spike quake sky stop mark venom'.includes(z.k) && coop(s) === (z.o === -1) && inZone(z, p)) {
+    const side = z.k === 'cone' || z.k === 'lane' || z.sh === 'cone' || z.sh === 'lane' ? z.a + (Math.sin(Math.atan2(p.y - z.y, p.x - z.x) - z.a) > 0 ? 1.57 : -1.57) : Math.atan2(p.y - z.y, p.x - z.x);
     go = { x: p.x + Math.cos(side) * 100, y: p.y + Math.sin(side) * 100 };
   }
+  const flee = s.raid && dodge(s, p, k.react ?? [0.85, 0.6, 0.42, 0.22][p.level] ?? 0.4); // the raid dragon's shapes
+  if (flee) { go = flee.stay ? null : flee; if (flee.soon && m.use && p.cd[3] <= 0 && !E_AIMED.includes(p.cls)) { out.b |= E; hop = true; } }
   if (go) {
     let a = Math.atan2(go.y - p.y, go.x - p.x);
     a += [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1].find((v) => !avoid(p.x + Math.cos(a + v) * 48, p.y + Math.sin(a + v) * 48)) ?? 0; // never stroll into lava
     const x = Math.cos(a), y = Math.sin(a);
     out.b |= (x > 0.38 ? RIGHT : x < -0.38 ? LEFT : 0) | (y > 0.38 ? DOWN : y < -0.38 ? UP : 0);
+    if (s.story?.open) { out.b |= GO; out.g = a; } // steer exactly, so nobody catches on a corner on the way to the gate
     if (hop) out.a = a;
   }
   out.b &= ~(m.last & (Q | SK_W | E | ULT)); m.last = out.b; // re-press instead of holding

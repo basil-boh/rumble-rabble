@@ -1,5 +1,7 @@
 // Deterministic arena combat, shared by the server and client prediction. Units: pixels and seconds.
 import { MODES, KINDS, coop, side, setup, rules, onDeath, monster, pick, reachOf, strikeZone } from './modes.js';
+import { land } from './raid.js';
+import { ground, shielded } from './horde.js';
 import { W, H, HEALS, PORTALS, useMap, tileAt, collide, clear, solid, walk } from './map.js';
 export const DT = 1 / 60, R = 20, MAX = 5;
 export const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, FIRE = 16, Q = 32, E = 64, ULT = 128, SK_W = 256, GO = 512;
@@ -97,10 +99,10 @@ const fresh = (cls) => ({
   vx: 0, vy: 0, kx: 0, ky: 0, hp: CLASSES[cls].hp, cd: [0, 0, 0, 0, 14], cd2: 0, slow: 0, stun: 0, tough: 0, veil: 0, shield: 0, shT: 0, want: 0, wantT: 0, heat: 0, combo: 0, swing: 0, flame: 0,
   burn: 0, burnBy: -1, guard: 0, storm: 0, pool: 0, form: 0, regen: 0, flurry: 0, air: 0, airT: 1, ax: 0, ay: 0, sky: 0, hist: [], dash: 0, dx: 0, dy: 0, trail: 0, hits: [], inv: 1.5, hurt: 9, foe: -1, foeT: 0, warp: 0,
 });
-export function makeState(f, seed = 1, mode = 'ffa', hard = 1, map = 'meadow') {
-  useMap(map); const s = { tick: 0, phase: 'intro', t: 3, map, mode, hard, seed, id: 1, first: false, f, shots: [], zones: [], minions: [], heals: HEALS.map(() => 0), winner: -1, ev: [] };
+export function makeState(f, seed = 1, mode = 'ffa', hard = 1, map = 'meadow', more = {}) {
+  useMap(map); const s = { ...more, tick: 0, phase: 'intro', t: 3, map, mode, hard, seed, id: 1, first: false, f, shots: [], zones: [], minions: [], heals: HEALS.map(() => 0), winner: -1, ev: [] };
   f.forEach((p, i) => { Object.assign(p, fresh(p.cls), { score: 0, kills: 0, deaths: 0, dealt: 0, taken: 0, best: 0, streak: 0, multi: 0, multiT: 0, dead: 0, max: p.base, up: [0, 0, 0, 0, 0, 0, 0], offer: [], souls: 0, hold: 0, big: false, x: SPAWNS[i][0], y: SPAWNS[i][1] }); });
-  setup(s, rand);
+  setup(s, rand); if (s.map !== map) { useMap(s.map); s.heals = HEALS.map(() => 0); }
   return s;
 }
 function rand(s) { s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0; return s.seed / 4294967296; }
@@ -143,6 +145,7 @@ function player(s, p, i) {
     if (p.dead <= 0) {
       let best = SPAWNS[0], bd = -1;
       for (const q of SPAWNS) { const d = Math.min(...s.f.filter((o) => o !== p && o.dead <= 0).map((o) => Math.hypot(o.x - q[0], o.y - q[1])), 2000) + rand(s) * 200; if (d > bd) { bd = d; best = q; } }
+      if (s.story) best = [110, H / 2];
       const r = p.cd[4]; Object.assign(p, fresh(p.cls), p.saved ? { dead: 0 } : { x: best[0], y: best[1], dead: 0 }); p.cd[4] = r; p.hp = p.max; p.saved = false;
       s.ev.push({ t: 'spawn', i, x: p.x, y: p.y });
     }
@@ -193,7 +196,7 @@ function player(s, p, i) {
     if (p.dash <= 0) { p.vx = p.dx * 0.2; p.vy = p.dy * 0.2; }
     return;
   }
-  const speed = c.speed * (1 + p.up[3] * 0.08) * (p.big ? 0.88 : 1) * (p.flame > 0 ? 0.82 : p.guard > 0 ? 0.6 : p.cls === 0 && q.b & FIRE ? 0.85 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.veil > 0 || p.pool > 0 ? 1.2 : p.form > 0 ? 1.15 : p.flurry > 0 ? 0.7 : 1) * (under === 'S' ? 0.6 : under === 'B' ? 1.4 : 1), grip = under === 'I' ? 0.045 : 0.22;
+  const speed = c.speed * (p.sp ?? 1) * (1 + p.up[3] * 0.08) * (p.big ? 0.88 : 1) * (p.flame > 0 ? 0.82 : p.guard > 0 ? 0.6 : p.cls === 0 && q.b & FIRE ? 0.85 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.veil > 0 || p.pool > 0 ? 1.2 : p.form > 0 ? 1.15 : p.flurry > 0 ? 0.7 : 1) * (under === 'S' ? 0.6 : under === 'B' ? 1.4 : 1), grip = under === 'I' ? 0.045 : 0.22;
   if (p.flurry > 0 && s.tick % 6 === 0) { const last = p.flurry < 0.11; p.swing = 0.1; p.combo = (p.combo + 1) % 3; s.ev.push({ t: 'punch', i, x: p.x, y: p.y, a: q.a }); for (const o of foes(s, i)) if (dist(o, p) < 135 + o.r && Math.abs(turn(Math.atan2(o.y - p.y, o.x - p.x) - q.a)) < 0.8 && clear(p, o)) { damage(s, o.e, 7, i, 'fist'); afflict(o.e, 0, 0.4); if (last) push(o.e, q.a, 800); } }
   if (p.pool > 0) { p.inv = Math.max(p.inv, 0.1); if (s.tick % 15 === 0) burst(s, p.x, p.y, 95, i, (o) => { damage(s, o.e, 5, i, 'blood'); afflict(o.e, 0, 0.6); }); }
   p.vx += (mx * speed - p.vx) * grip; p.vy += (my * speed - p.vy) * grip;
@@ -392,7 +395,7 @@ function raise(s, o, k, x, y) {
 export function foes(s, i) {
   const out = [];
   s.f.forEach((e, j) => { if (j !== i && e.dead <= 0 && side(s, j) !== side(s, i)) out.push({ e, x: e.x, y: e.y, r: e.big ? 34 : R * CLASSES[e.cls].size, p: 1, j, key: -1 - j }); });
-  s.minions.forEach((e) => { if (side(s, e.o) !== side(s, i) && e.hp > 0) out.push({ e, x: e.x, y: e.y, r: KINDS[e.k][5], p: 0, key: e.id }); });
+  s.minions.forEach((e) => { if (side(s, e.o) !== side(s, i) && e.hp > 0 && !e.dig) out.push({ e, x: e.x, y: e.y, r: KINDS[e.k][5], p: 0, key: e.id }); });
   if (s.crystal && i === -1) out.push({ e: s.crystal, x: s.crystal.x, y: s.crystal.y, r: 95, p: 0, key: 'c' });
   return out;
 }
@@ -405,7 +408,7 @@ export function afflict(e, stun, slow) {
   if (e.big || e.k === 'ogre') stun *= 0.5;
   if (stun && e.tough <= 0) { e.stun = stun; e.tough = stun + 1.6; e.flame = 0; }
 }
-export const push = (e, a, v) => { const k = { giant: 0.2, ogre: 0.25, dragon: 0, crystal: 0 }[e.k] ?? (e.big ? 0.3 : e.cls === 17 ? 0.4 : 1); e.kx += Math.cos(a) * v * k; e.ky += Math.sin(a) * v * k; };
+export const push = (e, a, v) => { const k = { giant: 0.2, ogre: 0.25, dragon: 0, king: 0, crystal: 0, bull: 0, queen: 0, frost: 0, siege: 0, lich: 0, egg: 0, guard: 0.4 }[e.k] ?? (e.big ? 0.3 : e.cls === 17 ? 0.4 : 1); e.kx += Math.cos(a) * v * k; e.ky += Math.sin(a) * v * k; };
 
 // Aim assist: nudges a basic attack toward an enemy you are already nearly aiming at, leading their movement.
 const SHOT = { 0: 880, 2: 470, 4: 660, 5: 1020, 8: 800, 9: 1e5, 10: 900, 12: 720, 13: 640, 15: 640 };
@@ -425,16 +428,17 @@ const BOT_DAMAGE = [0.6, 0.72, 0.88]; // Beginner, Easy and Normal bots hit soft
 // Returns true if this killed the target.
 export function damage(s, e, n, by, kind) {
   const from = s.f[by];
-  if (from) n *= (BOT_DAMAGE[from.level] ?? 1) * (1 + from.up[0] * 0.15) * (from.big ? 1.45 : 1) * CLASSES[from.cls].power; else if (by === -1 && coop(s)) n *= s.mdmg;
+  if (from) n *= (BOT_DAMAGE[from.level] ?? 1) * (1 + from.up[0] * 0.15) * (from.big ? 1.45 : 1) * CLASSES[from.cls].power * (from.pw ?? 1); else if (by === -1 && coop(s)) n *= s.mdmg;
   if (e.cls !== undefined) n *= 1 - CLASSES[e.cls].armor;
   if (e.o !== undefined) { // minion
     if (e.hp <= 0) return false;
     if (e.k === 'crystal') { e.hurt = 0; e.hp -= n; return false; }
+    if (e.k === 'guard' && from && kind !== 'burn') n *= shielded(s, e, from);
     e.hp -= n; sip(from, n, kind);
     if (from && e.o === -1) {
       from.dealt += n; if (from.up[4]) from.hp = Math.min(from.max, from.hp + n * 0.06 * from.up[4]);
       if (kind !== 'burn') s.ev.push({ t: 'hit', i: by, j: -1, n, x: e.x, y: e.y });
-      if (e.hp <= 0) { from.kills++; from.score = from.kills; if (from.cls === 2 && rand(s) < 0.3) raise(s, by, 'skel', e.x, e.y); }
+      if (e.hp <= 0) { from.kills++; from.score = from.kills; if (s.story && from.dead <= 0) from.hp = Math.min(from.max, from.hp + 5); if (from.cls === 2 && rand(s) < 0.3) raise(s, by, 'skel', e.x, e.y); }
     }
     return e.hp <= 0;
   }
@@ -469,7 +473,7 @@ export function boom(s, x, y, r, dmg, by, kind, force = 520) {
 }
 
 // Distance from a shot to a target's whole drawn body, feet to head, not just the spot they stand on.
-const bodyDist = (o, q) => { const tall = o.p ? (o.e.big ? 85 : 50 * CLASSES[o.e.cls].size) : { giant: 50, ogre: 45, dragon: 50, crystal: 0, decoy: 50 }[o.e.k] ?? 12, y = Math.max(o.y - tall, Math.min(o.y, q.y)); return Math.hypot(o.x - q.x, y - q.y); };
+const bodyDist = (o, q) => { const tall = o.p ? (o.e.big ? 85 : 50 * CLASSES[o.e.cls].size) : { giant: 50, ogre: 45, dragon: 50, king: 75, crystal: 0, decoy: 50, bull: 75, queen: 45, frost: 90, siege: 95, lich: 70 }[o.e.k] ?? 12, y = Math.max(o.y - tall, Math.min(o.y, q.y)); return Math.hypot(o.x - q.x, y - q.y); };
 const SPLASH = { rocket: 100, fireball: 85, bomb: 85 };
 function shots(s) {
   const bubbles = s.zones.filter((z) => z.k === 'bubble');
@@ -519,12 +523,14 @@ function zones(s) {
   const list = s.zones; s.zones = [];
   for (const z of list) {
     z.t -= DT;
+    if (z.raid) { if (z.t > 0) s.zones.push(z); else land(s, z); continue; } // a warning from the raid dragon
     if (z.k === 'fire') {
       if ((z.n -= DT) <= 0) { z.n = 0.2; for (const o of foes(s, z.o)) if (dist(o, z) < z.r + 8) { damage(s, o.e, 2.6, z.o, 'fire'); ignite(o.e, 1, z.o); } }
       if (z.t > 0) s.zones.push(z);
     } else if (z.k === 'ice' || z.k === 'hands' || z.k === 'blizzard' || z.k === 'bubble') {
       if ((z.n -= DT) <= 0) { z.n = 0.25; for (const o of foes(s, z.o)) if (dist(o, z) < z.r + 8) { afflict(o.e, 0, 0.6); if (z.k !== 'ice') damage(s, o.e, z.k === 'hands' ? 3 : z.k === 'bubble' ? 2.6 : 4.6, z.o, z.k === 'hands' ? 'soul' : z.k === 'bubble' ? 'time' : 'ice'); } }
       if (z.t > 0) s.zones.push(z);
+    } else if (z.k === 'mark' || z.k === 'venom') { if (ground(s, z)) s.zones.push(z);
     } else if (z.k === 'totem') {
       if ((z.n -= DT) <= 0) { z.n = 0.5; s.f.forEach((f, j) => { if (f.dead <= 0 && side(s, j) === side(s, z.o) && dist(f, z) < z.r + 10) f.hp = Math.min(f.max, f.hp + 4); }); }
       if (z.t > 0) s.zones.push(z);
@@ -572,7 +578,7 @@ function minions(s) {
       if (o) { m.a = Math.atan2(o.y - m.y, o.x - m.x); if (m.cd <= 0) { m.cd = every; m.sw = 0.1; if (m.k === 'mega') shoot(s, m, m.o, 'rocket', m.a, 560, 1, hurt, 9); else shoot(s, m, m.o, 'bullet', m.a + (rand(s) - 0.5) * 0.12, 800, 0.5, hurt, 5); s.ev.push({ t: 'gun', i: -1, x: m.x, y: m.y, a: m.a }); } }
       continue;
     }
-    if (m.o === -1 && monster(s, m)) { m.kx *= 0.88; m.ky *= 0.88; if (m.k !== 'dragon') { m.x += m.kx * DT; m.y += m.ky * DT; collide(m, 14); } continue; }
+    if (m.o === -1 && monster(s, m, rand)) { m.kx *= 0.88; m.ky *= 0.88; if (m.k !== 'dragon' && m.k !== 'king' && !m.free) { m.x += m.kx * DT; m.y += m.ky * DT; collide(m, 14); } continue; }
     const best = pick(s, m, m.o === -1 ? (m.k === 'sapper' ? 90 : 230) : 900), owner = s.f[m.o];
     const to = best && (m.o === -1 || dist(best, m) < 900) ? best : owner && owner.dead <= 0 && dist(owner, m) > 90 ? owner : null;
     if (to) {
@@ -591,5 +597,5 @@ function minions(s) {
     collide(m, smash ? 28 : 14);
   }
   const gone = s.minions.filter((m) => m.k === 'decoy' && (m.hp <= 0 || m.t <= 0)); for (const m of gone) { m.hp = 0; boom(s, m.x, m.y, 105, 32, m.o, 'rocket', 480); }
-  s.minions = s.minions.filter((m) => { if (m.hp > 0 && m.t > 0) return true; if (m.k === 'decoy') return false; s.ev.push({ t: 'bones', x: m.x, y: m.y, big: m.k === 'giant' || m.k === 'ogre' || m.k === 'dragon' || m.k === 'mega', k: m.k }); return false; });
+  s.minions = s.minions.filter((m) => { if (m.hp > 0 && m.t > 0) return true; if (m.k === 'decoy') return false; s.ev.push({ t: 'bones', x: m.x, y: m.y, big: m.k === 'giant' || m.k === 'ogre' || m.k === 'dragon' || m.k === 'king' || m.k === 'mega', k: m.k }); return false; });
 }

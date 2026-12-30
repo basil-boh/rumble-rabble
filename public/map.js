@@ -76,11 +76,33 @@ export const MAPS = {
     '..##...BBB....##....BBB.......',
   ] },
 };
+// Places in story mode, a set for each quest and the town. `look` is painted in world.js, seen from the side, so only a strip across the middle can be walked on.
+// They are left out of every list of terrains. The left and right ends must stay open: quests run from one to the other.
+const hidden = (o, more) => { for (const [k, value] of Object.entries(more)) Object.defineProperty(o, k, { value, enumerable: false }); return Object.values(more); };
+const strip = (name, look, ...rows) => ({ name, look, side: true, rows: [...Array(6).fill('#'.repeat(30)), ...rows] });
+const OPEN = '.'.repeat(30);
+const PLACES = hidden(MAPS, {
+  town: strip('Rabble Town', 'town', OPEN, OPEN, OPEN, OPEN),
+  road: strip('The Old Road', 'lane', '......#...............H.......', OPEN, '.............#................', OPEN),
+  hedge: strip('Hedgerow Hill', 'lane', '..........#...........#.......', '......H.......................', OPEN, '...............#..............'),
+  cross: strip('The Crossroads', 'lane', '.......#..........H...........', OPEN, '....................#.........', OPEN),
+  farm: strip('Wren’s Farm', 'field', '........##..............H.....', OPEN, '................#.............', OPEN),
+  barn: strip('The Muddy Yard', 'field', '.....#......SSS.......#.......', '............SSSS..........H...', '......SS......................', OPEN),
+  wheat: strip('The Long Field', 'field', '......#.....#.....#...........', '.....................H........', OPEN, '.........#....................'),
+  quarry: strip('The Red Quarry', 'gulch', '.........#...........##.......', '..............H...............', OPEN, '......#.......................'),
+  camp: strip('Goblin Camp', 'gulch', '.......#............#.........', OPEN, '.............#..........H.....', OPEN),
+  pit: strip('The Powder Pit', 'gulch', '..........LLL..........#......', '......#....LL.................', '....................H.........', OPEN),
+  woods: strip('Whispering Woods', 'gloom', '......#......#........#.......', '..................H...........', '..........#...................', OPEN),
+  glade: strip('The Drum Circle', 'gloom', '.......#..............#.......', '.....H........................', OPEN, OPEN),
+  hollow: strip('The Glowing Hollow', 'gloom', '.....BBBBBBBBBBBBBBB..........', '...................BB...H.....', '.........#....................', OPEN),
+  yard: strip('The Fort Yard', 'fort', '.......#.....#......#.........', '.........................H....', '...............#..............', OPEN),
+  keep: strip('Grubnik’s Throne', 'fort', '.....#..................#.....', '...........H..................', OPEN, OPEN),
+});
 export const COLS = 30, ROWS = 20, W = COLS * CELL, H = ROWS * CELL;
-for (const m of Object.values(MAPS)) {
+for (const m of [...Object.values(MAPS), ...PLACES]) {
   m.grid = [...m.rows, ...m.rows.map((r) => [...r].reverse().join('')).reverse()]; m.heals = []; m.portals = []; m.fields = new Map();
   m.grid.forEach((row, r) => [...row].forEach((ch, c) => { const q = { x: (c + 0.5) * CELL, y: (r + 0.5) * CELL }; if (ch === 'H') m.heals.push(q); if (ch === 'P') m.portals.push(q); }));
-  m.heals.push({ x: 2.5 * CELL, y: 17 * CELL }, { x: W - 2.5 * CELL, y: 3 * CELL });
+  if (!m.side) m.heals.push({ x: 2.5 * CELL, y: 17 * CELL }, { x: W - 2.5 * CELL, y: 3 * CELL });
 }
 // One terrain is in use at a time. The server runs many matches, so each one selects its own before every step.
 export let MAP = 'meadow', GRID = MAPS.meadow.grid, HEALS = MAPS.meadow.heals, PORTALS = [];
@@ -126,7 +148,12 @@ export const solid = at;
 // Where to walk next to get from a to b: straight there if nothing is in the way, otherwise around.
 export function walk(a, b) {
   const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / 12);
-  for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n; if (at(x, y) || avoid(x, y)) return route(a, b); }
+  let c = Math.floor(a.x / CELL), r = Math.floor(a.y / CELL);
+  for (let i = 1; i <= n; i++) {
+    const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n, u = Math.floor(x / CELL), v = Math.floor(y / CELL);
+    if ((i < n && (at(x, y) || avoid(x, y))) || (u !== c && v !== r && (wall(u, r) || wall(c, v)))) return route(a, b); // nobody fits between two walls that touch at a corner
+    c = u; r = v;
+  }
   return b;
 }
 

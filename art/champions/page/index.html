@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Story mode champions</title>
+<meta name="claude:search" content="All 18 playable champions of the game Rumble Rabble for story mode: a group picture in front of the castle, then each champion as in the game now beside a new fantasy design. Character art preview, hero roster, redesign comparison.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700&family=Alegreya+Sans:wght@400;700&display=swap');
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#16233f;color:#f3ead8;color-scheme:dark;font:17px/1.5 'Alegreya Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:'Grenze Gotisch','Palatino Linotype',serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(38px,6vw,52px)}h2{font-size:clamp(32px,4.4vw,44px)}p{margin:8px 0 0;max-width:64ch}
+img{display:block;width:100%;height:auto}figure{margin:0}
+header,section,footer{padding:30px max(5vw,16px)}
+.in{max-width:1240px;margin:auto}
+.all{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 32px}.all h2{font-size:34px;margin-bottom:10px}
+.pair{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:8px}figcaption{padding-top:6px;font-weight:700}.pair figure+figure figcaption{color:#ffd35c}
+@media(max-width:800px){.all{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<figure><img src="lineup.jpg" width="3200" height="1400" alt="All 18 redesigned champions standing in the town in front of the castle"></figure>
+<header><div class="in"><h1>Story mode champions</h1><p>All 18 champions, each shown as they look in story mode now and in the new design. Every one has been repainted from scratch in the same style as the new monsters. They are only pictures so far. The game still uses the ones on the left.</p></div></header>
+<main><section style="background:#223763"><div class="in all" id="m"></div></section></main>
+<script>{
+const L=["Gunner", "Samurai", "Necromancer", "Pyromancer", "Frost Witch", "Ranger", "Paladin", "Assassin", "Engineer", "Shaman", "Pirate", "Vampire", "Druid", "Time Mage", "Monk", "Jester", "Valkyrie", "Golem"];
+document.getElementById('m').innerHTML=L.map((n,i)=>`<article><h2>${n}</h2><div class="pair"><figure><img src="${i}_now.jpg" width="640" height="760" alt="${n}, as in the game now"><figcaption>In the game now</figcaption></figure><figure><img src="${i}_new.jpg" width="800" height="760" alt="${n}, new design"><figcaption>New design</figcaption></figure></div></article>`).join('');
+}</script></body></html>

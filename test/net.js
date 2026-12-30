@@ -51,5 +51,15 @@ try {
   assert.equal(late.lobby.code, q3.lobby.code); assert.equal(late.game.s.f[late.game.you].name, 'Late'); assert.equal(late.game.s.f.filter((f) => f.level === -1).length, 2);
   late.ws.close(); await wait(100); assert.equal(q3.game.s.f.filter((f) => f.level === -1).length, 1, 'and a bot takes over again');
   await wait(9200); assert(q1.lobby.playing && q2.game.s.f.length === 5, 'starts by itself');
+  // The town: everyone sees who is there, where they walk and what they say.
+  const town = async (name, more) => { const ws = new WebSocket(`ws://localhost:${port}`), c = { ws, got: [], send: (o) => ws.send(JSON.stringify(o)) }; ws.on('message', (d) => c.got.push(JSON.parse(d))); await new Promise((r) => ws.on('open', r)); c.send({ t: 'town', name, ...more }); await wait(80); return c; }, last = (c, k) => c.got.filter((m) => m[k] !== undefined).at(-1)?.[k];
+  const t1 = await town('T1', { cls: 6, x: 700, y: 600 }), t2 = await town('T2', { cls: 'x', x: 1e9, y: -5 }), id = (c) => last(c, 'town').you;
+  assert.equal(last(t2, 'town').folk[0].name, 'T1'); assert.equal(last(t2, 'town').folk[0].x, 700); assert.equal(last(t1, 'come').cls, 0); assert.equal(last(t1, 'come').x, 1776, 'kept inside the town'); assert.equal(last(t1, 'come').lv, 1);
+  t2.send({ t: 'at', x: 500, y: 650, left: true }); t2.send({ t: 'at', x: 'far', y: null }); await wait(220); assert.deepEqual(last(t1, 'at').find((p) => p[0] === id(t2)), [id(t2), 500, 650, 1]);
+  t2.send({ t: 'say', text: 'what the f u c k, see evil.com or call 0812 345 6789' }); await wait(60); assert.deepEqual(last(t1, 'said'), { id: id(t2), text: 'what the *** see *** or call ***' });
+  for (let i = 0; i < 20; i++) t2.send({ t: 'say', text: 'spam' }); await wait(80); assert.equal(t1.got.filter((m) => m.said).length, 5, 'no flooding'); t2.send({ t: 'look', cls: 99 }); t2.send({ t: 'start' }); t2.ws.send('null'); await wait(320); t2.send({ t: 'look', cls: 4 }); await wait(60); assert.equal(last(t1, 'come').cls, 4);
+  assert.equal((await (await fetch(`http://localhost:${port}/status`)).json()).town, 2); t2.ws.close(); await wait(60); assert.equal(last(t1, 'gone'), id(t2)); t1.ws.close(); await wait(60); assert.equal((await (await fetch(`http://localhost:${port}/status`)).json()).town, 0);
+  // Friends can talk during a quest.
+  const s1 = await conn({ t: 'create', name: 'S1', quest: '1-1' }), s2 = await conn({ t: 'join', code: s1.lobby.code, name: 'S2' }); s1.send({ t: 'start' }); await wait(150); assert(s1.lobby.playing); s2.send({ t: 'say', text: 'left side' }); await wait(60); assert.equal(s1.chat.at(-1).text, 'left side');
   console.log('net ok');
 } finally { srv.kill(); process.exitCode ||= 0; setTimeout(() => process.exit(), 50); }

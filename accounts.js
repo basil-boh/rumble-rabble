@@ -4,6 +4,8 @@ import { promisify } from 'node:util';
 import { cleanName } from './names.js';
 import { COUNTRIES } from './public/countries.js';
 import { MODES } from './public/modes.js';
+import { makeProgress } from './progress.js';
+import { makeFriends } from './friends.js';
 
 const DAYS = 180, hashOf = promisify(scrypt), sha = (t) => createHash('sha256').update(t).digest('hex');
 export const SOLO = Object.keys(MODES).filter((k) => !MODES[k].coop);
@@ -23,13 +25,14 @@ function handle(text) { // "phoenix#4821"
   const m = /^\s*(.{1,24}?)\s*#\s*(\d{1,4})\s*$/u.exec(String(text ?? '')); if (!m) throw new Oops('Type your name with its number, like phoenix#4821.'); return [keyOf(m[1]), +m[2]];
 }
 
-export function makeAccounts(sql) {
+export function makeAccounts(sql, where = () => null) { // where: what a signed-in player is doing right now
   // Counts tries per key, so passwords cannot be guessed by brute force.
   const tries = new Map();
   setInterval(() => { const now = Date.now(); for (const [k, v] of tries) if (v.until < now) tries.delete(k); }, 60000).unref();
   const limit = (key, max, minutes) => { let t = tries.get(key); if (!t || t.until < Date.now()) tries.set(key, (t = { n: 0, until: Date.now() + minutes * 60000 })); if (++t.n > max) throw new Oops('Too many tries. Wait a few minutes and try again.', 429); };
   const shape = (p) => p && { id: p.id, name: p.name, tag: String(p.tag).padStart(4, '0'), country: p.country };
 
+  const progress = makeProgress(sql, Oops), friends = makeFriends(sql, Oops, { limit, shape, handleOf: handle, where });
   async function who(req) { // the signed-in player behind a request, or null
     const token = /(?:^|;\s*)rr=([\w-]{20,})/.exec(req.headers.cookie || '')?.[1]; if (!token || !sql) return null;
     return shape((await sql(`select p.* from sessions s join players p on p.id = s.player_id where s.token = $1 and s.created > now() - interval '${DAYS} days'`, [sha(token)]))[0]);
@@ -80,10 +83,11 @@ export function makeAccounts(sql) {
       if (!p || !(await opens(String(b.password ?? '').slice(0, 128), p.pass))) throw new Oops('That password is not right.', 401);
       await sql('delete from players where id = $1', [me.id]); res.setHeader('set-cookie', 'rr=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0'); return { me: null };
     },
+    ...progress.POST, ...friends.POST,
   };
 
   async function board(q, me) {
-    const mode = q.get('mode') || 'overall', modes = mode === 'overall' ? SOLO : Object.hasOwn(MODES, mode) ? [mode] : null, country = land(q.get('country') || null); if (!modes) throw new Oops('No such mode.');
+    const mode = q.get('mode') || 'overall', modes = mode === 'overall' ? SOLO : Object.keys(MODES).includes(mode) ? [mode] : null, country = land(q.get('country') || null); if (!modes) throw new Oops('No such mode.');
     const month = q.get('when') === 'month' ? `and r.at >= date_trunc('month', now() at time zone 'utc') at time zone 'utc'` : '';
     const rows = await sql(`with b as (select p.id, p.name, p.tag, p.country, count(*) filter (where r.won)::int as wins, count(*)::int as games from results r join players p on p.id = r.player_id
         where r.mode = any($1) ${month} and ($2::text is null or p.country = $2) group by p.id having count(*) filter (where r.won) > 0),
@@ -93,7 +97,7 @@ export function makeAccounts(sql) {
   }
 
   return {
-    who,
+    who, progress: sql ? progress : null,
     record: (match, mode, list) => sql(`insert into results (match_id, player_id, mode, won) select $1, u.id, $2, u.won from unnest($3::int[], $4::boolean[]) as u(id, won) join players p on p.id = u.id on conflict do nothing`, [match, mode, list.map((r) => r.pid), list.map((r) => r.won)]),
     async handle(req, res) {
       const url = new URL(req.url, 'http://x'), what = url.pathname.slice(5), online = !!process.env.RAILWAY_ENVIRONMENT, out = (status, o) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(o));
@@ -102,6 +106,8 @@ export function makeAccounts(sql) {
         if (!sql) { out(what === 'me' ? 200 : 503, what === 'me' ? { off: true, me: null } : { error: 'Accounts are not available right now.' }); return; }
         if (req.method === 'GET' && what === 'me') { out(200, { me: await who(req) }); return; }
         if (req.method === 'GET' && what === 'board') { limit('board ' + ip, 240, 1); out(200, await board(url.searchParams, await who(req))); return; }
+        if (req.method === 'GET' && what === 'story') { out(200, await progress.get(await who(req))); return; }
+        if (req.method === 'GET' && what === 'friends') { out(200, await friends.list(await who(req))); return; }
         if (req.method !== 'POST' || !Object.hasOwn(POST, what)) { out(404, { error: 'Not found' }); return; }
         if (!sameSite(req) || !/^application\/json/.test(req.headers['content-type'] || '')) { out(403, { error: 'Not allowed' }); return; }
         let text = ''; for await (const c of req) { text += c; if (text.length > 4000) throw new Oops('Too long.', 413); }

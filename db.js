@@ -1,5 +1,7 @@
 // Where accounts and results live. DATABASE_URL uses a real Postgres; without one, a small Postgres runs inside this
 // process and keeps its files in ./data (handy on your own computer). DB=memory forgets everything; DB=off has no accounts.
+import { TABLES as STORY } from './progress.js';
+import { TABLES as LINKS } from './friends.js';
 const TABLES = [
   `create table if not exists players (
     id serial primary key, name text not null, tag int not null, name_key text not null, pass text not null, recovery text not null,
@@ -10,6 +12,7 @@ const TABLES = [
   `create index if not exists results_board on results (mode, at)`,
   `create index if not exists results_player on results (player_id)`,
   `create index if not exists sessions_player on sessions (player_id)`,
+  ...STORY, ...LINKS,
 ];
 export async function openDb() {
   let db; const url = process.env.DATABASE_URL, how = process.env.DB;

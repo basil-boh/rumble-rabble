@@ -1,0 +1,6 @@
+// Plays every fight many times and keeps the most exciting moment in picks.json. Usage: node scout.mjs [fight names]
+import { studio, DIR } from './lib.mjs'; import { writeFileSync, existsSync, readFileSync } from 'node:fs';
+const only = process.argv.slice(2), file = DIR + '/picks.json', all = existsSync(file) ? JSON.parse(readFileSync(file)) : {}, log = [];
+let names = null; await Promise.all(Array.from({ length: 8 }, async () => { const { b, p } = await studio(); names ??= (await p.evaluate(async () => Object.keys((await import('/reels.js')).FIGHTS))).filter((n) => !only.length || only.includes(n)).reverse();
+  while (names.length) { const n = names.shift(), t = Date.now(), r = await p.evaluate(async (n) => { const K = await import('/kit.js'), c = (await import('/reels.js')).FIGHTS[n]; return K.scout(c, c.mode === 'boss' ? 10 : c.mode === 'crystal' ? 14 : 24, /king/.test(c.name) ? [0, 6] : c.quest ? [0, 0.8, 1.6] : c.mode === 'boss' ? [0, 6, 12] : [0, 5]); }, n); if (r[0]) all[n] = { seed: r[0].seed, skip: r[0].skip }; log.push(`${n} ${((Date.now() - t) / 1000).toFixed(0)}s ${r.map((q) => q.v.toFixed(0)).join('/')}`); } await b.close(); }));
+writeFileSync(file, JSON.stringify(all, null, 1)); console.log(log.join('  ·  '));

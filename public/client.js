@@ -2,10 +2,18 @@ import { UP, DOWN, LEFT, RIGHT, FIRE, Q, E, ULT, SK_W, GO, BITS, PREVIEW, MAX, C
 import { MODES, UPGRADES, PICKS, coop } from './modes.js';
 import { scene } from './scenes.js';
 import { MAPS, clear, walk as steer, collide } from './map.js';
-import { draw, portrait, say, sparks, kick, announce, effect, resetDraw, cam, mapPicture, TEAM } from './draw.js';
+import { draw, portrait, say, sparks, kick, announce, effect, resetDraw, cam, mapPicture, toFloor, TEAM } from './draw.js';
 import { play, fetchSong, setVolume, dip, heat } from './music.js';
 import { setup } from './account.js';
 import { flag } from './countries.js';
+import { questOf, levelOf, strength } from './story.js';
+import { setupTale, animate, lobbyTale, setPrize, clearPrize, paintPrize, bust } from './tale.js';
+import { setupTown, enter as enterTown, exit as exitTown, inTown, townFrame, line as sideLine, say as townSay } from './town.js';
+import { setupPals, addButton, refreshPals } from './pals.js';
+import { CAST } from './story.js';
+import { GATE } from './saga.js';
+import { MINI, INFO, WAVES, nameOf, freshOn } from './horde.js';
+import { raidShow } from './raid.js';
 
 const $ = (id) => document.getElementById(id);
 const load = (k, d) => { try { return localStorage.getItem('bb_' + k) ?? d; } catch { return d; } };
@@ -29,7 +37,7 @@ function modeTile(k, name, tag, click) { // a wide picture tile, used on the hom
   const b = document.createElement('button'), c = document.createElement('canvas'), d = document.createElement('span'), s = document.createElement('small');
   b.type = 'button'; b.dataset.mode = k; c.width = 240; c.height = 120; scene(c, k, 1.2); s.textContent = tag; d.append(name, s); b.append(c, d); b.onclick = click; return b;
 }
-let want = load('want', 'any'); if (!Object.hasOwn(MODES, want)) want = 'any';
+let want = load('want', 'any'); if (!Object.keys(MODES).includes(want)) want = 'any';
 const setWant = (k) => { want = k; save('want', k); for (const b of $('want').children) b.setAttribute('aria-pressed', b.dataset.mode === k); };
 $('want').append(modeTile('any', 'Any mode', 'Fastest to find a match', () => setWant('any')), ...Object.entries(MODES).map(([k, m]) => modeTile(k, m.name, tagOf(k), () => setWant(k)))); setWant(want);
 scene($('gang'), 'gang', 1.2);
@@ -44,17 +52,20 @@ addEventListener('resize', grow); grow();
 $('quick').onclick = () => connect({ t: 'quick', mode: want });
 async function countPlayers() {
   if ($('home').hidden || document.hidden) return;
-  try { const { players: n } = await (await fetch('/status')).json(); $('count').textContent = (n ? `${n} ${n === 1 ? 'player' : 'players'} online now.` : 'Nobody else is online right now.') + (LOCAL ? ' This copy runs on a home network, so only people on the same Wi-Fi can be matched.' : ''); } catch { $('count').textContent = ''; }
+  try { const { players: n, town } = await (await fetch('/status')).json(); $('tale-open').querySelector('small').dataset.town = town ? `${town} in town now` : ''; $('count').textContent = (n ? `${n} ${n === 1 ? 'player' : 'players'} online now.` : 'Nobody else is online right now.') + (LOCAL ? ' This copy runs on a home network, so only people on the same Wi-Fi can be matched.' : ''); } catch { $('count').textContent = ''; }
 }
 countPlayers(); setInterval(countPlayers, 5000);
 $('code').value = (new URLSearchParams(location.search).get('lobby') || '').toUpperCase().slice(0, 4);
 if ($('code').value) $('home').classList.add('invited'); // arrived through a friend's link
-const show = (id) => { for (const k of ['home', 'lobby', 'account', 'board', 'report']) $(k).hidden = k !== id; };
+const show = (id) => { for (const k of ['home', 'lobby', 'account', 'board', 'report', 'tale', 'pals', 'town']) $(k).hidden = k !== id; if (id === 'home') exitTown(); placeSide(); };
+// The small chat in the corner: in town, and between friends during a quest.
+const placeSide = () => { const fight = !!S?.story && lob?.members.length > 1 && !touch; $('side').hidden = !(inTown() && !$('town').hidden) && !fight; $('side').className = fight ? 'fight' : ''; };
 const el = (tag, cls, ...kids) => { const o = document.createElement(tag); o.className = cls; o.append(...kids); return o; };
 let counted = '';
 setup(show);
+const tools = { show: (id) => { show(id); placeChat(); }, el, load, save, connect, send: (o) => send(o), town: enterTown, inTown, lobby: () => lob, chime, fighting: () => !!S || !!lob?.playing, join: (code) => connect({ t: 'join', code }) }; setupTale(tools); setupPals(tools); setupTown(tools);
 const send = (o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
-function leave(text = '') { const w = ws; ws = null; w?.close(); $('report').hidden = true; S = null; lob = null; chatting = false; song(); show('home'); placeChat(); $('hud').hidden = true; menu(false); $('msg').textContent = text; history.replaceState(null, '', '/'); }
+function leave(text = '') { const w = ws, back = !text && lob?.story; ws = null; w?.close(); $('report').hidden = true; S = null; lob = null; chatting = false; song(); if (back) enterTown(); else show('home'); placeChat(); $('hud').hidden = true; menu(false); refreshPals(); $('msg').textContent = text; history.replaceState(null, '', '/'); }
 
 function sound() { // browsers only allow sound after a click or a key press
   if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); bus = ac.createGain(); bus.connect(ac.destination); loadVoice(); }
@@ -65,7 +76,7 @@ for (const k of ['pointerup', 'keydown']) addEventListener(k, sound, { once: tru
 for (const r of document.querySelectorAll('.music input')) { r.value = load('music', 50); r.oninput = () => { save('music', r.value); for (const o of document.querySelectorAll('.music input')) o.value = r.value; if (!muted) setVolume(r.value / 100); }; }
 setVolume(load('music', 50) / 100);
 function connect(first) {
-  sound();
+  sound(); exitTown();
   save('name', $('name').value.trim()); $('chatlog').replaceChildren(); $('chattext').value = ''; peek(); $('msg').textContent = 'Connecting…';
   ws?.close();
   const w = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
@@ -74,7 +85,7 @@ function connect(first) {
   w.onmessage = (e) => {
     if (ws !== w) return;
     const m = JSON.parse(e.data);
-    if (m.err) leave(m.err); else if (m.chat) hear(m.chat); else if (m.lobby) onLobby(m.lobby); else if ('counted' in m) counted = m.counted ? 'Your win is on the leaderboard.' : 'This match counted for the leaderboard.'; else onState(m);
+    if (m.err) leave(m.err); else if (m.chat) hear(m.chat); else if (m.lobby) onLobby(m.lobby); else if (m.prize) setPrize(m.prize); else if ('counted' in m) counted = m.counted ? 'Your win is on the leaderboard.' : 'This match counted for the leaderboard.'; else onState(m);
   };
 }
 $('create').onclick = () => connect({ t: 'create' });
@@ -95,8 +106,8 @@ for (const [k, m] of [['random', { name: 'A surprise every match', short: 'Rando
 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let painted = '';
 function paintScene(now) { // the chosen mode's banner moves while you wait in the lobby
-  if (!lob || lob.playing || (calm && painted === lob.mode)) return;
-  painted = lob.mode; scene($('scene'), lob.mode, calm ? 1.2 : now / 1000);
+  if (!lob || lob.playing || (calm && painted === (lob.story?.id ?? lob.mode))) return;
+  painted = lob.story?.id ?? lob.mode; scene($('scene'), lob.story ? questOf(lob.story.id).scene : lob.mode, calm ? 1.2 : now / 1000);
 }
 // The class cards are built once; only their state changes.
 CLASSES.forEach((c, i) => {
@@ -136,17 +147,18 @@ function honours({ rows, mode }) {
 }
 function report({ last: t, row }) {
   const team = MODES[t.mode].coop, unit = { hill: 'Points', souls: 'Souls', giant: 'Points' }[t.mode], most = Math.max(1, ...t.rows.map((r) => r.dealt)), all = t.rows.reduce((n, r) => n + r.dealt, 0) || 1;
-  $('r-title').textContent = team ? (t.team ? 'Victory!' : 'Defeat') : t.winner === row ? 'You won!' : `${t.rows[t.winner].name} won`;
-  $('r-sub').textContent = `${MODES[t.mode].name}, ${MAPS[t.map].name}, ${Math.floor(t.secs / 60)}:${String(t.secs % 60).padStart(2, '0')}. ${counted}`.trim();
+  const q = t.story && questOf(t.story.id); $('report').dataset.mode = t.mode; $('r-prize').hidden = true;
+  $('r-title').textContent = q ? (t.team ? 'Quest cleared!' : 'Defeated') : team ? (t.team ? 'Victory!' : 'Defeat') : t.winner === row ? 'You won!' : `${t.rows[t.winner].name} won`;
+  $('r-sub').textContent = `${q ? `${q.name}, ${t.story.hard ? 'hard' : 'normal'}` : `${MODES[t.mode].name}, ${MAPS[t.map].name}`}, ${Math.floor(t.secs / 60)}:${String(t.secs % 60).padStart(2, '0')}. ${counted}`.trim();
   $('r-score').textContent = unit || ''; $('r-score').hidden = !unit;
   $('r-rows').replaceChildren(...t.rows.map((r, i) => ({ r, i })).sort((a, b) => b.r.dealt - a.r.dealt).map(({ r, i }) => {
     const face = document.createElement('canvas'); wholeBody(face, r.cls); const bar = el('i', ''), track = el('div', 'track', bar, el('b', '', r.dealt.toLocaleString('en'))); bar.style.width = 74 * r.dealt / most + '%'; track.title = `${Math.round(r.dealt / all * 100)}% of all the damage`;
-    const n = (v) => el('td', 'num', v.toLocaleString('en')), name = el('b', '', r.name); return el('tr', i === row ? 'you' : '', el('td', 'who', el('div', '', face, el('span', '', name, el('small', '', [CLASSES[r.cls].name, i === row ? 'you' : r.bot && 'bot', !team && i === t.winner && 'winner'].filter(Boolean).join(', '))))), el('td', 'dmg', track), n(r.kills), n(r.deaths), ...(unit ? [n(r.score)] : []), n(r.taken));
+    const n = (v) => el('td', 'num', v.toLocaleString('en')), name = el('b', '', r.name); return el('tr', i === row ? 'you' : '', el('td', 'who', el('div', '', face, el('span', '', name, el('small', '', [CLASSES[r.cls].name, i === row ? 'you' : r.bot && 'bot', !team && i === t.winner && 'winner'].filter(Boolean).join(', ')), ...[i !== row && addButton(r.who)].filter(Boolean)))), el('td', 'dmg', track), n(r.kills), n(r.deaths), ...(unit ? [n(r.score)] : []), n(r.taken));
   }));
   const { mvp, titles } = honours(t), m = t.rows[mvp], face = $('r-face'); wholeBody(face, m.cls); $('r-mvp').textContent = m.name + (mvp === row ? ' (you)' : '');
   $('r-why').textContent = [plural(m.kills, 'kill'), `${m.dealt.toLocaleString('en')} damage`, t.mode === 'souls' ? plural(m.score, 'soul') : unit && plural(m.score, 'point')].filter(Boolean).join(', ');
   $('r-best').replaceChildren(...titles.map(([i, name, why]) => el('li', i === row ? 'you' : '', el('b', '', name), el('span', '', t.rows[i].name), el('small', '', why))));
-  show('report'); nextUp(); $('r-close').focus();
+  if (q) paintPrize(); $('r-star').hidden = !!q && t.rows.length < 2; $('r-best').hidden = !!q; show('report'); nextUp(); (q ? $('r-prize').querySelector('.next button') ?? $('r-close') : $('r-close')).focus({ preventScroll: !!q }); $('report').scrollTop = 0;
 }
 const nextUp = () => { $('r-next').textContent = lob?.open && !$('report').hidden ? `Next match in ${Math.max(0, Math.ceil((startsAt - performance.now()) / 1000))}` : ''; };
 const closeReport = () => { if (!$('report').hidden) show(lob ? 'lobby' : 'home'); }; $('r-close').onclick = closeReport; $('lastmatch').onclick = () => report(lob);
@@ -190,6 +202,7 @@ function peek(line) { // the newest message, while the chat is closed
 function hear(lines) {
   const log = $('chatlog'), low = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
   for (const l of lines) {
+    if (S?.story && lines.length === 1) sideLine(l.by, l.text, l.you);
     log.append(l.by ? el('li', l.you ? 'you' : '', el('b', '', l.by), l.text) : el('li', 'news', l.text));
     if (l.by && !l.you) { if ($('chat').hidden) peek(l); if (lines.length === 1 && !S) chime(660); }
   }
@@ -197,6 +210,8 @@ function hear(lines) {
 }
 function chime(...notes) { if (!ac || muted) return; notes.forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.12; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.32); }); }
 $('chatform').onsubmit = (e) => { e.preventDefault(); const t = $('chattext'); if (t.value.trim()) send({ t: 'say', text: t.value }); t.value = ''; t.focus(); };
+$('sideform').onsubmit = (e) => { e.preventDefault(); const t = $('sidetext'), v = t.value.trim(); if (v) { if (S) send({ t: 'say', text: v }); else townSay(v); } t.value = ''; t.blur(); };
+addEventListener('keydown', (e) => { if ($('side').hidden) return; if (e.target === $('sidetext')) { if (e.key === 'Escape') { e.target.blur(); e.stopPropagation(); } } else if (e.key === 'Enter' && !e.target.closest?.('button, input, select') && !paused) { e.preventDefault(); keys.clear(); $('sidetext').focus(); } }, true);
 $('chatopen').onclick = () => { chatting = true; placeChat(); $('chattext').focus(); };
 $('chatclose').onclick = () => { chatting = false; placeChat(); $('chatopen').focus(); };
 $('ready').onclick = () => { if (lob) send({ t: 'ready', on: !lob.members[lob.you].ready }); };
@@ -206,8 +221,8 @@ let allSet = false;
 function onLobby(l) {
   const was = lob; lob = l;
   history.replaceState(null, '', l.open ? '/' : '?lobby=' + l.code); startsAt = performance.now() + l.starts * 1000;
-  if (l.playing) { if (!was?.playing) { S = null; me = -1; $('report').hidden = true; counted = ''; cam.follow = -1; seq = 0; pending = []; off = []; resetDraw(); show(''); } document.activeElement?.blur?.(); chatting = false; placeChat(); return; }
-  S = null; song(); $('hud').hidden = true; menu(false); const fresh = l.last && was?.playing && l.last.id !== seen; if (!fresh && $('report').hidden) show('lobby');
+  if (l.playing) { if (!was?.playing) { S = null; me = -1; $('report').hidden = true; counted = ''; clearPrize(); hush(); cam.follow = -1; seq = 0; pending = []; off = []; resetDraw(); show(''); } document.activeElement?.blur?.(); chatting = false; placeChat(); return; }
+  S = null; song(); $('hud').hidden = true; menu(false); const fresh = l.last && was?.playing && l.last.id !== seen; if (!fresh && ['report', 'tale', 'pals'].every((k) => $(k).hidden || (!was && k !== 'report'))) show('lobby');
   if (!was) { const c = +load('cls', -1); if (CLASSES[c] && c !== l.members[l.you].cls) send({ t: 'class', cls: c }); }
   const host = l.you === 0 && !l.open, local = ['localhost', '127.0.0.1'].includes(location.hostname), mine = l.members[l.you].cls;
   $('ltitle').textContent = l.open ? 'Online match' : 'Lobby code'; $('lcode').textContent = l.open ? 'Finding players' : l.code; $('lcode').className = l.open ? 'mode' : '';
@@ -234,6 +249,7 @@ function onLobby(l) {
   if (host && late.length) $('start').textContent = 'Start anyway'; $('start').classList.toggle('early', host && late.length > 0);
   if (!l.open) $('wait').textContent = host ? ($('start').disabled ? 'You need at least two fighters.' : set ? 'Everyone is ready!' : late.length ? `Waiting for ${late.map((m) => m.name).join(', ')} to confirm.` : '')
     : my.ready ? `Waiting for ${l.members[0].name} to start.` : `Happy with your pick? Let ${l.members[0].name} know.`;
+  lobbyTale(l, host); refreshPals();
   if (host && set && !allSet) chime(523, 784); allSet = set; placeChat();
 }
 
@@ -248,7 +264,7 @@ const press = (bit) => { if (PREVIEW[S?.f[me]?.cls]?.[BITS.indexOf(bit)]) castin
 const release = (bit) => { if (casting === bit) { casting = 0; pulse.set(bit, 3); } };
 let mouse = 0, walk = false, dest = null, stick = 0, stickId = null, last = { a: 0, d: 200 };
 addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || !S) return;
+  if (e.metaKey || e.ctrlKey || !S || e.target === $('sidetext')) return;
   if (e.code === 'Escape') { if (casting) casting = 0; else if (!e.repeat) menu(!paused); return; } // the first press cancels an ability being aimed
   if (paused) return;
   if (me < 0) { const d = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, Space: 1 }[e.code]; if (d) { e.preventDefault(); if (!e.repeat) look(d); } if (e.code !== 'KeyM') return; }
@@ -271,7 +287,7 @@ $('c').addEventListener('mousedown', (e) => {
   if (e.button === 2) { if (scheme === 'lol') { walk = true; setDest(); effect({ k: 'go', ...dest, life: 0.35 }); } else press(Q); }
 });
 addEventListener('mouseup', (e) => { if (e.button === 0) mouse &= ~FIRE; if (e.button === 2) { walk = false; if (scheme === 'wasd') release(Q); } });
-function setDest() { dest = { x: (aim.x - innerWidth / 2) / cam.k + cam.x, y: (aim.y - innerHeight / 2) / cam.k + cam.y }; collide(dest, 22); }
+function setDest() { dest = toFloor(aim.x, aim.y); collide(dest, 22); }
 addEventListener('contextmenu', (e) => { if (S) e.preventDefault(); });
 const joy = (e) => {
   const r = $('stick').getBoundingClientRect(), x = e.clientX - r.left - 65, y = e.clientY - r.top - 65, d = Math.hypot(x, y) || 1, k = Math.min(1, 48 / d);
@@ -293,7 +309,7 @@ function read() {
     const t = visible(S, me).filter((o) => clear(p, o)).map((o) => ({ o, d: Math.hypot(o.x - p.x, o.y - p.y) - (o.p ? 60 : 0) })).sort((x, y) => x.d - y.d)[0];
     if (t && t.d < 560) last = { a: Math.atan2(t.o.y - p.y, t.o.x - p.x), d: Math.hypot(t.o.x - p.x, t.o.y - p.y) };
     else if (stick) last = { a: heading(stick), d: 250 };
-  } else { const x = (aim.x - innerWidth / 2) / cam.k + cam.x - p.x, placed = [casting, ...pulse.keys()].some((v) => PREVIEW[p.cls][BITS.indexOf(v)]?.k === 'spot'), y = (aim.y - innerHeight / 2) / cam.k + cam.y - p.y + (placed ? 0 : 20); // shots leave from chest height, placed abilities land on the ground
+  } else { const placed = [casting, ...pulse.keys()].some((v) => PREVIEW[p.cls][BITS.indexOf(v)]?.k === 'spot'), o = toFloor(aim.x, aim.y, placed ? 0 : 20), x = o.x - p.x, y = o.y - p.y; // shots leave from chest height, placed abilities land on the ground
     last = { a: Math.atan2(y, x), d: Math.hypot(x, y) }; }
   if (p.dead > 0) { dest = null; casting = 0; }
   if (scheme === 'lol' && !touch) {
@@ -325,14 +341,15 @@ function noise(dur, vol, freq) {
 }
 
 // ---------- game ----------
-const VERB = { ice: 'froze', lance: 'impaled', arrow: 'shot', hunter: 'hunted', knife: 'carved', hammer: 'hammered', holy: 'smote', trap: 'trapped', bullet: 'gunned down', rocket: 'blew up', blade: 'sliced', soul: 'reaped', minion: 'mobbed', fire: 'roasted', burn: 'burned', scrap: 'scrapped', thorn: 'tangled up', time: 'outlasted', cog: 'ground down', fist: 'knocked out', palm: 'blasted', ball: 'bonked', spear: 'speared', stone: 'flattened', boulder: 'rolled over', zap: 'electrocuted', shot: 'gunned down', hook: 'hooked', bat: 'bit', blood: 'drained', claw: 'clawed', dragon: 'devoured', lava: 'melted' };
+const VERB = { ice: 'froze', lance: 'impaled', arrow: 'shot', hunter: 'hunted', knife: 'carved', hammer: 'hammered', holy: 'smote', trap: 'trapped', bullet: 'gunned down', rocket: 'blew up', blade: 'sliced', soul: 'reaped', minion: 'mobbed', fire: 'roasted', burn: 'burned', scrap: 'scrapped', thorn: 'tangled up', time: 'outlasted', cog: 'ground down', fist: 'knocked out', palm: 'blasted', ball: 'bonked', spear: 'speared', stone: 'flattened', boulder: 'rolled over', zap: 'electrocuted', shot: 'gunned down', hook: 'hooked', bat: 'bit', blood: 'drained', claw: 'clawed', dragon: 'devoured', lava: 'melted', king: 'flattened', bull: 'trampled', queen: 'bit', frost: 'froze', siege: 'flattened', lich: 'cursed', venom: 'poisoned' };
 const MULTI = ['', '', 'Double kill', 'Triple kill', 'Quadra kill', 'Penta kill'];
 const SPREE = { 3: 'is on a killing spree', 4: 'is on a rampage', 5: 'is unstoppable', 6: 'is dominating', 7: 'is godlike', 8: 'is legendary' };
 const faces = {};
 function face(i) {
-  const im = new Image(), f = S.f[i]; if (!f) return '';
-  if (!faces[f.cls]) { const c = document.createElement('canvas'); c.width = c.height = 120; portrait(c, f.cls, 2.3, 1.42); faces[f.cls] = c.toDataURL(); }
-  im.src = faces[f.cls]; im.alt = ''; im.style.borderColor = TEAM[i]; return im;
+  const im = new Image(), f = S.f[i]; if (!f) return ''; const tall = !!S.story, key = f.cls + (tall ? 'tall' : '') + (f.gear ? '/' + f.gear : '');
+  if (tall) { const c = document.createElement('canvas'); c.className = 'face'; c.width = c.height = 120; c.style.borderColor = TEAM[i]; portrait(c, f.cls, 1, 'face', f.gear, 1, true); return c; }
+  if (!faces[key]) { const c = document.createElement('canvas'); c.width = c.height = 120; portrait(c, f.cls, 2.3, 1.42, f.gear); faces[key] = c.toDataURL(); }
+  im.src = faces[key]; im.alt = ''; im.style.borderColor = TEAM[i]; return im;
 }
 // ---------- announcer ----------
 // Recorded clips (see tools/make-voices.sh). Bigger moments may interrupt smaller ones, never the reverse.
@@ -371,18 +388,36 @@ function slain(e) {
   if (e.multi > 1) announceVoice(MULTI_CLIP[Math.min(5, e.multi)], 2 + Math.min(5, e.multi)); else if (e.first) announceVoice('first', 4); else if (e.shut) announceVoice('shutdown', 3);
   else if (spree) announceVoice(SPREE_CLIP[Math.min(8, e.streak)], 3); else if (e.i === me) announceVoice('slew'); else if (e.j === me) announceVoice('died');
 }
-let lastBeep = 0, warned = 0;
+// Story mode: whoever is speaking, shown over the fight for a few seconds.
+let talkT = 0; const hush = () => { clearTimeout(talkT); $('talk').hidden = true; };
+function speak([who, text]) {
+  const c = document.createElement('canvas'), b = el('b', '', who); c.width = c.height = 120; bust(c, who); b.style.color = CAST[who].color; $('talk').replaceChildren(c, el('p', '', b, text)); $('talk').hidden = false;
+  clearTimeout(talkT); talkT = setTimeout(hush, 3600 + text.length * 65); for (let i = 0; i < 4; i++) setTimeout(() => tone(CAST[who].k ? 150 - i * 9 : 330 + (i % 2) * 60, CAST[who].k ? 110 : 300, 0.07, 'square', 0.05), i * 90);
+}
+const grown = () => (S.story ? strength(levelOf(questOf(S.story.id), S.story.hard)) : 1); // the fight is worked out at level 1; numbers are shown at the quest's level
+let lastBeep = 0, warned = 0, clanged = 0;
 function onEvents(ev) {
   for (const e of ev) {
     const mine = e.i === me, on = e.j === me, n = (i) => S.f[i]?.name, p = S.f[me];
     const far = p && e.x !== undefined ? Math.max(0, 1 - Math.hypot(e.x - p.x, e.y - p.y) / 1000) : 0.6; // quieter with distance
-    if (e.t === 'wave') { announce(e.boss ? 'A dragon comes!' : `Wave ${e.n}`, 1.8); announceVoice(e.boss ? 'dragon' : 'wave', e.boss ? 5 : 2); }
+    if (e.t === 'wave') { announce(`Wave ${e.n}: ${nameOf(e.n)}`, 2.2); announceVoice('wave', 2); }
+    if (e.t === 'mini') { announce(e.k === 'dragon' ? 'A dragon comes!' : MINI[e.k], 2.4); announceVoice(e.k === 'dragon' ? 'dragon' : 'danger', 5); effect({ k: 'ring', x: e.x, y: e.y, r: 260, color: '#ff6b57', life: 0.9 }); tone(110, 40, 1.1, 'sawtooth', 0.22); noise(0.8, 0.5, 300); kick(12); }
+    if (e.t === 'felled') { announce(`${MINI[e.k].split(' ')[0] === 'Old' ? 'Hoarfrost' : MINI[e.k].split(' ')[0]} is beaten!`, 1.8); effect({ k: 'boom', x: e.x, y: e.y, r: 190, life: 0.6 }); sparks(e.x, e.y - 50, 60, '#ffd35c', 480, 9); [392, 523, 659].forEach((f, k) => setTimeout(() => tone(f, f, 0.25, 'triangle', 0.16), k * 110)); kick(16 * far); }
+    if (e.t === 'block') { sparks(e.x, e.y - 26, 2, '#ffe9b0', 200, 4); if (performance.now() - clanged > 90) { clanged = performance.now(); tone(1700, 900, 0.07, 'triangle', 0.09 * far); } }
+    if (e.t === 'splat') { sparks(e.x, e.y, 14, '#a7e04a', 200, 7); noise(0.18, 0.35 * far, 700); }
+    if (e.t === 'lash') { const c = { chill: '#d5f7ff', web: '#fff', curse: '#c77dff' }[e.n] ?? '#ffb13b'; for (let d = 40; d < e.r; d += 34) { const w = e.n === 'curse' ? 0 : (Math.random() - 0.5) * d * 0.8; sparks(e.x + Math.cos(e.a) * d - Math.sin(e.a) * w, e.y + Math.sin(e.a) * d + Math.cos(e.a) * w, 2, c, 170, 8); } noise(0.25, 0.35 * far, 1500); kick(4 * far); }
+    if (e.t === 'line') speak(questOf(S.story.id).says[e.n]);
+    if (e.t === 'stage') { const q = questOf(S.story.id), end = e.n === q.stages.length - 1; announce(end && q.boss ? q.name : MAPS[q.stages[e.n].map].name, 1.8); if (end && q.boss) announceVoice('danger', 3); }
+    if (e.t === 'gate') { announce('The way is open', 1.8); [523, 659, 784].forEach((f, k) => setTimeout(() => tone(f, f, 0.25, 'triangle', 0.16), k * 110)); }
+    if (e.t === 'second') { announce('Second chance!', 1.8); [330, 494, 659].forEach((f, k) => setTimeout(() => tone(f, f, 0.25, 'triangle', 0.16), k * 110)); }
+    if (e.t === 'mend') { for (let k = 0; k < 7; k++) sparks(e.tx + (e.x - e.tx) * k / 6, e.ty - 24 + (e.y - e.ty) * k / 6, 2, '#ff9be4', 60, 5); sparks(e.x, e.y - 24, 10, '#a8ec86', 130, 6, 70); tone(420, 760, 0.22, 'sine', 0.1 * far); }
     if (e.t === 'cleared') { announceVoice('cleared', 3); }
     if (e.t === 'moved') { say('It moved!', p?.x ?? 0, (p?.y ?? 0) - 40, '#ffd35c', 24); announceVoice('moved', 2); }
     if (e.t === 'giant') { effect({ k: 'ring', x: e.x, y: e.y, r: 200, color: '#ff8a5c', life: 0.7 }); sparks(e.x, e.y - 30, 40, '#ffb13b', 420, 9); announce(mine ? 'You are the giant!' : `${n(e.i)} is the giant!`, 1.6); announceVoice('giant', 4); }
     if (e.t === 'orb') { sparks(e.x, e.y - 14, 8, '#d5c4ff', 160, 5, 60); if (mine) tone(700, 1100, 0.12, 'triangle', 0.14); }
     if (e.t === 'bank') { effect({ k: 'ring', x: e.x, y: e.y, r: 60, color: '#b79cff', life: 0.35 }); if (mine) { say('+1', e.x, e.y, '#e4d8ff', 26); tone(660, 1320, 0.18, 'triangle', 0.18); } }
     if (e.t === 'upgrade') { sparks(e.x, e.y - 20, 18, '#ffe27a', 180, 6, 90); if (mine) { say(UPGRADES[e.n][0], e.x, e.y, '#ffe27a', 24); tone(440, 880, 0.3, 'triangle', 0.18); } }
+    if (e.t === 'raid') raidShow(e, me, far, { announce, voice: announceVoice, effect, sparks, say, kick, tone, noise });
     if (e.t === 'roar') { tone(120, 45, 0.7, 'sawtooth', 0.2 * far); noise(0.5, 0.35 * far, 500); }
     if (e.t === 'breath') { for (let d = 60; d < e.r; d += 22) sparks(e.x + Math.cos(e.a) * d + (Math.random() - 0.5) * d * 0.8, e.y + Math.sin(e.a) * d + (Math.random() - 0.5) * d * 0.8, 6, d % 3 ? '#ff9a2a' : '#ffe27a', 200, 14); noise(0.7, 0.8 * far, 900); kick(12 * far); }
     if (e.t === 'go') { announce('Fight!'); announceVoice('fight', 2); }
@@ -429,12 +464,12 @@ function onEvents(ev) {
     if (e.t === 'spawn') effect({ k: 'ring', x: e.x, y: e.y, r: 80, color: TEAM[e.i], life: 0.5 });
     if (e.t === 'ult') { effect({ k: 'ring', x: e.x, y: e.y, r: 170, color: '#f0b23c', life: 0.5 }); say(CLASSES[S.f[e.i].cls].skills[4][0].toUpperCase(), e.x, e.y - 40, '#ffd35c', 24); tone(150, 600, 0.5, 'sawtooth', 0.1 * far); }
     if (e.t === 'hit') {
-      if (mine) { say(String(Math.max(1, Math.round(e.n))), e.x, e.y, '#fff3c4', 15 + Math.min(16, e.n * 0.4)); if (performance.now() - lastBeep > 60) { lastBeep = performance.now(); tone(880, 700, 0.05, 'square', 0.035); } }
+      if (mine) { say(String(Math.max(1, Math.round(e.n * grown()))), e.x, e.y, '#fff3c4', 15 + Math.min(16, e.n * 0.4)); if (performance.now() - lastBeep > 60) { lastBeep = performance.now(); tone(880, 700, 0.05, 'square', 0.035); } }
       if (e.n > 10) sparks(e.x, e.y - 22, 5, '#e0584a', 210); if (on) kick(Math.min(14, e.n * 0.5));
     }
     if (e.t === 'kill') {
       sparks(e.x, e.y - 20, 34, TEAM[e.j], 420, 8); effect({ k: 'ring', x: e.x, y: e.y, r: 100, color: TEAM[e.j], life: 0.45 }); tone(500, 50, 0.45, 'sawtooth', 0.12 * far);
-      const li = document.createElement('li'); li.append(n(e.i) ?? (coop(S) ? (S.mode === 'boss' ? 'The dragon ' : 'Monsters ') : 'The arena '), face(e.i), VERB[e.k] ?? 'slew', face(e.j), n(e.j)); $('feed').append(li); while ($('feed').children.length > 5) $('feed').firstChild.remove(); setTimeout(() => li.remove(), 5000);
+      const li = document.createElement('li'); li.append(n(e.i) ?? (coop(S) ? (S.mode === 'boss' ? 'The dragon ' : e.k === 'king' ? 'Grubnik ' : MINI[e.k] ? MINI[e.k] + ' ' : 'Monsters ') : 'The arena '), face(e.i), VERB[e.k] ?? 'slew', face(e.j), n(e.j)); $('feed').append(li); while ($('feed').children.length > 5) $('feed').firstChild.remove(); setTimeout(() => li.remove(), 5000);
       if (mine) { tone(660, 1320, 0.25, 'triangle', 0.2); } else if (on) kick(20);
       slain(e);
     }
@@ -444,9 +479,9 @@ function onEvents(ev) {
 // Take the server's truth, then replay inputs it has not seen yet.
 function onState(m) {
   const old = S?.f.map((f, i) => ({ x: f.x + off[i].x, y: f.y + off[i].y })), ev = m.s.ev;
-  if (!S) { show(''); $('hud').hidden = false; $('hud').className = touch ? 'touch' : ''; $('stick').hidden = !touch || m.you < 0; $('bar').hidden = m.you < 0; $('feed').replaceChildren(); $('slain').replaceChildren(); dest = null; casting = 0; pulse.clear(); }
+  if (!S) { show(''); $('hud').hidden = false; $('hud').className = (touch ? 'touch ' : '') + (m.s.story ? 'quest' : ''); $('stick').hidden = !touch || m.you < 0; $('bar').hidden = m.you < 0; $('feed').replaceChildren(); $('slain').replaceChildren(); $('sidelog').replaceChildren(); squadKey = ''; dest = null; casting = 0; pulse.clear(); }
   const before = S?.phase === 'fight' ? S.t : 0;
-  S = m.s; me = m.you; song(); heat(S.t <= 60 && S.phase === 'fight'); if (before > 60 && S.t <= 60 && S.phase === 'fight') announceVoice('minute', 1);
+  const first = !S; S = m.s; me = m.you; if (first) placeSide(); song(); heat(S.t <= 60 && S.phase === 'fight'); if (before > 60 && S.t <= 60 && S.phase === 'fight') announceVoice('minute', 1);
   if (S.crystal && S.crystal.hurt < 0.3 && S.crystal.hp < S.crystal.max * 0.5 && performance.now() - warned > 20000) { warned = performance.now(); announceVoice('danger', 3); }
   pending = pending.filter((i) => i.seq > m.ack).slice(-40);
   for (const { b, a, d, g } of pending) { if (S.f[me]) S.f[me].in = { b, a, d, g }; step(S); }
@@ -456,6 +491,7 @@ function onState(m) {
 let scoreKey = '', offerKey = '';
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function result(p) {
+  if (S.story) return S.team ? 'Quest cleared!' : 'Your team fell. You still earn some EXP.';
   const how = S.mode === 'crystal' ? (S.team ? 'The crystal is safe. ' : S.crystal.hp <= 0 ? `The crystal fell on wave ${S.wave}. ` : `Your team fell on wave ${S.wave}. `) : S.mode === 'boss' ? (S.team ? 'The dragon is slain. ' : S.t <= 0 ? 'The dragon got away. ' : 'Your team fell to the dragon. ') : '';
   const got = { hill: plural(p.score, 'point') + ' and ' + plural(p.kills, 'kill'), souls: plural(p.score, 'soul') + ' and ' + plural(p.kills, 'kill'), giant: plural(p.score, 'point') + ' and ' + plural(p.kills, 'kill') }[S.mode] ?? plural(p.kills, 'kill');
   return how || `You got ${got}.`;
@@ -465,21 +501,30 @@ function status(p) {
   if (S.phase === 'over') return `${result(p)} ${counted}`.trim();
   if (p.dead > 0) return coop(S) ? `You are down. A friend can revive you by standing next to you. Back in ${Math.ceil(p.dead)}` : `Back in ${Math.ceil(p.dead)}`;
   if (S.phase === 'intro') return MODES[S.mode].text + (touch ? '' : scheme === 'lol' ? ' Right-click to move, left click to attack, Q W E R for abilities.' : ' W A S D to move, left click to attack. Hold an ability to aim it, let go to cast.');
-  if (p.stun > 0) return 'Stunned';
+  if (p.stun > 0) return 'Stunned'; if (S.story?.open) return Math.hypot(p.x - GATE.x, p.y - GATE.y) < GATE.r ? 'Waiting for the others' : 'Go through the gate on the right';
   if (S.hill && Math.hypot(p.x - S.hill.x, p.y - S.hill.y) < S.hill.r) return S.hill.by === me ? 'Holding the hill' : 'Contested! Clear everyone else out';
   if (S.altar && p.souls) return `Carrying ${plural(p.souls, 'soul')}. Take them to the altar`;
+  if (S.crystal && S.phase === 'fight' && S.rest > 0) return `Next: ${nameOf(S.wave + 1)}. ` + freshOn(S.wave + 1).map((k) => INFO[k].join(' ') + '.').join(' ');
   if (p.cd[4] <= 0) return `${CLASSES[p.cls].skills[4][0]} is ready` + (touch ? '' : ', press R');
   return p.big ? 'You are the giant. Everyone is hunting you' : '';
 }
+// Story mode: your portrait, level and health in the corner, with your friends below.
+let squadKey = '';
+function squad() {
+  const key = me + S.f.map((f) => f.name + f.lv + f.gear).join(), list = S.f.map((f, i) => ({ f, i })).sort((a, b) => (b.i === me) - (a.i === me));
+  if (key !== squadKey || $('scores').children.length !== S.f.length) { squadKey = key; $('scores').replaceChildren(...list.map(({ f, i }) => el('li', i === me ? 'me' : '', face(i), el('div', '', el('b', '', f.name), el('small', '', `Level ${f.lv ?? 1}`), el('p', '', el('u', ''), el('span', '')))))); }
+  list.forEach(({ f, i }, k) => { const li = $('scores').children[k], v = Math.max(0, f.hp / f.max); li.classList.toggle('down', f.dead > 0); li.querySelector('u').style.transform = `scaleX(${v})`; li.querySelector('p').className = v < 0.35 ? 'low' : ''; li.querySelector('span').textContent = i === me ? `${Math.ceil(Math.max(0, f.hp) * grown())} / ${Math.ceil(f.max * grown())}` : ''; });
+}
 function hud() {
   const p = S.f[me], t = Math.max(0, Math.ceil(S.phase === 'intro' ? MODES[S.mode].time : S.t));
-  $('clock').textContent = S.mode !== 'crystal' ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : S.phase === 'fight' && S.rest > 0 ? `Wave ${S.wave + 1} in ${Math.ceil(S.rest)}` : `Wave ${Math.max(1, S.wave)} of 10`;
-  const boss = S.minions.find((m) => m.k === 'dragon'), bar = boss ? [boss.hp / boss.max, 'Dragon'] : S.crystal ? [S.crystal.hp / S.crystal.max, `Crystal ${Math.ceil(S.crystal.hp)}`] : null;
+  const q = S.story && questOf(S.story.id), st = S.story; $('clock').classList.toggle('words', !!q);
+  $('clock').textContent = q ? `Stage ${st.stage + 1} of ${q.stages.length}, ${st.lives ? plural(st.lives, 'second chance') : 'last chance'}` : S.mode !== 'crystal' ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : S.phase === 'fight' && S.rest > 0 ? `Wave ${S.wave + 1} in ${Math.ceil(S.rest)}` : `Wave ${Math.max(1, S.wave)} of ${WAVES.length}`;
+  const boss = S.minions.find((m) => m.k === 'dragon' || m.k === 'king' || MINI[m.k]), bar = boss ? [boss.hp / boss.max, MINI[boss.k] ? MINI[boss.k] : boss.k === 'king' ? 'Grubnik, the Goblin King' : ['Dragon', 'Dragon, in the air', 'Dragon, enraged'][(S.raid?.phase ?? 1) - 1]] : S.crystal ? [S.crystal.hp / S.crystal.max, `Crystal ${Math.ceil(S.crystal.hp)}`] : null;
   $('goal').hidden = !bar; if (bar) { $('goal').className = boss ? 'boss' : ''; $('goal').firstChild.style.transform = `scaleX(${Math.max(0, bar[0])})`; $('goal').lastChild.textContent = bar[1] + (boss && S.crystal ? ` (crystal ${Math.ceil(S.crystal.hp)})` : ''); }
   const key = me + S.mode + S.f.map((f) => f.name + f.score + '/' + (S.mode === 'boss' ? Math.round(f.dealt / 50) : '') + '/' + f.deaths + '/' + f.souls + f.big).join();
-  if (key !== scoreKey || !$('scores').children.length) {
+  if (S.story) squad(); else if (key !== scoreKey || !$('scores').children.length) {
     scoreKey = key;
-    $('scores').replaceChildren(...S.f.map((f, i) => ({ f, i })).sort((a, b) => (S.mode === 'boss' ? b.f.dealt - a.f.dealt : b.f.score - a.f.score)).map(({ f, i }) => { const li = document.createElement('li'), d = document.createElement('i'), b = document.createElement('b'); d.style.background = TEAM[i]; b.textContent = S.mode === 'souls' ? f.score + (f.souls ? ` +${f.souls}` : '') : S.mode === 'hill' || S.mode === 'giant' ? f.score : S.mode === 'boss' ? Math.round(f.dealt / 50) * 50 : `${f.score} / ${f.deaths}`; if (i === me) li.className = 'me'; li.append(d, f.name + (f.big ? ' (giant)' : ''), b); return li; }));
+    $('scores').replaceChildren(...S.f.map((f, i) => ({ f, i })).sort((a, b) => (S.mode === 'boss' ? b.f.dealt - a.f.dealt : b.f.score - a.f.score)).map(({ f, i }) => { const li = document.createElement('li'), d = document.createElement('i'), b = document.createElement('b'); d.style.background = TEAM[i]; b.textContent = S.mode === 'souls' ? f.score + (f.souls ? ` +${f.souls}` : '') : S.mode === 'hill' || S.mode === 'giant' ? f.score : S.mode === 'boss' ? Math.round(f.dealt / 50) * 50 : S.story ? f.score : `${f.score} / ${f.deaths}`; if (i === me) li.className = 'me'; li.append(d, f.name + (f.big ? ' (giant)' : ''), ...(f.lv ? [el('small', '', `Lv ${f.lv}`)] : []), b); return li; }));
   }
   $('watch').hidden = !!p; $('bar').hidden = !p; $('stick').hidden = !touch || !p;
   if (!p) { if (!S.f[cam.follow]) cam.follow = Math.max(0, S.f.findIndex((f) => f.level < 0)); const f = S.f[cam.follow]; $('watched').textContent = `Watching ${f.name}, ${CLASSES[f.cls].name}`; $('watched').style.color = TEAM[cam.follow]; $('watchtip').textContent = touch ? 'You play in the next match' : 'You play in the next match. Click or press A and D to switch.'; }
@@ -490,7 +535,7 @@ function hud() {
     $('offer').replaceChildren(h, ...(ok ? p.offer : []).map((u, k) => { const b = document.createElement('button'), n = document.createElement('b'); b.type = 'button'; n.textContent = (touch ? '' : `${k + 1}. `) + UPGRADES[u][0]; b.append(n, UPGRADES[u][1]); b.onpointerdown = (e) => { e.preventDefault(); pulse.set(PICKS[k], 3); }; return b; }));
   }
   if (!p) return;
-  const c = CLASSES[p.cls]; $('hp').firstChild.style.transform = `scaleX(${p.hp / p.max})`; $('hp').lastChild.textContent = Math.ceil(p.hp); $('hp').className = p.hp < p.max * 0.35 ? 'low' : '';
+  const c = CLASSES[p.cls]; $('hp').firstChild.style.transform = `scaleX(${p.hp / p.max})`; $('hp').lastChild.textContent = Math.ceil(p.hp * grown()); $('hp').className = p.hp < p.max * 0.35 ? 'low' : '';
   { // abilities with two uses show a bar for each, filling as it comes back
     const em = tiles[3].children[4], two = c.skills[3][3]; em.hidden = !two; if (two) [p.cd[3], p.cd2].forEach((left, k) => { const u = em.children[k], full = left <= 0; u.className = full ? 'full' : ''; u.style.setProperty('--n', full ? '100%' : `${Math.max(0, 1 - left / c.skills[3][2]) * 100}%`); });
   }
@@ -505,8 +550,9 @@ let then = performance.now(), acc = 0;
 requestAnimationFrame(function frame(now) {
   const dt = Math.min(0.1, (now - then) / 1000); then = now; acc += dt;
   while (acc >= 1 / 60) { acc -= 1 / 60; tick(); }
-  paintScene(now);
+  paintScene(now); animate(now);
   const e = Math.exp(-14 * dt); for (const o of off) { o.x *= e; o.y *= e; }
+  if (inTown() && !S && !lob) { townFrame(dt, now / 1000); $('c').style.cursor = 'default'; requestAnimationFrame(frame); return; }
   draw(S && { ...S, f: S.f.map((f, i) => ({ ...f, x: f.x + off[i].x, y: f.y + off[i].y })) }, me, dt, now / 1000, aim, touch, casting ? BITS.indexOf(casting) : 0, last);
   $('c').style.cursor = S && S.f[me] && !touch ? 'none' : 'default';
   requestAnimationFrame(frame);

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Story mode monsters</title>
+<meta name="claude:search" content="New designs for the seven story mode monsters of the game Rumble Rabble: goblin, goblin archer, sapper, dire wolf, shaman, ogre and Grubnik the Goblin King. A group picture on top, then each monster before and redesigned, side by side. Dark fantasy concept art, bestiary, character redesign preview.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700&family=Alegreya+Sans:wght@400;700&display=swap');
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#1d1524;color:#f3ead8;color-scheme:dark;font:17px/1.5 'Alegreya Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:'Grenze Gotisch','Palatino Linotype',serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(38px,6vw,52px)}h2{font-size:clamp(32px,4.4vw,44px)}p{margin:8px 0 0;max-width:64ch}
+img{display:block;width:100%;height:auto}figure{margin:0}
+header,section,footer{padding:30px max(5vw,16px)}
+.in{max-width:1240px;margin:auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:22px;align-items:stretch}.two div{display:flex;flex-direction:column}.two div figure{margin-top:auto;padding-top:18px}
+figcaption{padding-top:6px;font-weight:700}.two div+figure figcaption{color:#ffd35c}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}.two div figure{width:62%}}
+</style></head><body>
+<figure><img src="lineup.jpg" width="2400" height="1200" alt="All seven redesigned monsters in front of the Goblin King's castle"></figure>
+<header><div class="in"><h1>Story mode monsters</h1><p>The ogre now belongs in his hot canyon, with volcanic rock on his back, horns that grow from his skull and a proper grip on his club. All seven are now in story mode on your computer. They are not online yet.</p></div></header>
+<main id="m"></main>
+<footer style="background:#2a1a22"><div class="in"><h2>What stays the same</h2><p>Only the looks are new. How strong, fast and big each monster is in a fight did not change. In the game they walk, wind up and strike, and flinch when hit.</p></div></footer>
+<script>{
+const L=[['goblin','Goblin','#1f3322','A lean raider with a flat skull, a hooked nose and real teeth. He has war paint, a scar, layered shoulder iron with bone spikes, and a notched blade.'],
+['archer','Goblin archer','#1a2f38','A hunter hidden in a deep hood, with only his glowing eye and nose showing. Leather scales, a torn cloak, poison vials and a bow made of horn.'],
+['sapper','Sapper','#3d2318','A mad miner with burning brass goggles, a leather apron, dynamite across his chest and a powder keg roped to his back.'],
+['wolf','Wolf','#40261f','Same as last time, since you only asked for changes to the others.'],
+['shaman','Shaman','#2c1c4c','The round mask is gone. Now a horned beast skull is worn over the hood, above a jaw full of teeth, with a fur mantle, bone charms and a crystal staff.'],
+['ogre','Ogre','#43201c','A beast of the hot canyon. He is hunched like a gorilla with his knuckles on the ground, with curled ram horns and a white mane. Black volcanic rock grows out of his back, with lava glowing in the cracks, and he drags a spiked tree trunk behind him.'],
+['king','Grubnik, the Goblin King','#381420','Black and gold plate and a war hammer. His head now sits on a thick neck, sunk into a fur collar. The stolen crown is splitting apart, and its light is breaking through his armour too.']];
+document.getElementById('m').innerHTML=L.map(([k,n,c,t])=>`<section style="background:${c}"><div class="in"><div class="two"><div><h2>${n}</h2><p>${t}</p><figure><img src="${k}_old.jpg" width="900" height="760" alt="${n}, before"><figcaption>Before</figcaption></figure></div><figure><img src="${k}_new.jpg" width="900" height="760" alt="${n}, new design"><figcaption>New design</figcaption></figure></div></div></section>`).join('');
+}</script></body></html>

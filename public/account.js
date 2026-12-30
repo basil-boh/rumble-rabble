@@ -8,7 +8,7 @@ const LIST = COUNTRIES.map((c) => [c, names(c)]).sort((a, b) => a[1].localeCompa
 export let user = null;
 let show = () => {}, off = true;
 
-async function api(what, body) {
+export async function api(what, body) {
   let r; try { r = await fetch('/api/' + what, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); } catch { throw new Error('Could not reach the game. Check your connection.'); }
   const o = await r.json().catch(() => ({})); if (!r.ok) throw new Error(o.error || 'Something went wrong. Try again.'); return o;
 }
@@ -19,7 +19,10 @@ function guess() { // from this device's clock settings, only to preselect the l
 const options = (sel, first, list) => sel.replaceChildren(...[first, ...list].map(([v, t]) => new Option(t, v)));
 const full = (p) => `${p.name}#${p.tag}`;
 
+let told = () => {}, before; export const onUser = (fn) => { told = fn; };
+export const signIn = (back) => { after = back; open('up'); };
 function paint() {
+  if (before !== user?.id) { before = user?.id; queueMicrotask(told); }
   $('guest').hidden = !!user; $('mine').hidden = !user; $('signin').hidden = off; $('toboard').hidden = off;
   if (user) $('mine').textContent = `${flag(user.country)} ${full(user)}`.trim();
 }

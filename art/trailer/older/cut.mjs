@@ -1,0 +1,7 @@
+// Mixes the sound and joins everything into the finished trailer. Usage: node cut.mjs [output.mp4]
+import { studio, DIR } from './lib.mjs'; import { readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { execFileSync, spawnSync } from 'node:child_process';
+const P = process.env.PARTS ?? DIR + '/parts', out = process.argv[2] ?? DIR + '/rumble-rabble-trailer.mp4', { b, p } = await studio();
+const events = readdirSync(P).filter((f) => f.endsWith('.json')).flatMap((f) => JSON.parse(readFileSync(`${P}/${f}`))), voices = Object.fromEntries(readdirSync(DIR + '/voice').map((f) => [f.slice(0, -4), readFileSync(`${DIR}/voice/${f}`).toString('base64')]));
+for (const part of ['all', 'voice']) writeFileSync(`${P}/${part}.wav`, Buffer.from(await p.evaluate(async ([e, v, k]) => (await import('/sound.js')).mix(e, v, k), [events, voices, part]), 'base64')); await b.close();
+const loud = +/I:\s+(-[\d.]+)/.exec(spawnSync('ffmpeg', ['-hide_banner', '-i', P + '/all.wav', '-af', 'ebur128', '-f', 'null', '-']).stderr.toString().split('Summary')[1])[1], gain = (-13.5 - loud).toFixed(1); console.log('loudness', loud, 'gain', gain);
+execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', P + '/list.txt', '-i', P + '/all.wav', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-af', `volume=${gain}dB,alimiter=limit=0.8:attack=3:release=80:level=false`, '-c:a', 'aac', '-b:a', '224k', '-movflags', '+faststart', '-shortest', out], { stdio: 'inherit' }); console.log(events.length, 'sounds,', out);

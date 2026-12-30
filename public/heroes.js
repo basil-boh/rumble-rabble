@@ -1,5 +1,7 @@
 // Character art. Everyone is drawn facing right with their feet at 0,0; the caller flips the canvas.
 import { CLASSES } from './sim.js';
+import { mantle, plate, crown, forge, aura, bootsOf } from './gear.js';
+import { drawChampion } from './heromoves.js';
 const INK = '#1d2a2b', TAU = Math.PI * 2;
 let g;
 const cache = new Map();
@@ -16,6 +18,7 @@ function tone(d, light, dark, w = 3, dx = 4, dy = -3, moving = false) {
 const dot = (x, y, r, fill, w = 0) => { g.beginPath(); g.arc(x, y, r, 0, TAU); if (fill) { g.fillStyle = fill; g.fill(); } if (w) { g.strokeStyle = INK; g.lineWidth = w; g.stroke(); } };
 const stroke = (d, c, w) => put(d, null, w, c);
 
+export const brush = { put, live, tone, dot, stroke, get g() { return g; }, set g(v) { g = v; } }; // gear.js paints with the same tools
 const TORSO = 'M-13 -33Q0 -37 13 -33L16 -7Q0 -1 -16 -7Z', HEAD = 'M-14 -45Q-15 -60 0 -60Q15 -60 15 -46Q14 -31 1 -30Q-13 -31 -14 -45Z';
 function boots(st, main, dark, trim) {
   for (const s of [-1, 1]) {
@@ -368,6 +371,29 @@ function bear(p, t, st) {
   if (q > 0) { g.save(); g.translate(34 + q * 22, -26 - q * 8); tone('M-14 -8L4 -9Q13 -4 11 5Q4 11 -14 8Z', f, d, 3); for (const y of [-6, 0, 6]) put(`M9 ${y - 2}L20 ${y}L9 ${y + 2}Z`, '#f3ead6', 1.6); g.restore(); }
 }
 
+function monkHead(back, sway) {
+  const skin = '#d99a66', shade = '#ad6d3f';
+  dot(-14, -45, 4, shade, 2.4); tone(HEAD, skin, shade, 3.2);
+  if (back) { stroke('M-9 -56Q-3 -59 3 -58', '#f0c08f', 2.6); live(`M-12 -34Q${-1} -28 13 -34L10 -30L${sway} -26L-9 -30Z`, '#f3f1ea', 2); }
+  else {
+    stroke('M-9 -54Q-4 -58 2 -58', '#f0c08f', 2.6); for (const x of [0, 4.2, 8.4]) for (const y of [-56.5, -53.5]) dot(x, y, 0.95, '#8f4a2b');
+    eyes('#5b3a1e', 0.6); live(`M-12 -41Q-6 -36 2 -38Q9 -40 15 -38Q17 -30 ${12 + sway * 0.5} -22L${7 + sway} -9L${2 + sway * 0.7} -20Q-10 -26 -12 -41Z`, '#f7f5ee', 2.6); live(`M1 -31Q${3 + sway * 0.4} -24 ${6 + sway * 0.8} -17M9 -31Q${10 + sway * 0.4} -25 ${8 + sway * 0.8} -18`, null, 1.8, '#c9c6b8');
+    put('M7 -39Q1 -40 -5 -33Q2 -33 7.5 -36Q13 -33 18 -34Q14 -40 7 -39Z', '#ffffff', 2); put('M-5 -50Q0 -54 7 -49L6 -46.5Q0 -49 -8 -45ZM9 -49Q14 -53 21 -47Q15 -49 9.5 -46.5Z', '#ffffff', 1.8);
+  }
+}
+// What the Monk looks like on the tall frame.
+const MONK = {
+  body({ fl, back }) {
+    live(`M-12 -12Q${-24 + fl * 2} -14 ${-32 + fl * 2} -3L${-26 + fl * 2} 4Q-18 -5 -10 -6Z`, '#d9483b', 2.4); tone('M-15 -33Q0 -39 15 -33L15 -8Q0 -2 -15 -8Z', '#f2a02e', '#c8741a'); if (!back) put('M-8 -36L4 -14L9 -14L13 -33L8 -35L5 -22L-2 -37Z', '#f4ead2', 2);
+    put('M-15 -14L15 -14L15 -7L-15 -7Z', '#d9483b', 2.4); live(`M5 -9L11 -9L${14 + fl} 5L${7 + fl} 4Z`, '#d9483b', 2); for (let k = 0; k < 9; k++) { const q = 0.05 + k * 0.38; dot(Math.cos(q) * 13.5, -33 + Math.sin(q) * 11, 3, k === 4 ? '#f0c75a' : '#6d3a22', 1.7); }
+  },
+  head({ back, fl }) { monkHead(back, fl); },
+  weapon({ p, t }) {
+    const q = p.swing > 0 ? Math.sin((1 - p.swing / 0.22) * Math.PI) : 0, near = p.combo % 2 === 1;
+    for (const [y, hx, hy, on] of [[-6, 24, -13, !near], [3, 17, 5, near]]) { const r = on ? q : 0, x = hx + r * 26, yy = hy * (1 - r); dot(x, yy, 10 + r * 5, r ? '#ffd35c90' : '#ffd35c48'); live(`M-6 ${y}L${(x - 6) / 2} ${(y + yy) / 2 + 6 * (1 - r)}L${x} ${yy}`, null, 12, INK); live(`M${(x - 6) / 2} ${(y + yy) / 2 + 6 * (1 - r)}L${x} ${yy}`, null, 7, '#d99a66'); live(`M-6 ${y}L${(x - 6) / 2} ${(y + yy) / 2 + 6 * (1 - r)}`, null, 8.5, '#f2a02e'); dot(x, yy, 6.4, '#f7ecd2', 2.5); live(`M${x - 3} ${yy - 5}L${x - 1} ${yy + 5}M${x + 1.5} ${yy - 5}L${x + 3} ${yy + 5}`, null, 1.5, '#cbb588'); }
+  },
+};
+Object.assign(HEROES[14], MONK);
 // The Monk: an old kung fu master with a long white beard, wide trousers, heavy prayer beads and glowing wrapped fists.
 function monk({ p, t, st, fl, back }, a) {
   const q = p.swing > 0 ? Math.sin((1 - p.swing / 0.22) * Math.PI) : 0, near = p.combo % 2 === 1, way = Math.atan2(Math.sin(a), Math.abs(Math.cos(a))), kick = p.dash > 0, sway = Math.sin(t * 3) * 1.2 + fl * 0.8;
@@ -390,15 +416,7 @@ function monk({ p, t, st, fl, back }, a) {
   tone('M-19 -33Q0 -41 19 -33L15 -13L-15 -13Z', robe, fold, 3.2); if (!back) { put('M-9 -37L4 -18L9 -18L16 -34L9 -36L5 -25L-3 -38Z', '#f4ead2', 2); stroke('M-14 -27L-6 -17M13 -26L11 -18', fold, 2); } else stroke('M-8 -32L-5 -17M8 -32L5 -17', fold, 2);
   put('M-17 -18L17 -18L17 -11L-17 -11Z', '#d9483b', 2.6); live(`M6 -14L12 -14L${15 + fl} 0L${8 + fl} -1Z`, '#d9483b', 2.2); put('M4 -19L12 -19L12 -10L4 -10Z', '#f0c75a', 2);
   for (let k = 0; k < 9; k++) { const b = back ? -0.2 - k * 0.345 : 0.05 + k * 0.38; dot(Math.cos(b) * 15.5, (back ? -33 : -35) + Math.sin(b) * (back ? 5 : 13), 3.7, k === 4 && !back ? '#f0c75a' : '#6d3a22', 1.9); }
-  g.save(); g.translate(0, -3);
-  dot(-14, -45, 4, shade, 2.4); tone(HEAD, skin, shade, 3.2);
-  if (back) { stroke('M-9 -56Q-3 -59 3 -58', '#f0c08f', 2.6); live(`M-12 -34Q${-1} -28 13 -34L10 -30L${sway} -26L-9 -30Z`, '#f3f1ea', 2); }
-  else {
-    stroke('M-9 -54Q-4 -58 2 -58', '#f0c08f', 2.6); for (const x of [0, 4.2, 8.4]) for (const y of [-56.5, -53.5]) dot(x, y, 0.95, '#8f4a2b');
-    eyes('#5b3a1e', 0.6); live(`M-12 -41Q-6 -36 2 -38Q9 -40 15 -38Q17 -30 ${12 + sway * 0.5} -22L${7 + sway} -9L${2 + sway * 0.7} -20Q-10 -26 -12 -41Z`, '#f7f5ee', 2.6); live(`M1 -31Q${3 + sway * 0.4} -24 ${6 + sway * 0.8} -17M9 -31Q${10 + sway * 0.4} -25 ${8 + sway * 0.8} -18`, null, 1.8, '#c9c6b8');
-    put('M7 -39Q1 -40 -5 -33Q2 -33 7.5 -36Q13 -33 18 -34Q14 -40 7 -39Z', '#ffffff', 2); put('M-5 -50Q0 -54 7 -49L6 -46.5Q0 -49 -8 -45ZM9 -49Q14 -53 21 -47Q15 -49 9.5 -46.5Z', '#ffffff', 1.8);
-  }
-  g.restore();
+  g.save(); g.translate(0, -3); monkHead(back, sway); g.restore();
   fist(-13, -27, 17, -19, near);
 }
 
@@ -424,17 +442,20 @@ function golem({ p, t, st }, a) {
   fist(7, -30, -1, '#aab0b8', '#757b85', near);
 }
 
+export const style = { tall: false }; // tall: story mode, where the champions are painted (heromoves.js)
 export function drawHero(ctx, p, time) {
+  if (style.tall) { drawChampion(ctx, p, time, p.big ? 1 : CLASSES[p.cls].size); return; }
   g = ctx; g.save(); g.lineJoin = g.lineCap = 'round';
   const a = p.in.a, f = Math.cos(a) < 0 ? -1 : 1, moving = Math.hypot(p.vx, p.vy) > 40 && !(p.stun > 0), st = moving ? Math.sin(time * 12) * 8 : 0;
   const v = { p, t: time, st, fl: (moving ? -4 : 0) + Math.sin(time * (moving ? 9 : 2.5)) * (moving ? 2.5 : 1), back: Math.sin(a) < -0.45 }, h = HEROES[p.cls];
   const bob = moving ? Math.abs(Math.sin(time * 12)) * 3.5 : Math.sin(time * 3) * 0.8;
   const k = p.big ? 1 : CLASSES[p.cls].size; g.scale(f * k, k);
   if (p.form > 0) { bear(p, time, st); g.restore(); return; }
-  if (h.whole) { h.whole(v, a); g.restore(); return; }
-  const weapon = () => { g.save(); g.translate(0, -20); g.rotate(Math.atan2(Math.sin(a), Math.abs(Math.cos(a)))); h.weapon(v); g.restore(); };
-  g.save(); g.translate(0, -bob); if (v.back) weapon(); h.back(v); g.restore();
-  boots(st, ...BOOTS[p.cls]);
-  g.translate(0, -bob); h.body(v); g.save(); g.translate(0, -bob * 0.3); h.head(v); g.restore(); if (!v.back) weapon();
+  const G = p.gear; // story mode items: weapon, armour, headgear, back
+  if (h.whole) { if (G) { mantle(G[3], v, p.cls); aura(G[0], v, p.cls); } h.whole(v, a); if (G) { plate(G[1], v, p.cls); crown(G[2], v, p.cls); } g.restore(); return; }
+  const weapon = () => { g.save(); g.translate(0, -20); g.rotate(Math.atan2(Math.sin(a), Math.abs(Math.cos(a)))); if (G?.[0] >= 0) forge(G[0], v, h); else h.weapon(v); g.restore(); };
+  g.save(); g.translate(0, -bob); if (v.back) weapon(); h.back(v); if (G) mantle(G[3], v, p.cls); g.restore();
+  boots(st, ...(bootsOf(G?.[1]) ?? BOOTS[p.cls]));
+  g.translate(0, -bob); h.body(v); if (G) plate(G[1], v, p.cls); g.save(); g.translate(0, -bob * 0.3); h.head(v); if (G) crown(G[2], v, p.cls); g.restore(); if (!v.back) weapon();
   g.restore();
 }

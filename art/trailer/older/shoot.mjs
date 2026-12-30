@@ -1,0 +1,11 @@
+// Films every shot at 60 frames a second into parts/, and writes down every sound for sound.js. Usage: node shoot.mjs [shot names]
+import { studio, DIR } from './lib.mjs'; import { spawn } from 'node:child_process'; import { writeFileSync, readFileSync, mkdirSync, existsSync } from 'node:fs';
+const OUT = process.env.PARTS ?? DIR + '/parts'; mkdirSync(OUT, { recursive: true }); const only = process.argv.slice(2), picks = JSON.parse(readFileSync(DIR + '/picks.json')), t0 = Date.now();
+const s0 = await studio(), info = await s0.p.evaluate(async () => { const F = await import('/film.js'); return { total: F.TOTAL, shots: F.SHOTS.map((s) => ({ at: s.at, name: s.name })) }; }); await s0.b.close();
+const shots = info.shots.map((s, i) => ({ ...s, i, from: Math.round(s.at * 60), to: Math.round((info.shots[i + 1]?.at ?? info.total) * 60) })), queue = shots.filter((s) => !only.length || only.includes(s.name)).sort((a, b) => b.to - b.from - (a.to - a.from));
+await Promise.all([0, 1, 2, 3, 4].map(async () => { const { b, p } = await studio(); await p.evaluate(async (k) => { window.F = await import('/film.js'); Object.assign(F.PICK, k); }, picks);
+  while (queue.length) { const s = queue.shift(), n = s.to - s.from, ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', '60', '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'fast', '-crf', '15', '-pix_fmt', 'yuv420p', `${OUT}/${s.name}.mp4`], { stdio: ['pipe', 'inherit', 'inherit'] }), done = new Promise((r) => ff.on('close', r));
+    await p.evaluate((i) => { F.seedLook(i + 5); F.takeLog(); window.shot = F.SHOTS[i]; F.D.resetDraw(); shot.start?.(); }, s.i);
+    for (let f = 0; f < n; f += 10) for (const j of await p.evaluate(async ([f, n]) => { const r = []; for (let k = f; k < Math.min(n, f + 10); k++) { shot.paint(k / 60); r.push(await F.grab()); } return r; }, [f, n])) if (!ff.stdin.write(Buffer.from(j, 'base64'))) await new Promise((r) => ff.stdin.once('drain', r));
+    ff.stdin.end(); await done; writeFileSync(`${OUT}/${s.name}.json`, JSON.stringify(await p.evaluate(() => F.takeLog()))); } await b.close(); }));
+writeFileSync(OUT + '/list.txt', shots.map((s) => `file '${s.name}.mp4'`).join('\n')); console.log('filmed in', ((Date.now() - t0) / 1000).toFixed(0) + 's', only.length ? only.join(' ') : shots.length + ' shots');

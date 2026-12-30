@@ -1,10 +1,13 @@
 // A little painted scene for each game mode, drawn with the game's own characters. Design size 360 x 150.
-import { drawHero, flame } from './heroes.js';
+import { drawHero, flame, style } from './heroes.js';
+import { gearOf } from './story.js';
+import { settle } from './heromoves.js';
 import { drawBeast, drawCrystal, drawAltar, drawOrb } from './beasts.js';
+import { drawMob } from './mobmoves.js';
 const INK = '#1d2a2b', TAU = Math.PI * 2;
-let g, t;
-const hero = (cls, x, y, k, a = 0.1, more = {}) => { g.save(); g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 20 * k, 7 * k, 0, 0, TAU); g.fill(); g.translate(x, y); g.scale(k, k); drawHero(g, { cls, in: { a }, vx: 0, vy: 0, swing: 0, guard: 0, combo: 0, cd: [0, 0, 0, 0, 0], stun: 0, ...more }, t + cls); g.restore(); };
-const beast = (k, x, y, s, left, more = {}) => { g.save(); g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 18 * s, 6 * s, 0, 0, TAU); g.fill(); g.translate(x, y); g.scale(s, s); drawBeast(g, { k, id: x, a: left ? Math.PI : 0, hp: 1, max: 1, sw: 0, busy: 0, dash: 0, ...more }, t); g.restore(); };
+let g, t, saga = false; // saga: a story picture, with the story's monsters
+const hero = (cls, x, y, k, a = 0.1, more = {}) => { g.save(); g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 20 * k, 7 * k, 0, 0, TAU); g.fill(); g.translate(x, y); if (style.tall && !more.gear) k *= 0.86; g.scale(k, k); drawHero(g, { cls, in: { a }, vx: 0, vy: 0, swing: 0, guard: 0, combo: 0, cd: [0, 0, 0, 0, 0], stun: 0, ...more }, t + cls); g.restore(); };
+const beast = (k, x, y, s, left, more = {}) => { g.save(); g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 18 * s, 6 * s, 0, 0, TAU); g.fill(); g.translate(x, y); g.scale(s, s); (saga ? drawMob : drawBeast)(g, { k, id: x, a: left ? Math.PI : 0, hp: 1, max: 1, sw: 0, busy: 0, dash: 0, ...more }, t); g.restore(); };
 const glow = (x, y, r, c) => { const d = g.createRadialGradient(x, y, 0, x, y, r); d.addColorStop(0, c); d.addColorStop(1, c.slice(0, 7) + '00'); g.fillStyle = d; g.fillRect(x - r, y - r, r * 2, r * 2); };
 const blob = (x, y, a, b, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, TAU); g.fill(); };
 function back(top, low, hills, ground) {
@@ -49,11 +52,22 @@ const SCENES = {
     g.save(); g.globalAlpha = 0.95; for (let i = 0; i < 9; i++) { const u = (t * 1.3 + i / 9) % 1; flame(g, 176 - u * 60, 66 + u * 36 + Math.sin(i * 9) * 9 * u, 5 + u * 9, t + i); } g.restore();
     hero(6, 92, 143, 1.12, -0.3, { guard: 0.4 }); g.beginPath(); g.arc(98, 112, 37, -1.5, 1); g.strokeStyle = '#ffe27a'; g.lineWidth = 5; g.stroke(); hero(9, 32, 142, 0.98, -0.2); hero(5, 140, 147, 0.7, -0.4);
   },
+  tale() {
+    back('#274a63', '#f0b56a', '#4d7a5c', '#5c9460'); glow(270, 110, 90, '#ffd98a90'); motes(12, '#fff0b8', true); // seen as a wide strip: only the bottom third shows
+    beast('king', 308, 147, 0.29, true); for (const [k, x, y] of [['goblin', 282, 145], ['wolf', 334, 146], ['goblin', 270, 148], ['shaman', 350, 143]]) beast(k, x, y, 0.36, true);
+    hero(1, 232, 147, 0.25, 0.05, { gear: gearOf(1, 3) }); hero(4, 202, 147, 0.25, 0.05, { gear: gearOf(4, 4) }); hero(6, 168, 147, 0.25, 0.05, { gear: gearOf(6, 5) });
+  },
+  road() { back('#6db4d6', '#f7e6b0', '#7fb27a', '#69a05c'); g.beginPath(); g.moveTo(120, 100); g.lineTo(200, 100); g.lineTo(300, 150); g.lineTo(40, 150); g.fillStyle = '#d8b878'; g.fill(); motes(6, '#fff', true); hero(10, 70, 142, 1.2); beast('goblin', 230, 126, 0.95, true); beast('goblin', 290, 142, 1.15, true); beast('archer', 326, 122, 0.85, true); },
+  farm() { back('#28324f', '#8f6f8f', '#6f5330', '#b98f42'); blob(300, 30, 16, 16, '#fff3d0'); g.fillStyle = '#7a3a2c'; g.fillRect(38, 66, 74, 44); g.beginPath(); g.moveTo(28, 68); g.lineTo(75, 34); g.lineTo(122, 68); g.fillStyle = '#4a2a28'; g.fill(); glow(75, 90, 34, '#ffd35cc0'); motes(10, '#ffe27a', true); hero(5, 118, 143, 1.2); beast('wolf', 226, 126, 0.95, true); beast('wolf', 280, 146, 1.25, true); beast('wolf', 334, 124, 0.85, true); },
+  camp() { back('#7a3d2a', '#f0a052', '#83422c', '#a4573a'); for (const [x, k] of [[60, 1], [318, 0.9], [118, 0.7]]) { g.beginPath(); g.moveTo(x - 38 * k, 112); g.lineTo(x, 112 - 60 * k); g.lineTo(x + 38 * k, 112); g.fillStyle = '#6b4024'; g.fill(); g.strokeStyle = INK; g.lineWidth = 3; g.stroke(); } flame(g, 180, 122, 13, t); glow(180, 110, 90, '#ffb35ca0'); beast('ogre', 268, 142, 0.95, true); beast('sapper', 122, 142, 1.15, false); beast('sapper', 208, 146, 1.05, true); beast('goblin', 60, 144, 1, false); },
+  woods() { back('#10231f', '#2f5a48', '#173a30', '#2c4f3c'); for (let i = 0; i < 9; i++) { const x = i * 45 + 4; g.beginPath(); g.moveTo(x - 24, 112); g.lineTo(x, 14 + (i * 37) % 34); g.lineTo(x + 24, 112); g.fillStyle = i % 2 ? '#1b4034' : '#15342b'; g.fill(); } glow(190, 90, 120, '#ff7ad970'); motes(16, '#ff9be4', true); beast('shaman', 190, 138, 1.25, false, { sw: 0.3 }); beast('goblin', 116, 145, 1, false); beast('goblin', 268, 145, 1, true); beast('shaman', 320, 124, 0.85, true); },
+  king() { back('#2a1020', '#a83a2a', '#35323f', '#4c4a55'); for (const x of [40, 320]) { g.fillStyle = '#4a3a40'; g.fillRect(x - 16, 20, 32, 92); flame(g, x, 22, 11, t + x); glow(x, 14, 50, '#ffb35c90'); } glow(180, 60, 120, '#ffd35c70'); motes(12, '#ffb35c', true); beast('king', 180, 146, 0.92, false); beast('goblin', 84, 145, 1, false); beast('goblin', 284, 145, 1, true); },
   giant() {
     back('#1f4350', '#e0a24a', '#456a5c', '#66804f'); glow(180, 60, 140, '#fff0b080'); motes(8, '#fff3c4', true); hero(6, 176, 143, 2.05, 0.45 + Math.sin(t * 2) * 0.1);
     hero(8, 36, 142, 0.78, -0.35); hero(12, 82, 147, 0.7, -0.45); hero(10, 330, 142, 0.78, Math.PI + 0.35); hero(15, 290, 147, 0.7, Math.PI + 0.45);
   },
 };
-export function scene(c, mode, time) {
-  g = c.getContext('2d'); t = time; g.setTransform(1, 0, 0, 1, 0, 0); const k = Math.max(c.width / 360, c.height / 150); g.translate((c.width - 360 * k) / 2, c.height - 150 * k); g.scale(k, k); g.lineJoin = g.lineCap = 'round'; SCENES[mode]();
+export function scene(c, mode, time) { settle(c, () => paintScene(c, mode, time)); }
+function paintScene(c, mode, time) {
+  g = c.getContext('2d'); t = time; g.setTransform(1, 0, 0, 1, 0, 0); const k = Math.max(c.width / 360, c.height / 150); g.translate((c.width - 360 * k) / 2, c.height - 150 * k); g.scale(k, k); g.lineJoin = g.lineCap = 'round'; const was = style.tall; style.tall = ['tale', 'road', 'farm'].includes(mode); saga = ['tale', 'road', 'farm', 'camp', 'woods', 'king'].includes(mode); SCENES[mode](); style.tall = was;
 }

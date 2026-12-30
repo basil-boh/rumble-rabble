@@ -8,3 +8,19 @@ data
 duel
 royale
 tetherbrawl
+# pictures, videos and recordings made by the art tools (they stay on this computer)
+/pg.png
+art/**/*.mp4
+art/**/*.wav
+art/**/*.mp3
+art/**/*.jpg
+art/**/*.jpeg
+art/**/*.png
+art/**/*.webp
+art/**/*.gif
+art/**/parts/
+# scraps
+art/checks/
+art/older/
+art/champions/14
+art/slugs.txt

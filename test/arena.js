@@ -1,8 +1,9 @@
 // Rule checks plus headless bot matches. Parts: rules, classes, skill.
 import assert from 'node:assert';
-import { makeFighter, makeState, step, CLASSES, FIRE, Q, E, ULT, SK_W, GO } from '../public/sim.js';
+import { makeFighter, makeState, step, damage, foes, CLASSES, FIRE, Q, E, ULT, SK_W, GO } from '../public/sim.js';
 import { bot, SKILL } from '../public/bots.js';
-import { MODES, coop } from '../public/modes.js';
+import { MODES, coop, spawn } from '../public/modes.js';
+import { WAVES, MINI, INFO, freshOn, crowdCap } from '../public/horde.js';
 import { MAPS, GRID, HEALS, PORTALS, COLS, ROWS, W, H, useMap, tileAt, wall, route, walk, clear, collide } from '../public/map.js';
 const part = process.argv[2];
 const ready = (...cls) => { const s = makeState(cls.map((c, i) => makeFighter('p' + i, c))); while (s.phase !== 'fight') step(s); s.f.forEach((p, i) => Object.assign(p, { x: 480 + i * 80, y: 700, inv: 0 })); return s; };
@@ -93,6 +94,27 @@ if (!part || part === 'maps') {
   }
   console.log('maps ok');
 }
+if (!part || part === 'horde') { // the monsters of Defend the Crystal
+  const fresh = WAVES.flatMap((_, i) => freshOn(i + 1)); assert.equal(new Set(fresh).size, 16); assert.deepEqual(new Set(fresh), new Set(Object.keys(INFO)), 'every kind turns up'); for (const c of 'BQFSLD') assert(WAVES.some((w) => w.slice(1).join('').includes(c)), c + ' turns up');
+  const pit = (k, at = {}, cls = [0]) => { const s = makeState(cls.map((c) => makeFighter('p', c)), 5, 'crystal', 2, 'meadow'); while (s.phase !== 'fight') step(s); s.rest = 0; s.wave = 1; s.queue = []; s.gate = 1e9; s.queue = ['g']; s.f.forEach((p, i) => Object.assign(p, { x: 400 + i * 60, y: 750, inv: 0, max: 1e5, hp: 1e5 })); spawn(s, k, 620, 750); const m = s.minions[0]; Object.assign(m, { cd: 0, a: Math.PI }, at); return [s, m]; };
+  { const [s, m] = pit('guard'); m.hp = m.max = 1e3; damage(s, m, 100, 0, 'bullet'); assert(m.hp > 960 && s.ev.some((e) => e.t === 'block'), 'a shield stops hits from the front'); const was = m.hp; m.a = 0; damage(s, m, 100, 0, 'bullet'); assert(was - m.hp > 90, 'but not from behind'); }
+  { const [s, m] = pit('slime'); m.hp = 0; run(s, 2); assert.equal(s.minions.filter((q) => q.k === 'slimelet').length, 3, 'slimes split'); s.minions.forEach((q) => { q.hp = 0; }); run(s, 2); assert.equal(s.minions.length, 0, 'only once'); }
+  { const [s, m] = pit('mole', { dig: 1, free: 1 }); assert.equal(foes(s, 0).length, 0, 'nobody can hit a mole underground'); const ev = run(s, 240); assert(!m.dig && s.f[0].hp < 1e5 && foes(s, 0).length === 1, 'it comes up and hurts'); assert(ev.length); }
+  { const [s, m] = pit('bat', { free: 1, x: 900, y: 390 }); s.f[0].x = 90; s.f[0].y = 90; s.crystal.hp = 500; run(s, 240); assert(s.crystal.hp < 500, 'bats reach the crystal: ' + (m.x | 0) + ' ' + (m.y | 0)); }
+  { const [s, m] = pit('imp', { x: 560 }); run(s, 300); assert(s.crystal.hp < s.crystal.max && s.f[0].hp === 1e5, 'imps ignore people'); assert(m); }
+  { const [s, m] = pit('caller'); run(s, 30); assert(s.minions.length === 4, 'the dead rise'); m.hp = 0; run(s, 3); assert.equal(s.minions.length, 0, 'and fall with whoever raised them'); }
+  { const [s] = pit('toad'); run(s, 90); assert(s.zones.some((z) => z.k === 'venom') && s.f[0].hp < 1e5, 'poison pools'); }
+  { const [s] = pit('wisp'); run(s, 70); assert(s.f[0].tough > 0, 'wisps freeze'); }
+  { const [s] = pit('egg', { busy: 0.5 }); run(s, 40); assert.equal(s.minions.filter((q) => q.k === 'spider').length, 2, 'eggs hatch'); }
+  for (const k of ['boar', 'lobber', ...Object.keys(MINI)]) { // every big attack is shown on the floor before it lands
+    const [s, m] = pit(k, k === 'siege' ? { x: 480 } : {}); m.hp = m.max = 1e6; let marks = 0, first = 0; run(s, 1500, (t) => { const n = s.zones.filter((z) => z.k === 'mark'); assert(n.every((z) => z.T >= 0.55), k + ' gives fair warning'); marks = Math.max(marks, n.length); if (!first && s.f[0].hp < 1e5) first = t; Object.assign(s.f[0], { x: 400, y: 750 }); });
+    assert(marks > 0 && first > 25, `${k} hits someone who stands still, after a warning (${marks}, ${first})`);
+  }
+  { const [s] = pit('goblin', { x: 1700 }); s.f[0].hp = 0; s.f[0].dead = 12; run(s, 5); assert.equal(s.phase, 'fight', 'alone, falling is not the end'); }
+  { let peak = 0, kinds = new Set(); const s = makeState([0, 5, 9, 12, 6].map((c) => makeFighter('b', c, 3)), 3, 'crystal', 3, 'meadow'), mem = s.f.map(() => ({})), t0 = performance.now(); // a whole match that nobody can lose
+    while (s.phase !== 'over') { assert(s.tick < 60 * 1800, 'never ends'); s.crystal.hp = s.crystal.max; s.f.forEach((p, i) => { p.hp = p.max; p.in = bot(s, i, mem[i]); }); step(s); s.minions.forEach((m) => { if (m.o === -1) kinds.add(m.k); assert(Number.isFinite(m.x + m.y + m.hp), m.k + ' NaN'); }); peak = Math.max(peak, s.minions.filter((m) => m.o === -1).length); }
+    assert(s.team && s.wave === WAVES.length && peak <= crowdCap(s) + 24, 'peak ' + peak); for (const k of [...Object.keys(INFO), ...Object.keys(MINI), 'dragon']) assert(kinds.has(k), k + ' never came'); console.log(`horde ok: peak ${peak} monsters, ${((performance.now() - t0) / s.tick).toFixed(3)} ms a step with bots`); }
+}
 if (!part || part.startsWith('classes')) { // run classes1, classes2... side by side for a bigger sample
   const N = 110, n = CLASSES.length, k = Array(n).fill(0), d = Array(n).fill(0), g = Array(n).fill(0), w = Array(n).fill(0); let secs = 0;
   for (let x = 0; x < N; x++) {
@@ -117,6 +139,34 @@ if (!part || part === 'novice') { // a clumsy, slow new player (level -1, like a
     wins.push(w / N); console.log('new player vs', ['Beginner', 'Easy', 'Normal', 'Hard'][l].padEnd(8), `wins ${Math.round(w / N * 100)}%  kills ${k.toFixed(1)}  deaths ${d.toFixed(1)}`);
   }
   assert(wins[0] > 0.6 && wins[1] > 0.25 && wins[0] > wins[1] && wins[1] >= wins[2], 'the easy levels must be easy');
+}
+if (!part || part === 'raid') { // the dragon of Boss Raid
+  const { RAID, cover, dodge, inRaid } = await import('../public/raid.js'), { KINDS } = await import('../public/modes.js');
+  const den = (cls = [0], hard = 3, map = 'meadow') => { const s = makeState(cls.map((c, i) => makeFighter('p' + i, c)), 5, 'boss', hard, map); while (s.phase !== 'fight') step(s); s.f.forEach((p) => { p.inv = 0; }); return s; };
+  const calm = (s) => { s.raid.rain = s.raid.claw = s.minions[0].cd = 99; s.raid.at = s.f.map((p) => [p.x, p.y, 0, 0]); }, go = (p, q) => { p.in = q && !q.stay ? { b: GO, a: 0, d: 0, g: Math.atan2(q.y - p.y, q.x - p.x) } : { b: 0, a: 0, d: 0, g: 0 }; };
+  for (const id of IDS) { // cover from the inferno is always close enough, even for the slowest fighter on Hard
+    useMap(id); const spots = cover(900, 410); assert(spots.length > 60, id + ' has too little cover');
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const p = { x: c * 60 + 30, y: r * 60 + 30 }; if (wall(c, r) || 'LP'.includes(tileAt(p.x, p.y))) continue; assert(Math.min(...spots.map((q) => Math.hypot(q.x - p.x, q.y - p.y))) < 185 * (RAID.hide[3] - 0.5), `${id} ${c},${r} is too far from cover`); }
+    const s = den([17, 0], 3, id), [p, q] = s.f, hp = q.hp; Object.assign(p, { x: 900, y: 1070 }); s.raid.q = ['inferno']; s.raid.phase = 3; s.minions[0].hp = s.minions[0].max * 0.3; let burnt = 0;
+    run(s, 60 * 4, () => { calm(s); Object.assign(q, { x: 900, y: 250 + 90 }); go(p, dodge(s, p, 0.3)); burnt = Math.max(burnt, hp - q.hp); }); assert(p.taken < 1, id + ' hiding must work'); assert(burnt > hp * 0.6 && (burnt < hp || q.taken > hp * 0.8), id + ' standing in the open must hurt');
+  }
+  for (const k of ['claw', 'rush', 'flame', 'rain', 'quake', 'pounce', 'pass']) { // hard but fair: the slowest fighter can walk out of everything on Hard, and no single hit takes a full health bar
+    let clean = 0, worst = 0; const N = 30;
+    for (let g = 0; g < N * 2; g++) {
+      const s = den([g < N ? 17 : 7], 3, IDS[g % 6]), p = s.f[0], m = s.minions[0]; Object.assign(p, { x: m.x + Math.cos(g * 2.4) * (130 + g * 5), y: m.y + Math.sin(g * 2.4) * (130 + g * 5) }); collide(p, 25); m.a = Math.atan2(p.y - m.y, p.x - m.x); s.raid.q = [k];
+      let was = p.max; run(s, 240, () => { calm(s); worst = Math.max(worst, (was - p.hp) / p.max); was = p.hp; go(p, g < N && dodge(s, p, 0.25)); }); if (g < N) clean += p.taken < 12;
+    }
+    assert(clean / N > 0.6, `${k} is not fair: ${clean} of ${N}`); assert(worst > 0.1 && worst < 0.85, `${k} takes ${worst} of a health bar in one hit`);
+  }
+  let s = den([0, 1], 2), m = s.minions[0]; const phases = []; for (const u of [0.6, 0.3]) { m.hp = m.max * u; phases.push(...run(s, 3).filter((e) => e.k === 'phase').map((e) => e.n)); } assert.deepEqual(phases, [2, 3]); assert(s.zones.length === 0 || s.zones.every((z) => z.raid)); run(s, 200); assert(s.minions[0].up >= 0);
+  s = den([0]); let ev = run(s, 200, () => { const p = s.f[0]; s.raid.rain = s.raid.claw = s.minions[0].cd = 99; s.raid.at[0][3] = 0; go(p, null); }); assert(ev.some((e) => e.k === 'still' && e.i === 0) && s.f[0].taken > 0, 'nobody gets to stand around');
+  s = den([0]); ev = run(s, 330, () => { const p = s.f[0]; s.raid.rain = s.raid.claw = s.minions[0].cd = 99; s.raid.at[0][2] = 0; s.minions[0].x = 200; s.minions[0].y = 200; if (s.minions[0].go) p.far = true; else Object.assign(p, { x: 1500, y: 1000 }); }); assert(s.f[0].far, 'it comes for whoever stays far away');
+  s = den([0, 1], 2); s.f[0].hp = 40; Object.assign(s.f[0], HEALS[0]); calm(s); run(s, 1); assert(s.f[0].hp > 80 && s.heals[0] === RAID.pad[2] && s.zones.some((z) => z.k === 'rock' && Math.hypot(z.x - HEALS[0].x, z.y - HEALS[0].y) < 1), 'health pickups draw fire');
+  s = den([0, 1], 3); s.f[0].hp = 0.1; s.f[0].burn = 1; run(s, 2, () => calm(s)); assert(s.f[0].dead > 20, 'a long way back up'); s.f[0].dead = 0.01; run(s, 1); assert(Math.abs(s.f[0].hp - s.f[0].max * 0.6) < 1, 'and still hurt');
+  { const z = { k: 'ring', x: 500, y: 500, a: 0, r: 300, r0: 200 }; assert(!inRaid(z, { x: 600, y: 500 }) && inRaid(z, { x: 750, y: 500 }) && !inRaid(z, { x: 850, y: 500 })); }
+  assert(!makeState([makeFighter('a', 0)], 1, 'crystal').raid && KINDS.whelp);
+  const wins = [0, 0, 0, 0], falls = [0, 0, 0, 0]; for (const l of [0, 1, 2, 3]) for (let g = 0; g < 4; g++) { const t = play([0, 1, 2, 3, 4].map((n) => [(n * 4 + g * 5) % CLASSES.length, 2]), g * 97 + 3, 'boss', l); wins[l] += t.team; falls[l] += t.f.reduce((n, p) => n + p.deaths, 0) / 4; }
+  console.log('raid wins of 4 by difficulty', wins.join(' '), 'deaths a match', falls.map((n) => n.toFixed(1)).join(' ')); assert(wins[0] >= 3 && wins[3] <= wins[0] && falls[2] > 5 && falls[3] > 5, 'harder levels must be harder'); console.log('raid ok');
 }
 if (part?.startsWith('mode-')) { // mode-hill, mode-crystal... A new player with four bots, at each difficulty.
   const mode = part.slice(5), N = coop({ mode }) ? 12 : 24; SKILL[-1] = { err: 0.35, think: 0.55, skill: 0.25, fire: 0.5, kind: 0 };
