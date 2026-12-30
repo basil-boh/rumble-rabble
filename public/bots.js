@@ -53,11 +53,11 @@ export function bot(s, i, m) {
       if (v < best) { best = v; m.seen = o.key; }
     }
   }
-  const t = visible(s, i).find((o) => o.key === m.seen), worthy = t && (t.p || ['ogre', 'dragon', 'king'].includes(t.e.k) || MINI[t.e.k] || (s.crystal && visible(s, i).filter((o) => Math.hypot(o.x - p.x, o.y - p.y) < 300).length > 5)), low = p.hp < p.max * 0.4;
+  const t = visible(s, i).find((o) => o.key === m.seen), worthy = t && (t.p || ['ogre', 'dragon', 'king', 'morrakh'].includes(t.e.k) || MINI[t.e.k] || (s.crystal && visible(s, i).filter((o) => Math.hypot(o.x - p.x, o.y - p.y) < 300).length > 5)), low = p.hp < p.max * 0.4;
   let go = null, hop = false;
   if (low) { let bd = 900; HEALS.forEach((h, n) => { const d = Math.hypot(h.x - p.x, h.y - p.y); if (s.heals[n] <= 0 && d < bd) { bd = d; go = h; } }); }
   if (t) {
-    const d = Math.hypot(t.x - p.x, t.y - p.y), see = clear(p, t), lead = d / speed * k.skill;
+    const d = Math.max(20, Math.hypot(t.x - p.x, t.y - p.y) - (t.e.k === 'morrakh' ? t.r - 20 : 0)), see = clear(p, t), lead = d / speed * k.skill;
     out.a = Math.atan2(t.y + (t.e.vy || 0) * lead - p.y, t.x + (t.e.vx || 0) * lead - p.x) + m.err; out.d = d;
     if (see) {
       if (d < reach && m.fire && !(p.veil > 0 && d > 80)) out.b |= FIRE;
@@ -81,7 +81,7 @@ export function bot(s, i, m) {
     const side = z.k === 'cone' || z.k === 'lane' || z.sh === 'cone' || z.sh === 'lane' ? z.a + (Math.sin(Math.atan2(p.y - z.y, p.x - z.x) - z.a) > 0 ? 1.57 : -1.57) : Math.atan2(p.y - z.y, p.x - z.x);
     go = { x: p.x + Math.cos(side) * 100, y: p.y + Math.sin(side) * 100 };
   }
-  const flee = s.raid && dodge(s, p, k.react ?? [0.85, 0.6, 0.42, 0.22][p.level] ?? 0.4); // the raid dragon's shapes
+  const flee = (s.raid || (s.story && s.zones.some((z) => z.raid))) && dodge(s, p, k.react ?? [0.85, 0.6, 0.42, 0.22][p.level] ?? 0.4); // the raid dragon's shapes
   if (flee) { go = flee.stay ? null : flee; if (flee.soon && m.use && p.cd[3] <= 0 && !E_AIMED.includes(p.cls)) { out.b |= E; hop = true; } }
   if (go) {
     let a = Math.atan2(go.y - p.y, go.x - p.x);

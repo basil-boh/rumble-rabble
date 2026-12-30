@@ -3,6 +3,7 @@ import { W, H, clear, walk, collide } from './map.js';
 import { DT, foes, visible, damage, push, boom, burst, zone, shoot, afflict } from './sim.js';
 import { begin, quest, shaman, king, GATE } from './saga.js';
 import { muster, waves, horde, inMark } from './horde.js';
+import { morrakh } from './dragon.js';
 import { lair, raid, fallen, after, inRaid } from './raid.js';
 
 export const MODES = {
@@ -27,7 +28,7 @@ const HP = [0.6, 0.8, 1.05, 1.35], DMG = [0.5, 0.75, 1, 1.3];
 export const KINDS = { // health, speed, reach, damage, seconds between attacks, body radius
   skel: [30, 178, 42, 7.5, 0.85, 15], giant: [260, 150, 78, 27, 1.1, 34], turret: [60, 0, 350, 3.3, 0.3, 16], mega: [220, 0, 450, 21, 0.85, 30], decoy: [42, 95, 0, 0, 1, 18],
   goblin: [34, 118, 44, 8, 1, 16], archer: [26, 105, 380, 9, 1.9, 15], sapper: [22, 150, 46, 26, 1, 15], ogre: [200, 82, 74, 24, 1.6, 32], dragon: [6000, 130, 0, 0, 0, 62],
-  wolf: [27, 186, 42, 7, 0.95, 15], shaman: [44, 88, 330, 8, 2.1, 15], king: [2100, 118, 0, 0, 0, 44], // only in story mode
+  wolf: [27, 186, 42, 7, 0.95, 15], shaman: [44, 88, 330, 8, 2.1, 15], king: [2100, 118, 0, 0, 0, 44], morrakh: [2700, 0, 0, 0, 0, 150], // only in story mode
   whelp: [38, 185, 44, 9, 1, 16], // only in Boss Raid
   // Only in Defend the Crystal. How they behave is in horde.js.
   guard: [72, 86, 46, 11, 1.3, 19], slime: [78, 62, 44, 10, 1, 21], slimelet: [18, 105, 36, 4, 0.9, 11], bat: [20, 178, 34, 6, 0.6, 13], boar: [58, 104, 46, 9, 1.1, 20], mole: [40, 128, 44, 10, 0.9, 16], lobber: [48, 80, 0, 0, 0, 17], imp: [22, 205, 40, 6, 0.75, 13],
@@ -51,7 +52,7 @@ export function setup(s, rand) {
 }
 export function spawn(s, k, x, y, scale = 1) {
   const hp = Math.round(KINDS[k][0] * scale * s.mhp);
-  s.minions.push({ id: s.id++, o: -1, k, x, y, hp, max: hp, t: 9999, cd: 1, a: 0, sw: 0, kx: 0, ky: 0, slow: 0, stun: 0, tough: k === 'dragon' || k === 'king' ? 1e9 : 0, burn: 0, burnBy: -1, n: 0, busy: 0, dash: 0, dx: 0, dy: 0, hits: [] });
+  s.minions.push({ id: s.id++, o: -1, k, x, y, hp, max: hp, t: 9999, cd: 1, a: 0, sw: 0, kx: 0, ky: 0, slow: 0, stun: 0, tough: ['dragon', 'king', 'morrakh'].includes(k) ? 1e9 : 0, burn: 0, burnBy: -1, n: 0, busy: 0, dash: 0, dx: 0, dy: 0, hits: [] });
 }
 function crown(s, i) {
   s.big = i; const p = s.f[i];
@@ -101,7 +102,7 @@ export function rules(s, rand) {
 // One monster's turn. Returns false if the ordinary walk-and-hit behaviour should run instead.
 export function monster(s, m, rand) {
   if (s.crystal && horde(s, m, rand)) return true;
-  if (m.k === 'king') { king(s, m, rand); return true; } if (m.k === 'shaman') return shaman(s, m);
+  if (m.k === 'morrakh') { morrakh(s, m, rand); return true; } if (m.k === 'king') { king(s, m, rand); return true; } if (m.k === 'shaman') return shaman(s, m);
   if (m.k === 'dragon') { if (s.raid) raid(s, m, rand); else dragon(s, m); return true; }
   if (m.k === 'archer') {
     const t = pick(s, m, 420); if (!t) return true; const d = near(m, t), see = t.key === 'c' ? d < 420 : clear(m, t);

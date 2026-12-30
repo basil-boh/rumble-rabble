@@ -97,10 +97,13 @@ const PLACES = hidden(MAPS, {
   hollow: strip('The Glowing Hollow', 'gloom', '.....BBBBBBBBBBBBBBB..........', '...................BB...H.....', '.........#....................', OPEN),
   yard: strip('The Fort Yard', 'fort', '.......#.....#......#.........', '.........................H....', '...............#..............', OPEN),
   keep: strip('Grubnik’s Throne', 'fort', '.....#..................#.....', '...........H..................', OPEN, OPEN),
+  stair: strip('The Long Way Down', 'deep', '........#........#............', '......................H.......', OPEN, '............#.................'),
+  bones: strip('The Bone Hall', 'deep', '......#..............#........', '..............LLL.............', '.........H.....LL.............', OPEN),
+  lair: { ...strip('Morrakh’s Hoard', 'deep'), all: true, rows: [...Array(6).fill('#'.repeat(30)), '....H.........................', '............#.................', OPEN, '......#.......................', OPEN, '...............#..............', '..........#...................', '...H..........................', ...Array(6).fill('#'.repeat(30))] }, // pillars to hide behind; she lies at the right
 });
 export const COLS = 30, ROWS = 20, W = COLS * CELL, H = ROWS * CELL;
 for (const m of [...Object.values(MAPS), ...PLACES]) {
-  m.grid = [...m.rows, ...m.rows.map((r) => [...r].reverse().join('')).reverse()]; m.heals = []; m.portals = []; m.fields = new Map();
+  m.grid = m.all ? m.rows : [...m.rows, ...m.rows.map((r) => [...r].reverse().join('')).reverse()]; m.heals = []; m.portals = []; m.fields = new Map();
   m.grid.forEach((row, r) => [...row].forEach((ch, c) => { const q = { x: (c + 0.5) * CELL, y: (r + 0.5) * CELL }; if (ch === 'H') m.heals.push(q); if (ch === 'P') m.portals.push(q); }));
   if (!m.side) m.heals.push({ x: 2.5 * CELL, y: 17 * CELL }, { x: W - 2.5 * CELL, y: 3 * CELL });
 }

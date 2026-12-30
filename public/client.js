@@ -407,7 +407,8 @@ function onEvents(ev) {
     if (e.t === 'splat') { sparks(e.x, e.y, 14, '#a7e04a', 200, 7); noise(0.18, 0.35 * far, 700); }
     if (e.t === 'lash') { const c = { chill: '#d5f7ff', web: '#fff', curse: '#c77dff' }[e.n] ?? '#ffb13b'; for (let d = 40; d < e.r; d += 34) { const w = e.n === 'curse' ? 0 : (Math.random() - 0.5) * d * 0.8; sparks(e.x + Math.cos(e.a) * d - Math.sin(e.a) * w, e.y + Math.sin(e.a) * d + Math.cos(e.a) * w, 2, c, 170, 8); } noise(0.25, 0.35 * far, 1500); kick(4 * far); }
     if (e.t === 'line') speak(questOf(S.story.id).says[e.n]);
-    if (e.t === 'stage') { const q = questOf(S.story.id), end = e.n === q.stages.length - 1; announce(end && q.boss ? q.name : MAPS[q.stages[e.n].map].name, 1.8); if (end && q.boss) announceVoice('danger', 3); }
+    if (e.t === 'stage') { const q = questOf(S.story.id), end = e.n === q.stages.length - 1; announce(end && q.boss ? q.name : MAPS[q.stages[e.n].map].name, 1.8); if (end && q.boss) announceVoice(q.id === '1-6' ? 'dragon' : 'danger', 3); }
+    if (e.t === 'wake' || e.t === 'fury') { effect({ k: 'ring', x: e.x - 200, y: e.y, r: 620, color: '#ff8a5c', life: 1.1 }); setTimeout(() => { tone(150, 38, 1.5, 'sawtooth', 0.3); tone(97, 30, 1.7, 'sawtooth', 0.2); noise(1.3, 0.5, 520); kick(e.t === 'wake' ? 26 : 20); }, e.t === 'wake' ? 900 : 0); }
     if (e.t === 'gate') { announce('The way is open', 1.8); [523, 659, 784].forEach((f, k) => setTimeout(() => tone(f, f, 0.25, 'triangle', 0.16), k * 110)); }
     if (e.t === 'second') { announce('Second chance!', 1.8); [330, 494, 659].forEach((f, k) => setTimeout(() => tone(f, f, 0.25, 'triangle', 0.16), k * 110)); }
     if (e.t === 'mend') { for (let k = 0; k < 7; k++) sparks(e.tx + (e.x - e.tx) * k / 6, e.ty - 24 + (e.y - e.ty) * k / 6, 2, '#ff9be4', 60, 5); sparks(e.x, e.y - 24, 10, '#a8ec86', 130, 6, 70); tone(420, 760, 0.22, 'sine', 0.1 * far); }
@@ -455,7 +456,8 @@ function onEvents(ev) {
     if (e.t === 'deflect') { sparks(e.x, e.y - 20, 12, '#d8f4ff', 380); tone(1500, 2300, 0.12, 'triangle', 0.18 * far); if (mine) say('Deflected', e.x, e.y - 20, '#9fdcff'); }
     if (e.t === 'blink') { sparks(e.x, e.y - 20, 22, '#8c74c4', 220, 8); tone(200, 700, 0.14, 'sine', 0.12 * far); }
     if (e.t === 'raise') { effect({ k: 'ring', x: e.x, y: e.y, r: e.big ? 110 : 45, color: '#5fe3a1', life: 0.4 }); sparks(e.x, e.y, e.big ? 30 : 8, '#5fe3a1', 160, 7, 80); tone(90, e.big ? 45 : 180, e.big ? 0.8 : 0.25, 'sawtooth', 0.1 * far); }
-    if (e.t === 'bones') sparks(e.x, e.y - 15, e.big ? 30 : 8, '#efe9d8', 230, 6);
+    if (e.t === 'bones' && e.k === 'morrakh') { tone(120, 24, 2.2, 'sawtooth', 0.3); noise(1.6, 0.6, 300); setTimeout(() => { kick(34); noise(0.9, 0.9, 220); tone(60, 22, 0.9, 'sine', 0.5); sparks(1200, 700, 60, '#a39a86', 260, 12, 80); }, 750); for (let i = 0; i < 40; i++) sparks(1100 + Math.random() * 300, 450 + Math.random() * 350, 2, i % 2 ? '#ffd35c' : '#ff9a4a', 300, 9, 90); }
+    else if (e.t === 'bones') sparks(e.x, e.y - 15, e.big ? 30 : 8, '#efe9d8', 230, 6);
     if (e.t === 'stomp') { effect({ k: 'boom', x: e.x, y: e.y, r: 45, life: 0.25 }); noise(0.3, 0.5 * far, 300); kick(9 * far); }
     if (e.t === 'puff') sparks(e.x, e.y - 20, 4, e.k === 'soul' ? '#5fe3a1' : '#ffe27a', 150, 4);
     if (e.t === 'boom') { effect({ k: 'boom', x: e.x, y: e.y, r: e.r, life: 0.4 }); sparks(e.x, e.y, e.r / 5, '#ff9a2a', e.r * 4, 9); sparks(e.x, e.y, e.r / 9, '#59504c', e.r * 2, 14); noise(0.5, 0.75 * far, 600); tone(110, 35, 0.4, 'sine', 0.35 * far); kick((e.r / 9) * far); }
@@ -469,7 +471,7 @@ function onEvents(ev) {
     }
     if (e.t === 'kill') {
       sparks(e.x, e.y - 20, 34, TEAM[e.j], 420, 8); effect({ k: 'ring', x: e.x, y: e.y, r: 100, color: TEAM[e.j], life: 0.45 }); tone(500, 50, 0.45, 'sawtooth', 0.12 * far);
-      const li = document.createElement('li'); li.append(n(e.i) ?? (coop(S) ? (S.mode === 'boss' ? 'The dragon ' : e.k === 'king' ? 'Grubnik ' : MINI[e.k] ? MINI[e.k] + ' ' : 'Monsters ') : 'The arena '), face(e.i), VERB[e.k] ?? 'slew', face(e.j), n(e.j)); $('feed').append(li); while ($('feed').children.length > 5) $('feed').firstChild.remove(); setTimeout(() => li.remove(), 5000);
+      const li = document.createElement('li'); li.append(n(e.i) ?? (coop(S) ? (S.mode === 'boss' ? 'The dragon ' : S.story && e.k === 'dragon' ? 'Morrakh ' : e.k === 'king' ? 'Grubnik ' : MINI[e.k] ? MINI[e.k] + ' ' : 'Monsters ') : 'The arena '), face(e.i), VERB[e.k] ?? 'slew', face(e.j), n(e.j)); $('feed').append(li); while ($('feed').children.length > 5) $('feed').firstChild.remove(); setTimeout(() => li.remove(), 5000);
       if (mine) { tone(660, 1320, 0.25, 'triangle', 0.2); } else if (on) kick(20);
       slain(e);
     }
@@ -519,7 +521,7 @@ function hud() {
   const p = S.f[me], t = Math.max(0, Math.ceil(S.phase === 'intro' ? MODES[S.mode].time : S.t));
   const q = S.story && questOf(S.story.id), st = S.story; $('clock').classList.toggle('words', !!q);
   $('clock').textContent = q ? `Stage ${st.stage + 1} of ${q.stages.length}, ${st.lives ? plural(st.lives, 'second chance') : 'last chance'}` : S.mode !== 'crystal' ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : S.phase === 'fight' && S.rest > 0 ? `Wave ${S.wave + 1} in ${Math.ceil(S.rest)}` : `Wave ${Math.max(1, S.wave)} of ${WAVES.length}`;
-  const boss = S.minions.find((m) => m.k === 'dragon' || m.k === 'king' || MINI[m.k]), bar = boss ? [boss.hp / boss.max, MINI[boss.k] ? MINI[boss.k] : boss.k === 'king' ? 'Grubnik, the Goblin King' : ['Dragon', 'Dragon, in the air', 'Dragon, enraged'][(S.raid?.phase ?? 1) - 1]] : S.crystal ? [S.crystal.hp / S.crystal.max, `Crystal ${Math.ceil(S.crystal.hp)}`] : null;
+  const boss = S.minions.find((m) => m.k === 'dragon' || m.k === 'king' || m.k === 'morrakh' || MINI[m.k]), bar = boss ? [boss.hp / boss.max, MINI[boss.k] ? MINI[boss.k] : boss.k === 'king' ? 'Grubnik, the Goblin King' : boss.k === 'morrakh' ? ['Morrakh, the dragon below', 'Morrakh, awake and angry', 'Morrakh, burning'][(boss.phase ?? 1) - 1] : ['Dragon', 'Dragon, in the air', 'Dragon, enraged'][(S.raid?.phase ?? 1) - 1]] : S.crystal ? [S.crystal.hp / S.crystal.max, `Crystal ${Math.ceil(S.crystal.hp)}`] : null;
   $('goal').hidden = !bar; if (bar) { $('goal').className = boss ? 'boss' : ''; $('goal').firstChild.style.transform = `scaleX(${Math.max(0, bar[0])})`; $('goal').lastChild.textContent = bar[1] + (boss && S.crystal ? ` (crystal ${Math.ceil(S.crystal.hp)})` : ''); }
   const key = me + S.mode + S.f.map((f) => f.name + f.score + '/' + (S.mode === 'boss' ? Math.round(f.dealt / 50) : '') + '/' + f.deaths + '/' + f.souls + f.big).join();
   if (S.story) squad(); else if (key !== scoreKey || !$('scores').children.length) {

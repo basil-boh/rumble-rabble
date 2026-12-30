@@ -47,10 +47,10 @@ export const ITEMS = LINES.flatMap((l, cls) => SETS.flatMap((s, t) => SLOTS.map(
 export const gearOf = (cls, set) => SLOTS.map((_, k) => cls * PER + set * 4 + k); // a whole set
 
 // ---------- quests ----------
-// Letters are monsters: g goblin, a archer, s sapper, w wolf, h shaman, o ogre, K the Goblin King.
-export const FOES = { g: 'goblin', a: 'archer', s: 'sapper', w: 'wolf', h: 'shaman', o: 'ogre', K: 'king' };
+// Letters are monsters: g goblin, a archer, s sapper, w wolf, h shaman, o ogre, K the Goblin King, D the dragon.
+export const FOES = { g: 'goblin', a: 'archer', s: 'sapper', w: 'wolf', h: 'shaman', o: 'ogre', K: 'king', D: 'morrakh' };
 // Who can speak: a hero's class number, a monster, and the colour of their name.
-export const CAST = { Bram: { cls: 10, color: '#8fd1c9' }, Wren: { cls: 5, color: '#a8ec86' }, Pim: { cls: 8, color: '#ffd98a' }, Goblin: { k: 'goblin', color: '#ffb38a' }, Shaman: { k: 'shaman', color: '#ffb38a' }, Grubnik: { k: 'king', color: '#ff8a5c' } };
+export const CAST = { Bram: { cls: 10, color: '#8fd1c9' }, Wren: { cls: 5, color: '#a8ec86' }, Pim: { cls: 8, color: '#ffd98a' }, Goblin: { k: 'goblin', color: '#ffb38a' }, Shaman: { k: 'shaman', color: '#ffb38a' }, Grubnik: { k: 'king', color: '#ff8a5c' }, Morrakh: { k: 'morrakh', color: '#ff7a4a' } };
 export const CHAPTERS = [
   { name: 'The Goblin Crown', land: 'Old Meadow', text: 'Every year the lands met for the Rumble, a friendly brawl for a golden crown. This year the crown shattered, and whoever picked up a piece went bad.' },
   { name: 'Teeth in the Sand', land: 'Sunken Desert' }, { name: 'The Cold King', land: 'Frozen Lake' }, { name: 'Bones and Bells', land: 'Haunted Graveyard' }, { name: 'The Rotten Heart', land: 'Mushroom Grove' }, { name: 'The Last Rumble', land: 'Ember Volcano' },
@@ -78,9 +78,14 @@ export const QUESTS = [
     says: { s0: ['Wren', 'The one with the mask heals the rest. Take it down first!'], s1: ['Shaman', 'The crown remembers its king. The crown wants a HEAD.'], s2: ['Bram', 'Last of the drums. Finish it!'] } },
   { id: '1-5', ch: 0, name: 'The Goblin King', lv: [6, 18], coins: 120, boss: true, at: [88, 62], scene: 'king',
     brief: ['Bram', 'Grubnik was the worst fighter the Rumble ever had. Lost every year, and laughed every time. I liked him. Go easy, if you can.'],
-    after: 'The shard falls from his crown, and Grubnik blinks. “Did I win one?” Bram sits down beside him. “Almost, friend.” Far off in the desert, the sand begins to move.',
+    after: 'The shard falls from his crown, and Grubnik blinks. “Did I win one?” Bram sits down beside him. “Almost, friend.” Then the floor growls. Something under the fort has woken up, and it is hungry.',
     stages: [{ map: 'yard', waves: ['ggaag', 'ohws'] }, { map: 'keep', waves: ['K'] }],
     says: { s0: ['Wren', 'The fort is full of them. Clear a way to the throne.'], s1: ['Grubnik', 'NO MORE LOSING! The crown says it is MY turn!'], half: ['Grubnik', 'Stop! Hitting! The KING! Guards! GUARDS!'] } },
+  { id: '1-6', ch: 0, name: 'The Dragon Below', lv: [8, 22], coins: 170, boss: true, at: [70, 86], scene: 'morrakh',
+    brief: ['Bram', 'My grandmother told me about her. Morrakh. She slept under this hill before there was a fort, or a valley. The biggest piece of the crown is stuck in her brow. That is what woke her.'],
+    after: 'Her head comes down like a falling tree, and the last shard rolls to your feet. Morrakh sighs, curls around her gold, and sleeps. The goblin crown is whole again. Far off in the desert, the sand begins to move.',
+    stages: [{ map: 'stair', waves: ['gahg', 'sosgg'] }, { map: 'bones', waves: ['wwhgw', 'oahgo'] }, { map: 'lair', waves: ['D'] }],
+    says: { s0: ['Wren', 'It is warm down here. Why is it warm down here?'], s1: ['Goblin', 'Shhh! You will wake HER! Then she eats US!'], s2: ['Morrakh', 'Little lights. You come to my dark, and you bring me nothing?'], half: ['Morrakh', 'You sting. Goblins! Earn your keep.'], rage: ['Morrakh', 'ENOUGH. Let the whole mountain BURN!'] } },
 ];
 export const questOf = (id) => QUESTS.find((q) => q.id === id);
 export const keyOf = (id, hard) => id + (hard ? 'h' : '');

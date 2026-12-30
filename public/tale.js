@@ -3,6 +3,7 @@ import { CLASSES } from './sim.js';
 import { portrait } from './draw.js';
 import { drawMob } from './mobmoves.js';
 import { scene } from './scenes.js';
+import { face } from './wyrm.js';
 import { MAPS } from './map.js';
 import { QUESTS, CHAPTERS, CAST, SETS, PER, setName, gearOf, SLOTS, ITEMS, PERKS, RANKS, questOf, keyOf, isOpen, levelOf, levelAt, progress, points, prize, blank, heroOf } from './story.js';
 import { api, user, signIn } from './account.js';
@@ -14,7 +15,7 @@ const canvas = (w, h) => { const c = document.createElement('canvas'); c.width =
 const inLobby = () => !!x.lobby()?.story, saved = () => !!user && (!x.lobby() || x.lobby().members[x.lobby().you].signed);
 
 export function bust(c, who) { // the face of whoever is talking
-  const o = CAST[who]; if (o.k) { const g = c.getContext('2d'), s = o.k === 'king' ? 0.95 : 1.9; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.translate(c.width / 2 - 4, c.height * (o.k === 'king' ? 1.28 : 1.2)); g.scale(s, s); g.lineJoin = g.lineCap = 'round'; drawMob(g, { k: o.k, id: 1, a: 0, hp: 1, max: 1, sw: 0, busy: 0, dash: 0 }, 1); } else portrait(c, o.cls, 1, 'face', undefined, 1, true);
+  const o = CAST[who]; if (o.k === 'morrakh') face(c); else if (o.k) { const g = c.getContext('2d'), s = o.k === 'king' ? 0.95 : 1.9; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.translate(c.width / 2 - 4, c.height * (o.k === 'king' ? 1.28 : 1.2)); g.scale(s, s); g.lineJoin = g.lineCap = 'round'; drawMob(g, { k: o.k, id: 1, a: 0, hp: 1, max: 1, sw: 0, busy: 0, dash: 0 }, 1); } else portrait(c, o.cls, 1, 'face', undefined, 1, true);
 }
 const quote = (c, [who, text], cls = '') => { const f = canvas(96, 96); bust(f, who); const b = el('b', '', who); b.style.color = c ? CAST[who].color : ''; return el('div', 'quote ' + cls, f, el('p', '', b, text)); };
 
@@ -34,6 +35,7 @@ function land(c) {
   const tent = (a, b, k) => things.push([b, () => { blob(a, b, 32 * k, 8 * k, '#0003'); poly([[a - 30 * k, b], [a, b - 46 * k], [a + 30 * k, b]], '#a5683a'); poly([[a - 9 * k, b], [a, b - 28 * k], [a + 9 * k, b]], INK, 0); poly([[a, b - 46 * k], [a, b - 62 * k], [a + 16 * k, b - 55 * k]], '#c23b2e', 2.5); }]);
   tent(P[2][0] - 66, P[2][1] + 42, 1); tent(P[2][0] + 58, P[2][1] + 58, 0.8); tent(P[2][0] + 70, P[2][1] - 24, 0.7);
   things.push([P[4][1] - 30, () => { const [a, b] = [P[4][0] + 6, P[4][1] - 34]; blob(a, b, 88, 18, '#0003'); poly([[a - 66, b], [a - 66, b - 52], [a + 66, b - 52], [a + 66, b]], '#8b8478', 3.5); for (const o of [-66, 44]) { poly([[a + o - 8, b + 2], [a + o - 8, b - 84], [a + o + 30, b - 84], [a + o + 30, b + 2]], '#9c9587', 3.5); poly([[a + o - 14, b - 82], [a + o + 11, b - 114], [a + o + 36, b - 82]], '#7a2230', 3.5); } poly([[a - 15, b], [a - 15, b - 28], [a, b - 38], [a + 15, b - 28], [a + 15, b]], INK, 0); poly([[a - 24, b - 60], [a - 28, b - 86], [a - 12, b - 72], [a, b - 92], [a + 12, b - 72], [a + 28, b - 86], [a + 24, b - 60]], '#f3c33f', 3.5); }]);
+  things.push([P[5][1] - 26, () => { const [a, b] = [P[5][0], P[5][1] - 30]; blob(a, b - 4, 78, 22, '#0003'); poly([[a - 76, b], [a - 58, b - 40], [a - 30, b - 66], [a - 4, b - 54], [a + 22, b - 76], [a + 54, b - 44], [a + 78, b]], '#6b5550', 3.5); poly([[a + 22, b - 76], [a + 54, b - 44], [a + 78, b], [a + 30, b], [a + 14, b - 40]], '#4a3838', 0); poly([[a - 34, b], [a - 26, b - 30], [a, b - 44], [a + 26, b - 30], [a + 34, b]], '#1a0c10'); poly([[a - 24, b], [a - 16, b - 20], [a, b - 30], [a + 16, b - 20], [a + 24, b]], '#e2581c', 0); poly([[a - 13, b], [a - 7, b - 12], [a, b - 18], [a + 7, b - 12], [a + 13, b]], '#ffd35c', 0); }]); // the way down
   things.sort((a, b) => a[0] - b[0]).forEach(([, d]) => d());
 }
 function paintMap() {

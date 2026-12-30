@@ -1,6 +1,6 @@
 // The dragon of Boss Raid: three phases, what each attack does, and how its warnings are drawn. Runs inside the shared simulation.
 // Whatever hurts is drawn on the floor first, in exactly the shape that hurts. No single hit takes more than most of a full health bar.
-import { W, H, HEALS, MAP, CELL, COLS, ROWS, walk, collide, clear, solid, wall, avoid } from './map.js';
+import { W, H, HEALS, MAP, MAPS, CELL, COLS, ROWS, walk, collide, clear, solid, wall, avoid } from './map.js';
 import { DT, foes, damage, push, zone, afflict } from './sim.js';
 import { KINDS, spawn, pick, near } from './modes.js';
 
@@ -18,7 +18,7 @@ const DECK = [ // the big attacks of each phase, in turn
   ['flame', 'rush', 'rain', 'raid', 'inferno', 'quake', 'brood', 'gale'],
 ];
 const NEST = { x: W / 2, y: H / 2 - 190 }; // open floor on every terrain, with cover close by
-const SHAPE = { claw: 'cone', tail: 'cone', flame: 'cone', gale: 'cone', rush: 'lane', pass: 'lane', ring: 'ring', inferno: 'all' }; // everything else is a circle
+const SHAPE = { claw: 'cone', tail: 'cone', flame: 'cone', gale: 'cone', rush: 'lane', pass: 'lane', sear: 'lane', ring: 'ring', inferno: 'all' }; // everything else is a circle
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const ahead = (o, t) => ({ x: Math.max(30, Math.min(W - 30, o.x + (o.vx || 0) * t)), y: Math.max(30, Math.min(H - 30, o.y + (o.vy || 0) * t)) });
 const standing = (s) => s.f.filter((p) => p.dead <= 0);
@@ -140,7 +140,7 @@ export function inRaid(z, p, pad = 0) {
   if (k === 'lane') return Math.cos(a) * d > -30 - pad && Math.cos(a) * d < z.r + pad && Math.abs(Math.sin(a) * d) < z.w + pad;
   return d < z.r + pad && (k !== 'ring' || d > z.r0 - pad);
 }
-const HURT = { claw: 32, tail: 26, flame: 42, rock: 36, pound: 46, ring: 34, gale: 12, pass: 46, inferno: 100 };
+const HURT = { claw: 32, tail: 26, flame: 42, rock: 36, pound: 46, ring: 34, gale: 12, pass: 46, sear: 44, inferno: 100 };
 export function land(s, z) {
   const m = s.minions.find((q) => q.id === z.m), at = { x: z.x, y: z.y, a: z.a, r: z.r, w: z.w };
   if (z.k === 'rush') { if (m) { m.dash = 0.48; m.dx = Math.cos(z.a) * 1330; m.dy = Math.sin(z.a) * 1330; m.hits = []; } return; }
@@ -148,13 +148,14 @@ export function land(s, z) {
   for (const o of foes(s, -1)) {
     if (!inRaid(z, o, 8) || (z.g && o.e.swept === z.g)) continue;
     if (z.g) o.e.swept = z.g; const safe = o.e.inv > 0, away = Math.atan2(o.y - z.y, o.x - z.x); hurt(s, o, HURT[z.k]); if (safe) continue;
-    if ('flame inferno pass'.includes(z.k)) { if (o.p) { o.e.burn = Math.max(o.e.burn, 2); o.e.burnBy = -1; } }
+    if ('flame inferno pass sear'.includes(z.k)) { if (o.p) { o.e.burn = Math.max(o.e.burn, 2); o.e.burnBy = -1; } }
     if (z.k === 'gale') { push(o.e, z.a, 1300); afflict(o.e, 0, 1.4); } else push(o.e, z.k === 'claw' ? z.a : away, { claw: 380, tail: 800, pound: 560, ring: 260, rock: 240 }[z.k] || 0);
   }
   const burn = (x, y, r, t) => !solid(x, y) && zone(s, 'fire', x, y, r, t, -1);
   if (z.k === 'rock') burn(z.x, z.y, 58, s.raid?.phase === 1 ? 2.4 : 3.6);
   if (z.k === 'pass') { for (let d = 90; d < z.r; d += 170) burn(z.x + Math.cos(z.a) * d, z.y + Math.sin(z.a) * d, 52, 3); if (m) { m.dash = z.r / 2600; m.dx = Math.cos(z.a) * 2600; m.dy = Math.sin(z.a) * 2600; m.hits = []; } }
-  if (z.k === 'inferno' && m) { m.sky = false; m.dizzy = 2.4; } // worn out: everyone in
+  if (z.k === 'sear') for (let d = 160; d < z.r; d += 230) burn(z.x - d, z.y, 40, 1.1);
+  if (z.k === 'inferno' && m) { m.sky = false; m.dizzy = m.k === 'morrakh' ? 3.3 : 2.4; } // worn out: everyone in
 }
 
 // Cells hidden from a point, remembered because the same few points come up again and again.
@@ -186,7 +187,7 @@ export function dodge(s, p, react = 0) {
 // ---------- pictures ----------
 const RED = '#ff4b4b', TAU = Math.PI * 2;
 export function drawWarning(g, z, time) {
-  const u = Math.max(0, Math.min(1, 1 - z.t / z.full)), k = SHAPE[z.k], hot = { flame: '#ff8a2a', pass: '#ff8a2a', rock: '#ff6a2a', gale: '#bfe6ff', tail: '#ff5c7a' }[z.k] ?? RED;
+  const u = Math.max(0, Math.min(1, 1 - z.t / z.full)), k = SHAPE[z.k], hot = { flame: '#ff8a2a', pass: '#ff8a2a', sear: '#ff8a2a', rock: '#ff6a2a', gale: '#bfe6ff', tail: '#ff5c7a' }[z.k] ?? RED;
   g.save(); g.lineJoin = g.lineCap = 'round';
   if (k === 'all') { drawInferno(g, z, time, u); g.restore(); return; }
   g.translate(z.x, z.y); g.rotate(z.a); const last = z.t < 0.18; // a flash just before it lands
@@ -197,13 +198,13 @@ export function drawWarning(g, z, time) {
   if (z.k === 'claw' || z.k === 'tail') { g.strokeStyle = '#ffe3a0'; g.lineWidth = 6; g.globalAlpha = 0.35 + u * 0.6; for (const q of z.k === 'claw' ? [0.62, 0.76, 0.9] : [0.8]) { g.beginPath(); g.arc(0, 0, z.r * q, -z.w * 0.75, z.w * (1.5 * u - 0.75)); g.stroke(); } }
   if (z.k === 'gale') { g.strokeStyle = '#fff'; g.lineWidth = 5; for (let i = 0; i < 4; i++) { const v = (time * 1.2 + i / 4) % 1; g.globalAlpha = 0.8 * (1 - v); g.beginPath(); g.arc(0, 0, 40 + v * (z.r - 40), -0.7, 0.7); g.stroke(); } }
   if (z.k === 'rock') { // the rock itself, falling from the upper right
-    const q = Math.min(1, z.t / 0.9), y = -q * 760, x = q * 230; g.rotate(-z.a); if (q < 1) { for (let i = 5; i > 0; i--) { g.globalAlpha = 0.5 - i * 0.08; g.beginPath(); g.arc(x + i * 11, y - i * 36, 27 - i * 3, 0, TAU); g.fillStyle = i > 2 ? '#e2451f' : '#ff9a2a'; g.fill(); } g.globalAlpha = 1; g.beginPath(); g.moveTo(x - 26, y + 4); g.lineTo(x - 15, y - 21); g.lineTo(x + 11, y - 25); g.lineTo(x + 27, y - 5); g.lineTo(x + 17, y + 20); g.lineTo(x - 11, y + 24); g.closePath(); g.fillStyle = '#5a3026'; g.fill(); g.strokeStyle = '#ffb13b'; g.lineWidth = 5; g.stroke(); }
+    const q = Math.min(1, z.t / 0.9), y = -q * 760, x = q * 230; g.rotate(-z.a); if (MAPS[MAP].side) g.scale(1.25, 1.25 / 0.6); if (q < 1) { for (let i = 5; i > 0; i--) { g.globalAlpha = 0.5 - i * 0.08; g.beginPath(); g.arc(x + i * 11, y - i * 36, 27 - i * 3, 0, TAU); g.fillStyle = i > 2 ? '#e2451f' : '#ff9a2a'; g.fill(); } g.globalAlpha = 1; g.beginPath(); g.moveTo(x - 26, y + 4); g.lineTo(x - 15, y - 21); g.lineTo(x + 11, y - 25); g.lineTo(x + 27, y - 5); g.lineTo(x + 17, y + 20); g.lineTo(x - 11, y + 24); g.closePath(); g.fillStyle = '#5a3026'; g.fill(); g.strokeStyle = '#ffb13b'; g.lineWidth = 5; g.stroke(); }
   }
   g.restore();
 }
 // Everything glows except the shadows of the walls, which are blue and striped so they stand out from the red.
 function drawInferno(g, z, time, u) {
-  g.beginPath(); g.rect(0, 0, W, H); g.clip(); g.fillStyle = '#ff3b1f'; g.globalAlpha = 0.2 + u * 0.22 + Math.sin(time * (6 + u * 14)) * 0.05; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+  g.beginPath(); if (MAPS[MAP].side) g.rect(0, 352, W, 520); else g.rect(0, 0, W, H); g.clip(); g.fillStyle = '#ff3b1f'; g.globalAlpha = 0.2 + u * 0.22 + Math.sin(time * (6 + u * 14)) * 0.05; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
   for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(z.x, z.y, ((time * 0.5 + i / 3) % 1) * 900, 0, TAU); g.strokeStyle = '#ffb13b60'; g.lineWidth = 8; g.stroke(); }
   const quad = (pts) => { let n = 0; pts.forEach(([x, y], i) => { const [a, b] = pts[(i + 1) % 4]; n += x * b - a * y; }); if (n < 0) pts.reverse(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
   const far = (x, y) => { const d = Math.hypot(x - z.x, y - z.y) || 1; return [x + (x - z.x) / d * 2500, y + (y - z.y) / d * 2500]; };
@@ -222,6 +223,7 @@ export function raidShow(e, me, far, u) {
   if (e.k === 'gale') { fan(30, e.r, e.w, e.a, ['#fff', '#bfe6ff'], 7); u.effect({ k: 'gust', x: e.x, y: e.y, a: e.a, life: 0.45 }); u.noise(0.5, 0.6 * far, 1300); u.kick(8 * far); }
   if (e.k === 'rock') { u.effect({ k: 'boom', x: e.x, y: e.y, r: e.r, life: 0.35 }); u.sparks(e.x, e.y, 12, '#ffb13b', 320, 9); u.noise(0.35, 0.6 * far, 500); u.kick(7 * far); }
   if (e.k === 'pound' || e.k === 'ring') { u.effect({ k: 'ring', x: e.x, y: e.y + 15, r: e.r, color: '#ffb35c', life: 0.45 }); for (let i = 0; i < 16; i++) u.sparks(e.x + Math.cos(i * 0.39) * e.r * 0.85, e.y + Math.sin(i * 0.39) * e.r * 0.85, 2, '#a39a86', 160, 9, 60); u.noise(0.5, 0.8 * far, 260); u.tone(80, 28, 0.5, 'sine', 0.4 * far); u.kick(16 * far); }
+  if (e.k === 'sear') { for (let d = 60; d < e.r; d += 70) u.sparks(e.x - d, e.y + ((d * 7) % 90) - 45, 3, d % 3 ? '#ff9a2a' : '#ffe27a', 240, 12, 40); u.noise(0.6, 0.8, 900); u.kick(9); }
   if (e.k === 'pass') { for (let d = 40; d < e.r; d += 45) u.sparks(e.x + Math.cos(e.a) * d, e.y + Math.sin(e.a) * d, 4, d % 2 ? '#ff9a2a' : '#ffe27a', 260, 13); u.noise(0.7, 0.8, 1000); u.kick(12); }
   if (e.k === 'inferno') { u.effect({ k: 'boom', x: e.x, y: e.y, r: 900, life: 0.6 }); for (let i = 0; i < 60; i++) u.sparks((i * 733) % W, (i * 419) % H, 3, i % 2 ? '#ff9a2a' : '#ffe27a', 300, 14); u.noise(1.2, 1, 500); u.tone(110, 24, 1.1, 'sawtooth', 0.35); u.kick(30); }
 }

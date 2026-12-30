@@ -338,7 +338,7 @@ const SKILL_E = [
   (s, p, i) => SKILL_E[2](s, p, i),
   (s, p, i, a) => { lunge(p, a, 1050, 0.24); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
   (s, p, i) => {
-    const o = target(s, p, i, 430); if (!o || o.e.k === 'dragon') { SKILL_E[2](s, p, i); return; }
+    const o = target(s, p, i, 430); if (!o || o.e.k === 'dragon' || o.e.k === 'morrakh') { SKILL_E[2](s, p, i); return; }
     s.ev.push({ t: 'blink', i, x: p.x, y: p.y }, { t: 'blink', i, x: o.x, y: o.y }); [p.x, p.y, o.e.x, o.e.y] = [o.x, o.y, p.x, p.y]; p.inv = Math.max(p.inv, 0.35); damage(s, o.e, 12, i, 'ball'); afflict(o.e, 0.35, 1.2);
   },
   (s, p, i) => fly(s, p, i, 320, 0.42, 0),
@@ -408,7 +408,7 @@ export function afflict(e, stun, slow) {
   if (e.big || e.k === 'ogre') stun *= 0.5;
   if (stun && e.tough <= 0) { e.stun = stun; e.tough = stun + 1.6; e.flame = 0; }
 }
-export const push = (e, a, v) => { const k = { giant: 0.2, ogre: 0.25, dragon: 0, king: 0, crystal: 0, bull: 0, queen: 0, frost: 0, siege: 0, lich: 0, egg: 0, guard: 0.4 }[e.k] ?? (e.big ? 0.3 : e.cls === 17 ? 0.4 : 1); e.kx += Math.cos(a) * v * k; e.ky += Math.sin(a) * v * k; };
+export const push = (e, a, v) => { const k = { giant: 0.2, ogre: 0.25, dragon: 0, king: 0, morrakh: 0, crystal: 0, bull: 0, queen: 0, frost: 0, siege: 0, lich: 0, egg: 0, guard: 0.4 }[e.k] ?? (e.big ? 0.3 : e.cls === 17 ? 0.4 : 1); e.kx += Math.cos(a) * v * k; e.ky += Math.sin(a) * v * k; };
 
 // Aim assist: nudges a basic attack toward an enemy you are already nearly aiming at, leading their movement.
 const SHOT = { 0: 880, 2: 470, 4: 660, 5: 1020, 8: 800, 9: 1e5, 10: 900, 12: 720, 13: 640, 15: 640 };
@@ -473,7 +473,7 @@ export function boom(s, x, y, r, dmg, by, kind, force = 520) {
 }
 
 // Distance from a shot to a target's whole drawn body, feet to head, not just the spot they stand on.
-const bodyDist = (o, q) => { const tall = o.p ? (o.e.big ? 85 : 50 * CLASSES[o.e.cls].size) : { giant: 50, ogre: 45, dragon: 50, king: 75, crystal: 0, decoy: 50, bull: 75, queen: 45, frost: 90, siege: 95, lich: 70 }[o.e.k] ?? 12, y = Math.max(o.y - tall, Math.min(o.y, q.y)); return Math.hypot(o.x - q.x, y - q.y); };
+const bodyDist = (o, q) => { const tall = o.p ? (o.e.big ? 85 : 50 * CLASSES[o.e.cls].size) : { giant: 50, ogre: 45, dragon: 50, king: 75, morrakh: 60, crystal: 0, decoy: 50, bull: 75, queen: 45, frost: 90, siege: 95, lich: 70 }[o.e.k] ?? 12, y = Math.max(o.y - tall, Math.min(o.y, q.y)); return Math.hypot(o.x - q.x, y - q.y); };
 const SPLASH = { rocket: 100, fireball: 85, bomb: 85 };
 function shots(s) {
   const bubbles = s.zones.filter((z) => z.k === 'bubble');
@@ -578,7 +578,7 @@ function minions(s) {
       if (o) { m.a = Math.atan2(o.y - m.y, o.x - m.x); if (m.cd <= 0) { m.cd = every; m.sw = 0.1; if (m.k === 'mega') shoot(s, m, m.o, 'rocket', m.a, 560, 1, hurt, 9); else shoot(s, m, m.o, 'bullet', m.a + (rand(s) - 0.5) * 0.12, 800, 0.5, hurt, 5); s.ev.push({ t: 'gun', i: -1, x: m.x, y: m.y, a: m.a }); } }
       continue;
     }
-    if (m.o === -1 && monster(s, m, rand)) { m.kx *= 0.88; m.ky *= 0.88; if (m.k !== 'dragon' && m.k !== 'king' && !m.free) { m.x += m.kx * DT; m.y += m.ky * DT; collide(m, 14); } continue; }
+    if (m.o === -1 && monster(s, m, rand)) { m.kx *= 0.88; m.ky *= 0.88; if (m.k !== 'dragon' && m.k !== 'king' && m.k !== 'morrakh' && !m.free) { m.x += m.kx * DT; m.y += m.ky * DT; collide(m, 14); } continue; }
     const best = pick(s, m, m.o === -1 ? (m.k === 'sapper' ? 90 : 230) : 900), owner = s.f[m.o];
     const to = best && (m.o === -1 || dist(best, m) < 900) ? best : owner && owner.dead <= 0 && dist(owner, m) > 90 ? owner : null;
     if (to) {

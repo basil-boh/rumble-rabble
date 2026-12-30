@@ -75,6 +75,11 @@ const FAR = {
   fort(id) {
     const s = '#e87a4a'; sky('#170f2c', '#4a1f48', '#b04048', '#f59a50'); glow(900, 290, 560, '#ffb060', 0.7); stars(60); for (const [x, y, k] of [[240, 100, 1.4], [760, 60, 1], [1180, 120, 1.2], [1620, 80, 1.3]]) cloud(x, y, k, ['#2a1432', '#7a2f4a', '#e07858']); const M = haze(['#2f1c3c', '#54304e', '#7e4a5c'], s, 0.14); for (const [x, w, h] of [[200, 300, 230], [640, 260, 170], [1200, 340, 260], [1650, 300, 220]]) peak(x, BACK, w, h, M); mist(200, BACK, s, '60');
   },
+  deep(id) {
+    sky('#120b18', '#2e1524', '#7a2c20'); glow(id === 'lair' ? 700 : 900, 380, 640, '#ff6a1c', 0.55); const S = haze(['#24111b', '#341822', '#4a2028'], '#b0482a', 0.16);
+    for (const [n, h, y] of [[12, 300, BACK - 6], [9, 190, BACK]]) for (let i = 0; i <= n; i++) { const x = i * W / n + span(-40, 40), w = span(80, 150), H = h * span(0.55, 1.1), q = span(-0.3, 0.3) * w; form(poly([[x - w, y], [x - w * 0.55, y - H * 0.72], [x + q, y - H], [x + w * 0.45, y - H * 0.8], [x + w, y]]), S[1], [[poly([[x - w, y], [x - w * 0.55, y - H * 0.72], [x + q, y - H], [x - w * 0.1, y - H * 0.5], [x - w * 0.2, y]]), S[2]], [poly([[x + w * 0.45, y - H * 0.8], [x + w * 0.3, y - H * 0.35], [x + w * 0.5, y], [x + w, y]]), S[0]], [`M${x - w * 0.55} ${y - H * 0.72}L${x + q} ${y - H}`, '#ff9a5c60', 2]], '#000', 0); }
+    mist(180, BACK, '#c0502a', '50');
+  },
 };
 
 // ---------- what stands at the back of each place ----------
@@ -162,13 +167,27 @@ const PLACE = {
       hoard(610, BACK + 62, 92, 66); hoard(1192, BACK + 62, 104, 76); hoard(236, BACK + 54, 70, 46); hoard(1560, BACK + 56, 80, 52); scatter(26, (x, y, k) => { for (let i = 0; i < 4; i++) { const a = x + span(-16, 16) * k, b = y + span(-6, 6) * k; oval(a, b + 1.4 * k, 5 * k, 3 * k, '#6a400c'); oval(a, b, 5 * k, 2.8 * k, '#ffd55c'); } }); }
     scatter(12, (x, y, k) => pebbles(x, y, k, S)); rays(id === 'keep' ? [[150, 60, 0.1], [460, 60, 0.1], [1300, 60, 0.1], [1610, 60, 0.1]] : [[700, 90, 0.06], [1000, 60, 0.06]], id === 'keep' ? '#ffb890' : '#ffb060', 640, 90); dusk('#080412', 0.62); ctx().restore();
   },
+  deep(id) { // under the fort: black rock, falls of fire, and what is left of whoever came before
+    const S = ['#170d15', '#2c1b25', '#46303a', '#7a5650'], falls = { stair: [[250, 12], [1080, 20], [1560, 11]], bones: [[120, 14], [820, 17], [1690, 14]], lair: [[250, 17], [820, 24], [1130, 12]] }[id];
+    for (const [x, w] of falls) { fall(x, 60, BACK + 6, w, '#ffb040'); light(x, BACK - 20, 210, '#ff8a2a'); }
+    for (let i = 0; i < 13; i++) { const x = i * 150 + span(-40, 40); if (falls.some(([a, w]) => Math.abs(a - x) < 62 + w)) continue; const h = span(90, 210); cliff(x - 60, x + 60, BACK + 4, h, S, { k: 0.7, w: 1.2 }); }
+    for (let i = 0; i < 26; i++) { const x = i * 74 + span(-24, 24), h = span(50, 170), w = span(26, 50); form(poly([[x - w, -6], [x - w * 0.3, h * 0.55], [x + span(-6, 6), h], [x + w * 0.4, h * 0.5], [x + w, -6]]), S[0], [[poly([[x - w, -6], [x - w * 0.3, h * 0.55], [x, h], [x - 6, -6]]), S[1]], [`M${x - w * 0.9} -4L${x - w * 0.3} ${h * 0.55}`, '#a0483060', 2]], '#0a060c', 1); }
+    if (id === 'stair') later(() => { for (let i = 0; i < 9; i++) form(box(560 + i * 13, BACK - 150 + i * 18, 250, 20), i % 2 ? '#4c4250' : '#574c5a', [[box(560 + i * 13, BACK - 150 + i * 18, 250, 5), '#8a7a86'], [box(740 + i * 13, BACK - 150 + i * 18, 90, 20), '#2a2230']], '#120a12', 1.6); for (const x of [520, 960]) { beam(x, BACK + 8, x, BACK - 96, 10); light(x, BACK - 108, 130, '#ffb35c', 15); } skull(500, BACK + 12, 1, '#ffb040'); });
+    if (id === 'bones') later(() => { ribs(1000, BACK + 26, 0.94); for (const [x, k] of [[330, 1.3], [380, 0.9], [1500, 1.2], [1560, 0.8]]) skull(x, BACK + 14, k, '#ff8a2a'); crystals(220, BACK + 14, 1.1, ['#7a1c14', '#e0562a', '#ffd08a']); light(220, BACK - 20, 110, '#ff7a3a'); });
+    if (id === 'lair') later(() => { hoard(560, BACK + 26, 130, 70); hoard(1010, BACK + 24, 150, 92); hoard(1440, BACK + 40, 210, 130); hoard(90, BACK + 30, 90, 56); crystals(700, BACK + 14, 1.2, ['#7a1c14', '#e0562a', '#ffd08a']); });
+    ground(['#6a4040', '#4a2c30', '#1c1016', '#a0605040', '#12080e60'], { wave: 9 }); stand();
+    lava({ stair: [[-20, 520, 408, 7], [760, 1240, 400, 6], [1300, 1840, 620, 9]], bones: [[60, 560, 610, 9], [1180, 1840, 402, 7]], lair: [[-20, 420, 402, 7], [560, 960, 398, 6], [120, 620, 648, 9], [1040, 1500, 655, 10]] }[id]);
+    scatter(16, (x, y, k) => rock(x, y, span(20, 46) * k, span(12, 28) * k, S, { w: 0.9 })); scatter(18, (x, y, k) => pebbles(x, y, k, S));
+    if (id !== 'stair') scatter(id === 'lair' ? 60 : 14, (x, y, k) => { for (let i = 0; i < 4; i++) { const a = x + span(-18, 18) * k, b = y + span(-6, 6) * k; oval(a, b + 1.4 * k, 5 * k, 3 * k, '#5a340a'); oval(a, b, 5 * k, 2.8 * k, pick(['#ffd55c', '#e8a83a'])); } });
+    dusk('#0a0408', 0.7);
+  },
 };
 
 // ---------- right at the front: grass, ferns and stones that slide past a little faster ----------
 const fern = (x, y, k, T, s = 1) => { for (let i = 0; i < 6; i++) { const a = -2.7 + i * 0.44 + span(-0.1, 0.1), l = span(60, 96) * k, n = 8; for (let j = 1; j <= n; j++) { const u = j / n, px = x + Math.cos(a) * l * u, py = y + Math.sin(a) * l * u + u * u * l * 0.4, w = (1 - u * 0.8) * 17 * k; fill(`M${px} ${py}q${-w * 0.2} ${-w * 0.9} ${w * 0.5} ${-w * 1.1}q${w * 0.3} ${w * 0.6} ${-w * 0.5} ${w * 1.1}Z`, T[1]); fill(`M${px} ${py}q${w * 0.8} ${w * 0.1} ${w * 1.1} ${w * 0.8}q${-w * 0.8} ${w * 0.1} ${-w * 1.1} ${-w * 0.8}Z`, T[0]); } } };
 function front(look, id) {
-  const dark = (T) => T.map((c) => mix(c, '#04101a', 0.42)), G = { town: LEAF, lane: id === 'hedge' ? PINK : LEAF, field: GOLD, gulch: null, gloom: id === 'glade' ? ['#1a1540', '#2e2866', '#4c468e', '#8a80c8'] : NIGHT_LEAF, fort: null }[look], end = W + EDGE * 2;
-  if (!G) { const S = dark(look === 'fort' ? ['#33303f', '#565265', '#757185', '#9c98ac'] : RED_ROCK); for (const [x, w, h] of [[30, 190, 70], [150, 110, 40], [560, 90, 26], [1240, 100, 28], [end - 180, 130, 46], [end - 40, 210, 78]]) rock(x, VIEW + 8, w, h, S); return; }
+  const dark = (T) => T.map((c) => mix(c, '#04101a', 0.42)), G = { town: LEAF, lane: id === 'hedge' ? PINK : LEAF, field: GOLD, gulch: null, gloom: id === 'glade' ? ['#1a1540', '#2e2866', '#4c468e', '#8a80c8'] : NIGHT_LEAF, fort: null, deep: null }[look], end = W + EDGE * 2;
+  if (!G) { const S = dark(look === 'deep' ? ['#1c1018', '#3e2832', '#5a3c46', '#8a5c54'] : look === 'fort' ? ['#33303f', '#565265', '#757185', '#9c98ac'] : RED_ROCK); for (const [x, w, h] of [[30, 190, 70], [150, 110, 40], [560, 90, 26], [1240, 100, 28], [end - 180, 130, 46], [end - 40, 210, 78]]) rock(x, VIEW + 8, w, h, S); return; }
   const T = dark(G), L = look === 'lane' && id === 'hedge' ? dark(LEAF) : T; for (let x = 0; x < end; x += 26) { const u = Math.abs(x / end * 2 - 1); grass(x, VIEW + 6, 1.1 + u * u * 1.7, L.slice(0, 3), 8, 15); } for (const [x, k] of [[70, 1.25], [230, 0.8], [end - 90, 1.3], [end - 260, 0.8]]) fern(x, VIEW + 6, k, L); for (const [x, r] of [[0, 62], [90, 40], [end, 66], [end - 100, 42]]) bough(x, VIEW + 6, r, T, 12);
 }
 
@@ -193,6 +212,7 @@ const PROP = {
   field(k) { oval(6, 4, 52, 10, '#0a0c1455'); if (k % 2) { form('M-42 4V-44L-30 -56H42V-6L32 4Z', '#cf9a3a', [['M32 6V-46L46 -60V6Z', '#8a5a1e'], ['M-46 -44L-30 -58H46L32 -44Z', '#f0c860'], ['M-42 -32H32M-42 -16H32', '#a87428', 2], ['M-38 -40L-20 -38M-10 -26L14 -24M-30 -8L-6 -10', '#f7d888', 2], ['M-20 6V-44L-9 -58M14 6V-44L25 -58', '#7a3a24', 5]], '#1e130c', 2); } else { form('M0 -68C28 -68 40 -50 40 -31C40 -10 26 5 0 5C-26 5 -40 -10 -40 -31C-40 -50 -28 -68 0 -68Z', '#dba843', [['M4 -30L60 -70V20H-10Z', '#a87428'], ['M-32 -40Q-24 -60 -2 -63', '#f9dc8c', 4]], '#1e130c', 2); line('M2 -32m-5 0a6 6 0 1 1 10 4a13 13 0 1 1 -18 -10a20 20 0 1 1 -4 25M-22 -48Q0 -66 22 -48', '#85551e', 2.2); } },
   gulch(k) { oval(6, 4, 52, 10, '#0a0c1455'); if (k % 2) { form(box(-40, -48, 46, 52), WOOD[1], [[box(-14, -48, 22, 56), WOOD[0]], ['M-38 -46L4 2', WOOD[3], 6], ['M-40 -45H6M-40 1H6', WOOD[2], 6]], '#120c0a', 2); form('M8 5Q3 -16 8 -38L36 -38Q41 -16 36 5Q22 8 8 5Z', '#7c3426', [['M24 -42H46V10H24Q30 -16 24 -42Z', '#4a1c1a'], ['M4 -28Q22 -24 40 -28M4 -8Q22 -4 40 -8', '#2c2a34', 5]], '#120c0a', 2); } else { for (const [x, r, h] of [[-28, -0.45, 70], [30, 0.42, 68], [-9, 0.1, 82], [12, -0.12, 78]]) at(x * 0.7, 4, 1, () => form(poly([[-8, 0], [-8, -h + 15], [0, -h], [8, -h + 15], [8, 0]]), WOOD[2], [[poly([[1, 2], [0, -h], [12, -h + 14], [12, 2]]), WOOD[0]]], '#120c0a', 1.8), 1, r); beam(-36, -24, 36, -22, 10); line('M-6 -32l12 18M6 -32l-12 18', '#d8c69a', 2.6); } },
   gloom(k) { if (k % 2) { rock(0, 6, 74, 84, NIGHT_ROCK, { moss: NIGHT_LEAF, w: 2 }); line('M-14 -50l12 12l-12 9l12 12', '#5affc8', 5); line('M-14 -50l12 12l-12 9l12 12', '#e8fff6', 1.8); } else { oval(6, 4, 52, 10, '#04080c80'); form('M-46 6Q-26 -4 -25 -40L-17 -58L-8 -44L5 -64L14 -44L27 -42Q26 -4 46 6Q18 1 2 9Q-18 1 -46 6Z', NIGHT_BARK[1], [['M4 -70H60V12H6Z', NIGHT_BARK[0]], ['M-30 2Q-19 -12 -19 -44', NIGHT_BARK[2], 5]], '#05090e', 2); shroom(24, -6, 0.26, ['#5a1f5e', '#a8408c', '#ec84c0', '#ffc4ec'], false); shroom(38, 6, 0.18, ['#1a5a50', '#2f9a7c', '#7ae0b0', '#d0ffe4'], false); } },
+  deep(k) { const S = ['#1c1018', '#3e2832', '#644650', '#a87868']; oval(6, 4, 54, 11, '#0a060c80'); rock(-4, 6, 84, k % 2 ? 100 : 88, S, { w: 2 }); rock(26, 9, 44, 42, S, { w: 1.6 }); rock(-34, 9, 34, 26, S, { w: 1.5 }); line('M-16 -2L-8 -26L-16 -44L-4 -66M-8 -26L10 -38', '#e2581c', 5); line('M-16 -2L-8 -26L-16 -44L-4 -66M-8 -26L10 -38', '#ffc45a', 2); },
   fort(k) { const S = ['#33303f', '#5c586c', '#807c90', '#aaa6ba']; oval(6, 4, 50, 10, '#0a081270'); form(box(-36, -15, 72, 20), S[2], [[box(8, -18, 40, 28), S[0]], ['M-34 -12H34', S[3], 3]], '#14101a', 2); form(k % 2 ? 'M-24 -15L-22 -60H22L24 -15Z' : 'M-24 -15L-22 -58L-12 -70L-2 -58L8 -76L22 -62L24 -15Z', S[1], [['M5 -80H40V-10H6Z', S[0]], ['M-17 -18L-16 -56', S[3], 4]], '#14101a', 2); if (k % 2) { form(box(-31, -72, 62, 14), S[2], [[box(6, -74, 40, 20), S[0]], ['M-28 -69H28', S[3], 3]], '#14101a', 2); form('M-22 -72L-30 -90H30L22 -72Z', '#3b3846', [['M4 -94H40V-70H5Z', '#1c1a24'], ['M-26 -87H26', '#8a8698', 3]], '#14101a', 2); } },
 };
 const props = {}; // every kind of prop is painted once
@@ -216,7 +236,7 @@ export function backdrop(g, id, cx, half, time, glowing, calm) {
   g.drawImage(p.front, Math.max(0, Math.min(EDGE * 2, EDGE + (cx - W / 2) * 0.16) + x0) * SHARP, 0, w * SHARP, VIEW * SHARP, x0, 0, w, VIEW);
 }
 // Leaves, petals, pollen, dust, fireflies or embers drifting past in front.
-const AIR = { town: ['#b8e07a', 14, 10], lane: ['#fff6c0', 14, 10], field: ['#ffe9a0', 30, 6], gulch: ['#ffcf9a', 120, 4], gloom: ['#a8ffe0', 8, 12], fort: ['#ffa04a', 12, 50] };
+const AIR = { town: ['#b8e07a', 14, 10], lane: ['#fff6c0', 14, 10], field: ['#ffe9a0', 30, 6], gulch: ['#ffcf9a', 120, 4], gloom: ['#a8ffe0', 8, 12], fort: ['#ffa04a', 12, 50], deep: ['#ff8a3a', 10, 60] };
 export function air(g, look, time, cx, half) {
   const [c, dx, dy] = AIR[look], wrap = (v, m) => ((v % m) + m) % m; g.fillStyle = shown?.id === 'hedge' ? '#ffd3df' : c;
   for (let i = 0; i < 34; i++) { const z = 0.6 + i % 4 * 0.25, x = wrap(i * 173.3 + time * dx * z + Math.sin(time + i) * 18 - cx * z, half * 2) + cx - half, y = wrap(i * 97.7 - time * dy * z + Math.sin(time * 1.3 + i * 2) * 12, VIEW); g.globalAlpha = 0.35 + Math.sin(time * 2.6 + i) * 0.28; g.beginPath(); g.ellipse(x, y, (look === 'town' || look === 'lane' ? 4.4 : 2.6) * z, 2.4 * z, time + i, 0, TAU); g.fill(); } g.globalAlpha = 1;

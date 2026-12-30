@@ -7,6 +7,7 @@ import { questOf, FOES } from './story.js';
 export const GATE = { x: W - 75, y: H / 2, r: 95 };
 const START = (i, n) => ({ x: 90 + ((i * 2) % 3) * 85, y: H / 2 + (i - (n - 1) / 2) * 75 });
 export const stageOf = (s) => questOf(s.story.id).stages[s.story.stage];
+const BOSS = { K: 'king', D: 'morrakh' }; // a boss comes alone, and the quest ends with it
 const wake = (p) => { p.dead = 0.01; p.saved = true; }; // the simulation gets them up where they are
 
 export function begin(s) {
@@ -20,11 +21,11 @@ function enter(s) {
   Object.assign(s.story, { wave: 0, open: false, hold: 0, rest: 1.6 }); s.ev.push({ t: 'stage', n: s.story.stage }, { t: 'line', n: 's' + s.story.stage });
 }
 function wave(s, letters, rand) {
-  const n = s.f.length, total = letters === 'K' ? 1 : Math.max(2, Math.round(letters.length * (0.75 + 0.45 * n)));
+  const n = s.f.length, total = BOSS[letters] ? 1 : Math.max(2, Math.round(letters.length * (0.75 + 0.45 * n)));
   for (let i = 0; i < total; i++) {
     const k = FOES[letters[i % letters.length]], q = { x: W * 0.62, y: H / 2 };
-    if (k !== 'king') for (let tries = 0; tries < 25; tries++) { q.x = W * 0.36 + rand(s) * (W * 0.58); q.y = 390 + rand(s) * (H - 780); if (!wall(Math.floor(q.x / CELL), Math.floor(q.y / CELL)) && s.f.every((p) => near(p, q) > 380)) break; }
-    collide(q, 20); spawn(s, k, q.x, q.y, k === 'king' ? 0.42 + 0.58 * n : 1); s.ev.push({ t: 'raise', x: q.x, y: q.y, big: k === 'king' });
+    if (!BOSS[letters]) for (let tries = 0; tries < 25; tries++) { q.x = W * 0.36 + rand(s) * (W * 0.58); q.y = 390 + rand(s) * (H - 780); if (!wall(Math.floor(q.x / CELL), Math.floor(q.y / CELL)) && s.f.every((p) => near(p, q) > 380)) break; }
+    collide(q, 20); spawn(s, k, q.x, q.y, BOSS[letters] ? 0.42 + 0.58 * n : 1); if (k !== 'morrakh') s.ev.push({ t: 'raise', x: q.x, y: q.y, big: k === 'king' });
   }
 }
 // Runs every tick. Returns how the quest ended, or null.
@@ -43,7 +44,7 @@ export function quest(s, rand) {
     return null;
   }
   if (st.rest > 0) { if ((st.rest -= DT) <= 0) { st.rest = 0; wave(s, stage.waves[st.wave++], rand); } return null; }
-  if (s.minions.some((m) => m.o === -1 && (stage.waves[0] !== 'K' || m.k === 'king'))) return null;
+  if (s.minions.some((m) => m.o === -1 && (!BOSS[stage.waves[0]] || m.k === BOSS[stage.waves[0]]))) return null;
   if (st.wave < stage.waves.length) { st.rest = 1; return null; }
   if (st.stage === q.stages.length - 1) return { team: true };
   st.open = true; s.f.forEach((p) => { if (p.dead > 0) wake(p); }); s.ev.push({ t: 'gate' });

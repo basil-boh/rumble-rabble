@@ -2,6 +2,7 @@ import { CLASSES, PREVIEW, HEAL_WAIT, target } from './sim.js';
 import { drawHero, flame as fire } from './heroes.js';
 import { drawTurret, drawBeast, drawCrystal, drawAltar, drawOrb } from './beasts.js';
 import { drawMob } from './mobmoves.js';
+import { drawMorrakh, drawLane, lanesOn, ready } from './wyrm.js';
 import { drawSummon, drawShot, drawThing, drawFire, flies, tallOf as summonTall } from './summons.js';
 import { MODES } from './modes.js';
 import { SIZE, drawMark } from './brood.js';
@@ -227,7 +228,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
   const k = cam.k = side ? Math.max(h / VIEW, w / W) : Math.max(w / 1240, h / 800);
   let tx = W / 2 + (s ? 0 : Math.sin(time * 0.1) * 250), ty = H / 2;
   if (p) { const look = touch ? 0 : 0.04; // barely follows the cursor, so aiming stays steady
-    tx = p.x + (aim.x - w / 2) / k * look; ty = p.y - 15 + (aim.y - h / 2) / k * look; }
+    tx = p.x + (aim.x - w / 2) / k * look; ty = p.y - 15 + (aim.y - h / 2) / k * look; if (MAP === 'lair') tx += 190; }
   else if (s?.f[cam.follow]) { tx = s.f[cam.follow].x; ty = s.f[cam.follow].y - 15; }
   else if (s) { const l = s.f.filter((f) => f.dead <= 0); if (l.length) { tx = l.reduce((t, f) => t + f.x, 0) / l.length; ty = l.reduce((t, f) => t + f.y, 0) / l.length; } }
   const e = 1 - Math.exp(-dt * 9); cam.x += (tx - cam.x) * e; cam.y += (ty - cam.y) * e;
@@ -316,6 +317,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
       const f = s.f[m.o], team = TEAM[m.o]; g.save(); g.translate(m.x, m.y); g.beginPath(); g.ellipse(0, 1, 25, 14, 0, 0, TAU); g.fillStyle = '#0003'; g.fill(); line(team, 3.5); if (m.o === me) g.globalAlpha = 0.6; g.scale(1.12, 1.12); drawHero(g, { ...f, form: 0, in: { a: m.a }, vx: 95, vy: 0, swing: 0, stun: 0, ...(side && { who: 'd' + m.id, x: m.x, y: m.y, hp: 1, cd: [0, 0, 0, 0, 0], cd2: 0, guard: 0, air: 0 }) }, time); g.restore(); g.globalAlpha = 1;
       if (m.o !== me) text(f.name, m.x, m.y - 101, 14, team, 700); g.fillStyle = INK; g.fillRect(m.x - 26, m.y - 95, 52, 9); g.fillStyle = team1 || m.o === me ? '#7fd06b' : '#e0584a'; g.fillRect(m.x - 24, m.y - 93, 48 * Math.max(0, f.hp / f.max), 5);
     } });
+    else if (m.k === 'morrakh') continue;
     else if (m.o === -1) list.push({ x: m.x, y: m.y, d: () => {
       const [r, top, w] = { wolf: [19, 66, 30], shaman: side ? [17, 106, 32] : [15, 92, 32], king: [44, 150, 0], goblin: [15, side ? 76 : 62, 30], archer: [15, side ? 76 : 66, 30], sapper: [15, side ? 80 : 66, 30], ogre: [32, side ? 122 : 112, 60], dragon: [74, 190, 0], whelp: [19, 66, 30], ...SIZE }[m.k].map((v, i) => (side && i < 2 ? v * 1.35 : v));
       g.save(); g.translate(m.x, m.y); g.beginPath(); g.ellipse(0, 2, r, r * 0.5, 0, 0, TAU); g.fillStyle = '#0004'; g.fill(); const big = side ? (m.k === 'king' ? 1.75 : 1.38) : 1; g.save(); g.scale(big, big); side ? drawMob(g, { ...m, a: flat(m.a) }, time) : drawBeast(g, m, time); g.restore(); if (m.slow > 0) glow(0, -24, r * 2.4, '#7fe0ff', 0.45); if (m.burn > 0) (side ? drawFire(g, Math.sin(time * 9) * 8, -12, 10, time) : flame(Math.sin(time * 9) * 8, -12, 9, time)); g.restore();
@@ -324,7 +326,9 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
     else list.push({ x: m.x, y: m.y, d: () => { g.save(); g.translate(m.x, m.y); g.beginPath(); g.ellipse(0, 0, m.k === 'giant' ? 34 : 13, m.k === 'giant' ? 17 : 7, 0, 0, TAU); g.fillStyle = '#0003'; g.fill(); line(TEAM[m.o], 2.5); const gun = m.k === 'turret' || m.k === 'mega'; if (side) drawSummon(g, m, flat(m.a), time); else if (gun) drawTurret(g, m, TEAM[m.o]); else skeleton(m, TEAM[m.o], time); g.restore(); if (side) { if (m.hp < m.max || m.k === 'giant' || m.k === 'mega') { const y = m.y - summonTall(m.k) - 10, w = m.k === 'giant' || m.k === 'mega' ? 30 : 16; g.fillStyle = INK; g.fillRect(m.x - w - 2, y, w * 2 + 4, 7); g.fillStyle = TEAM[m.o]; g.fillRect(m.x - w, y + 2, w * 2 * Math.max(0, m.hp / m.max), 3); } return; } if (gun && m.hp < m.max && m.k !== 'mega') { g.fillStyle = INK; g.fillRect(m.x - 18, m.y - 46, 36, 7); g.fillStyle = TEAM[m.o]; g.fillRect(m.x - 16, m.y - 44, 32 * Math.max(0, m.hp / m.max), 3); } if (m.k === 'giant' || m.k === 'mega') { g.fillStyle = INK; g.fillRect(m.x - 32, m.y - 105, 64, 8); g.fillStyle = TEAM[m.o]; g.fillRect(m.x - 30, m.y - 103, 60 * Math.max(0, m.hp / m.max), 4); } } });
     if (side) MAPS[MAP].grid.forEach((row, r) => { if (r > 5 && r < 14) [...row].forEach((ch, c) => { if (ch === '#') { const x = (c + 0.5) * CELL, y = (r + 0.75) * CELL; list.push({ x, y, z: 1.12, d: () => { g.save(); g.translate(x, y); prop(g, MAPS[MAP].look, c * 3 + r, time); g.restore(); } }); } }); });
     else for (let r = 0; r < ROWS; r++) list.push({ y: (r + 1) * CELL - 1, d: () => walls(r) });
-    list.sort((a, b) => a.y - b.y).forEach((q) => { if (side) upright(q.x, q.y, depth(q.y) * (q.z ?? 1), q.d); else q.d(); });
+    if (s.story && s.map === 'lair') { list.push({ y: 745, raw: true, d: () => drawMorrakh(g, s.minions.find((m) => m.k === 'morrakh'), s, time, calm) }); for (const y of lanesOn(time)) list.push({ y: y + 40, raw: true, d: () => drawLane(g, y, time) }); }
+    else if (s.story?.id === '1-6') ready();
+    list.sort((a, b) => a.y - b.y).forEach((q) => { if (q.raw) q.d(); else if (side) upright(q.x, q.y, depth(q.y) * (q.z ?? 1), q.d); else q.d(); });
     for (const q of s.shots) upright(q.x, q.y, 1, () => {
       const a = flat(Math.atan2(q.vy, q.vx)), y = q.y - (side ? 50 : 20); g.save(); g.translate(q.x, y); g.lineCap = 'round'; const painted = side && flies(q.k);
       if (painted) { const spin = { knife: 25, scrap: 22, cog: 15, ball: 12, hammer: 18 }[q.k]; if (spin) g.rotate(time * spin + q.id); else if (q.k === 'boulder') g.rotate((q.vx < 0 ? -1 : 1) * time * 8); else if (q.k === 'bat' || q.k === 'bomb') g.scale(q.vx < 0 ? -1 : 1, 1); else { g.rotate(a); if (q.vx < 0) g.scale(1, -1); } drawShot(g, q.k, time, q.id, q.k === 'boulder' ? 0.56 : 0.46); }
