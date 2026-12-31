@@ -84,7 +84,7 @@
 <section id="town" aria-label="Rabble Town" hidden>
   <div id="w-pad" class="zone"><div class="stick"><i></i></div></div>
   <button type="button" id="w-me" title="Fighter and shop"><canvas id="w-face" width="150" height="150" aria-hidden="true"></canvas><span><b id="w-name"></b><small id="w-lv"></small><i id="w-exp"><u></u></i><em id="w-coins" class="coin"></em></span></button>
-  <nav id="w-go"><button type="button" id="w-map">World map</button><button type="button" id="w-gear">Shop</button><button type="button" id="w-pals">Friends</button><button type="button" id="w-out">Leave town</button></nav>
+  <nav id="w-go"><button type="button" id="w-map">World map</button><button type="button" id="w-gear">Shop</button><button type="button" id="w-pals">Friends</button><button type="button" class="k-open">Keys</button><button type="button" id="w-out">Leave town</button></nav>
   <small id="w-count" role="status"></small><button type="button" id="w-near" hidden></button><div id="w-talk" class="w-box" hidden></div><div id="w-card" class="w-box" hidden></div>
 </section>
 <section id="side" aria-label="Chat" hidden><ol id="sidelog" role="log"></ol><form id="sideform"><input id="sidetext" maxlength="120" placeholder="Press Enter to chat" aria-label="Message" autocomplete="off" enterkeyhint="send"><button>Say</button></form></section>
@@ -120,7 +120,7 @@
       <div id="opts">
         <label class="row"><input type="checkbox" id="fill"> Fill with bots</label>
         <label class="row"><span id="leveltext">Bot skill</span> <select id="level"><option value="0">Beginner</option><option value="1">Easy</option><option value="2">Normal</option><option value="3">Hard</option></select></label>
-        <label class="row" id="ctl">Controls <select id="controls"><option value="wasd">W A S D</option><option value="lol">League</option></select></label>
+        <label class="row" id="ctl">Controls <select id="controls"><option value="wasd">W A S D</option><option value="lol">League</option></select></label><button type="button" class="k-open">Change keys</button>
         <label class="row">Announcer <select id="voice"><option value="warlord">Warlord</option><option value="valkyrie">Valkyrie</option><option value="off">Off</option></select></label>
         <label class="row" id="aid"><input type="checkbox" id="assist"> Aim assist</label>
       </div>
@@ -161,8 +161,13 @@
   <h2 id="pausehead">Leave the match?</h2>
   <p id="pausetext"></p>
   <button id="resume" class="big">Keep playing</button>
-  <label class="music">Music <input type="range" min="0" max="100" step="5" aria-label="Music volume"></label><label class="row" id="autorow" hidden><input type="checkbox" id="auto"> Auto aim</label><button id="towatch">Stop playing and watch</button>
+  <label class="music">Music <input type="range" min="0" max="100" step="5" aria-label="Music volume"></label><label class="row" id="autorow" hidden><input type="checkbox" id="auto"> Auto aim</label><button type="button" class="k-open">Change keys</button><button id="towatch">Stop playing and watch</button>
   <button id="quit">Leave match</button>
+</section>
+<section id="binds" class="card" role="dialog" aria-modal="true" aria-labelledby="k-head" hidden>
+  <header><h2 id="k-head">Keys</h2><div id="k-layout" role="group" aria-label="Layout"><button type="button" value="wasd">Walk with keys</button><button type="button" value="lol">Walk with the mouse</button></div></header>
+  <div id="k-rows"></div><p id="k-say" role="status"></p>
+  <footer><small id="k-note"></small><button type="button" id="k-reset">Reset</button><button type="button" id="k-done" class="gold">Done</button></footer>
 </section>
 <script type="module" src="/client.js"></script>
 </body>

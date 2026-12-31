@@ -25,7 +25,7 @@ const PUBLIC_WAIT = +(process.env.PUBLIC_WAIT || 15), MAX_ROOMS = 300; // second
 if (process.env.TEST_SECONDS) for (const m of Object.values(MODES)) m.time = +process.env.TEST_SECONDS; // short matches for the tests
 const accounts = makeAccounts(await openDb().catch((e) => { console.error('No accounts, the database did not open:', e.message); return null; }), whereIs);
 const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', mp3: 'audio/mpeg' };
-const FILES = new Set(['index.html', 'style.css', 'sim.js', 'map.js', 'bots.js', 'draw.js', 'heroes.js', 'beasts.js', 'scenes.js', 'modes.js', 'horde.js', 'brood.js', 'client.js', 'account.js', 'countries.js', 'music.js', 'story.js', 'saga.js', 'raid.js', 'dragon.js', 'wyrm.js', 'gear.js', 'tale.js', 'pals.js', 'world.js', 'brush.js', 'landmarks.js', 'town.js', 'mobs.js', 'mobkit.js', 'wolf.js', 'heromoves.js', 'easel.js', 'hero-gunner.js', 'hero-samurai.js', 'hero-necromancer.js', 'hero-pyromancer.js', 'hero-frost-witch.js', 'hero-ranger.js', 'hero-paladin.js', 'hero-assassin.js', 'hero-engineer.js', 'hero-shaman.js', 'hero-pirate.js', 'hero-vampire.js', 'hero-druid.js', 'hero-time-mage.js', 'hero-monk.js', 'hero-jester.js', 'hero-valkyrie.js', 'hero-golem.js', 'hero-bear.js', 'summons.js', 'spells.js', 'toon.js', 'touch.js', 'icons.js', 'regalia.js', 'bedrock.js', 'forge.js', 'aura.js', 'mobmoves.js']);
+const FILES = new Set(['index.html', 'style.css', 'sim.js', 'map.js', 'bots.js', 'draw.js', 'heroes.js', 'beasts.js', 'scenes.js', 'modes.js', 'horde.js', 'brood.js', 'client.js', 'binds.js', 'account.js', 'countries.js', 'music.js', 'story.js', 'saga.js', 'raid.js', 'dragon.js', 'wyrm.js', 'gear.js', 'tale.js', 'pals.js', 'world.js', 'brush.js', 'landmarks.js', 'town.js', 'mobs.js', 'mobkit.js', 'wolf.js', 'heromoves.js', 'easel.js', 'hero-gunner.js', 'hero-samurai.js', 'hero-necromancer.js', 'hero-pyromancer.js', 'hero-frost-witch.js', 'hero-ranger.js', 'hero-paladin.js', 'hero-assassin.js', 'hero-engineer.js', 'hero-shaman.js', 'hero-pirate.js', 'hero-vampire.js', 'hero-druid.js', 'hero-time-mage.js', 'hero-monk.js', 'hero-jester.js', 'hero-valkyrie.js', 'hero-golem.js', 'hero-bear.js', 'summons.js', 'spells.js', 'toon.js', 'touch.js', 'icons.js', 'regalia.js', 'bedrock.js', 'forge.js', 'aura.js', 'mobmoves.js']);
 const lan = () => Object.values(os.networkInterfaces()).flat().filter((a) => a.family === 'IPv4' && !a.internal).map((a) => `http://${a.address}:${PORT}`);
 const server = http.createServer(async (req, res) => {
   const f = req.url.split('?')[0].slice(1) || 'index.html';
@@ -131,7 +131,8 @@ class Room {
     this.last = { id: this.match, mode: this.mode, story: this.story ?? undefined, map: s.map, secs: r(s.tick / 60) - 3, winner: s.winner, team: s.team, rows: s.f.map((f) => ({ name: f.name, cls: f.cls, bot: f.level >= 0, who: this.members.find((m) => m.f === f && m.account) ? `${f.name.split('#')[0]}#${this.members.find((m) => m.f === f).account.tag}` : undefined, score: r(f.score), kills: f.kills, deaths: f.deaths, dealt: r(f.dealt), taken: r(f.taken), best: f.best })) };
   }
   // Players who share a name show their number too, or a count if they are guests.
-  title(m) {
+  title(m) { // in story mode signed-in players always show their number, elsewhere only when two share a name
+    if (this.story && m.account) return `${m.name}#${m.account.tag}`;
     const same = this.members.filter((o) => o.name.toLowerCase() === m.name.toLowerCase()); if (same.length < 2) return m.name;
     return m.account ? `${m.name}#${m.account.tag}` : same.indexOf(m) ? `${m.name} (${same.indexOf(m) + 1})` : m.name;
   }
@@ -204,7 +205,7 @@ class Town {
   static async join(ws, m, account) {
     const p = { id: ++visitor, ws, pid: account?.id, name: account?.name ?? cleanName(m.name), who: account ? `${account.name}#${account.tag}` : undefined, x: 900, y: 680, said: [], dressed: Date.now() }; Town.place(p, m); await Town.dress(p, CLASSES[m.cls] ? m.cls : 0);
     if (ws.readyState !== 1) return null; const t = Town.find(); if (!t) { send(ws, { err: 'The town is full.' }); return null; }
-    send(ws, { town: { you: p.id, name: p.name, folk: [...t.folk.values()].map(Town.card) } }); t.folk.set(p.id, p); p.town = t; t.all({ come: Town.card(p) }, p); return p;
+    send(ws, { town: { you: p.id, name: p.who ?? p.name, folk: [...t.folk.values()].map(Town.card) } }); t.folk.set(p.id, p); p.town = t; t.all({ come: Town.card(p) }, p); return p;
   }
   static async hear(p, m) {
     if (m.t === 'at') Town.place(p, m);

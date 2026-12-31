@@ -1,4 +1,4 @@
-import { UP, DOWN, LEFT, RIGHT, FIRE, Q, E, ULT, SK_W, GO, BITS, PREVIEW, MAX, CLASSES, step, visible, assist } from './sim.js';
+import { UP, DOWN, LEFT, RIGHT, FIRE, E, GO, BITS, PREVIEW, MAX, CLASSES, step, visible, assist } from './sim.js';
 import { MODES, UPGRADES, PICKS, coop } from './modes.js';
 import { scene } from './scenes.js';
 import { MAPS, clear, walk as steer, collide } from './map.js';
@@ -7,8 +7,8 @@ import { play, fetchSong, setVolume, dip, heat } from './music.js';
 import { setup } from './account.js';
 import { flag } from './countries.js';
 import { questOf, levelOf, strength, drop, progress } from './story.js';
-import { setupTale, animate, lobbyTale, setPrize, clearPrize, paintPrize, bust } from './tale.js';
-import { setupTown, enter as enterTown, exit as exitTown, inTown, townFrame, line as sideLine, say as townSay } from './town.js';
+import { hero, setupTale, animate, lobbyTale, setPrize, clearPrize, paintPrize, bust } from './tale.js';
+import { setupTown, enter as enterTown, exit as exitTown, inTown, townFrame, line as sideLine, say as townSay, numbered } from './town.js';
 import { setupPals, addButton, refreshPals } from './pals.js';
 import { CAST } from './story.js';
 import { GATE } from './saga.js';
@@ -16,6 +16,7 @@ import { MINI, INFO, WAVES, nameOf, freshOn } from './horde.js';
 import { raidShow } from './raid.js';
 import { setupTouch, thumbPad, aimFor, aiming, firing, paintKeys, reset as liftThumbs, pad } from './touch.js';
 import { icon } from './icons.js';
+import { keyMap, abilityKeys, moveKeys, setupBinds, closeBinds } from './binds.js';
 
 const $ = (id) => document.getElementById(id);
 const load = (k, d) => { try { return localStorage.getItem('bb_' + k) ?? d; } catch { return d; } };
@@ -23,7 +24,7 @@ const save = (k, v) => { try { localStorage.setItem('bb_' + k, v); } catch {} };
 let ws = null, S = null, me = -1, seq = 0, pending = [], off = [], lob = null, ac, bus, muted = false;
 let touch = matchMedia('(pointer: coarse)').matches;
 let scheme = load('controls', 'wasd');
-const KEYS = () => (touch ? ['Hold', '1', '2', '3', 'Ultimate'] : scheme === 'lol' ? ['Left click', 'Q', 'W', 'E', 'R'] : ['Left click', 'Right click', 'Q', 'Space', 'R']);
+const KEYS = () => (touch ? ['Hold', '1', '2', '3', 'Ultimate'] : abilityKeys(scheme));
 
 // ---------- lobby ----------
 $('name').value = load('name', '');
@@ -96,7 +97,10 @@ $('joinform').onsubmit = (e) => { e.preventDefault(); if ($('code').value.trim()
 $('start').onclick = () => send({ t: 'start' });
 $('leave').onclick = () => leave();
 $('fill').onchange = () => send({ t: 'opts', fill: $('fill').checked });
-$('controls').value = scheme; $('ctl').hidden = touch; { const k = touch ? 'autoaim' : 'assist', set = (v) => { save(k, v ? '1' : '0'); $('assist').checked = $('auto').checked = v; }; if (touch) $('aid').lastChild.textContent = ' Auto aim'; $('autorow').hidden = !touch; set(load(k, '1') === '1'); for (const id of ['assist', 'auto']) $(id).onchange = () => set($(id).checked); } $('controls').onchange = () => { scheme = $('controls').value; save('controls', scheme); about(lob.members[lob.you].cls); };
+$('controls').value = scheme; $('ctl').hidden = touch; { const k = touch ? 'autoaim' : 'assist', set = (v) => { save(k, v ? '1' : '0'); $('assist').checked = $('auto').checked = v; }; if (touch) $('aid').lastChild.textContent = ' Auto aim'; $('autorow').hidden = !touch; set(load(k, '1') === '1'); for (const id of ['assist', 'auto']) $(id).onchange = () => set($(id).checked); } const setScheme = (v) => { scheme = $('controls').value = v; save('controls', v); freshKeys(); }; $('controls').onchange = () => setScheme($('controls').value);
+function freshKeys() { keys.clear(); casting = 0; walk = false; dest = null; if (lob) about(lob.members[lob.you].cls); } // after a change of keys
+for (const b of document.querySelectorAll('.k-open')) b.hidden = touch;
+setupBinds({ layout: () => scheme, setLayout: setScheme, changed: freshKeys, abilities: () => { const cls = S?.f[me]?.cls ?? (inTown() ? hero().cls : lob?.members[lob.you]?.cls); return cls === undefined ? null : { cls, names: CLASSES[cls].skills.map((k) => k[0]) }; } });
 $('level').onchange = () => send({ t: 'opts', level: +$('level').value });
 
 
@@ -178,8 +182,8 @@ $('copy').onclick = async () => {
 // The in-match menu. The fight goes on behind it.
 let paused = false;
 function menu(on) {
-  if (on === paused) return; paused = on; $('pause').hidden = !on; if (!on) { document.activeElement?.blur?.(); return; }
-  keys.clear(); liftThumbs(); mouse = casting = 0; walk = false; dest = null; const playing = me >= 0 && S?.phase !== 'over';
+  if (on === paused) return; paused = on; closeBinds(); $('pause').hidden = !on; if (!on) { document.activeElement?.blur?.(); return; }
+  keys.clear(); liftThumbs(); casting = 0; walk = false; dest = null; const playing = me >= 0 && S?.phase !== 'over';
   $('pausetext').textContent = playing ? 'The fight goes on while this is open. If you go, a bot takes your place.' : 'You are only watching, so nobody will miss you.';
   $('towatch').hidden = !playing; $('resume').textContent = playing ? 'Keep playing' : 'Keep watching'; $('resume').focus();
 }
@@ -242,7 +246,7 @@ function onLobby(l) {
     if (!m) { li.className = 'empty'; li.textContent = l.open ? 'Waiting…' : l.fill ? 'Bot' : 'Empty'; return li; }
     const state = l.open ? '' : i === 0 ? 'Host' : m.ready ? '\u2713' : 'Choosing\u2026'; if (state && i && m.ready) li.className = 'ready';
     s.textContent = [state.startsWith('C') ? state : state === '\u2713' ? `\u2713 ${CLASSES[m.cls].name}` : [state, CLASSES[m.cls].name].filter(Boolean).join(', '), m.wins && `${m.wins} win${m.wins > 1 ? 's' : ''}`].filter(Boolean).join(', ');
-    li.append(`${flag(m.country)} ${m.name}${i === l.you ? ' (you)' : ''}`.trim(), s); return li;
+    const [who, num] = m.name.split('#'); li.append(`${flag(m.country)} ${who}`.trim()); if (num) li.append(document.createElement('wbr'), `#${num}`); li.append(i === l.you ? ' (you)' : '', s); return li;
   }));
   $('fill').checked = l.fill; $('level').value = l.level; $('fill').disabled = $('level').disabled = !host;
   Object.keys(MODES).forEach((k, i) => { const b = $('modes').children[i]; b.setAttribute('aria-pressed', k === l.mode); b.disabled = !host; });
@@ -258,39 +262,36 @@ function onLobby(l) {
 }
 
 // ---------- input ----------
-const MOVES = { ArrowUp: UP, ArrowDown: DOWN, ArrowLeft: LEFT, ArrowRight: RIGHT };
-const LOL = { ...MOVES, KeyQ: Q, KeyW: SK_W, KeyE: E, KeyR: ULT }, WASD = { ...MOVES, KeyW: UP, KeyS: DOWN, KeyA: LEFT, KeyD: RIGHT, KeyQ: SK_W, KeyE: E, Space: E, KeyR: ULT };
-const map = () => (scheme === 'lol' ? LOL : WASD);
+const map = () => keyMap(scheme);
 const keys = new Set(), aim = { x: innerWidth / 2, y: innerHeight / 2 };
 // Placed abilities show a preview while held and cast on release; the rest cast on press.
 let casting = 0; const pulse = new Map();
 const press = (bit) => { if (PREVIEW[S?.f[me]?.cls]?.[BITS.indexOf(bit)]) casting = bit; else pulse.set(bit, 3); };
 const release = (bit) => { if (casting === bit) { casting = 0; pulse.set(bit, 3); } };
-let mouse = 0, walk = false, dest = null, last = { a: 0, d: 200 }, shot = null, look3 = null; // shot: where an ability that is on its way goes. look3: where the one being aimed would go
+let walk = false, dest = null, last = { a: 0, d: 200 }, shot = null, look3 = null; // shot: where an ability that is on its way goes. look3: where the one being aimed would go
+// Keys and mouse buttons go the same way. Walking and the basic attack last as long as they are held.
+function down(code) { const bit = map()[code]; if (!bit) return; if (bit !== FIRE && BITS.includes(bit)) press(bit); else keys.add(code); }
+function up(code) { keys.delete(code); release(map()[code] ?? -1); }
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || !S || e.target === $('sidetext')) return;
   if (e.code === 'Escape') { if (casting) casting = 0; else if (!e.repeat) menu(!paused); return; } // the first press cancels an ability being aimed
   if (paused) return;
   if (me < 0) { const d = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, Space: 1 }[e.code]; if (d) { e.preventDefault(); if (!e.repeat) look(d); } if (e.code !== 'KeyM') return; }
   const pickN = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (pickN >= 0 && S.f[me]?.offer.length) pulse.set(PICKS[pickN], 3);
-  if (e.code in map() || e.code === 'Space') {
-    e.preventDefault(); const bit = map()[e.code] ?? 0;
-    if (BITS.includes(bit)) { if (!e.repeat) press(bit); } else keys.add(e.code);
-  }
-  if (e.code === 'KeyS' && scheme === 'lol') dest = null; // stop, as in League
+  if (e.code in map() || e.code === 'Space') { e.preventDefault(); if (!e.repeat && !(pickN >= 0 && S.f[me]?.offer.length)) down(e.code); }
+  if (e.code === 'KeyS' && scheme === 'lol' && !map().KeyS) dest = null; // stop, as in League
   if (e.code === 'KeyM' && !e.repeat) { muted = !muted; setVolume(muted ? 0 : load('music', 50) / 100); if (muted && talking) talking.gain.gain.value = 0; }
 });
-addEventListener('keyup', (e) => { keys.delete(e.code); release(map()[e.code] ?? -1); });
-addEventListener('blur', () => { keys.clear(); liftThumbs(); mouse = casting = 0; walk = false; });
+addEventListener('keyup', (e) => up(e.code));
+addEventListener('blur', () => { keys.clear(); liftThumbs(); casting = 0; walk = false; });
 addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { aim.x = e.clientX; aim.y = e.clientY; } });
 addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') touch = true; });
 $('c').addEventListener('mousedown', (e) => {
   if (me < 0 && S) { look(1); return; }
   if (touch || !S) return;
-  if (e.button === 0) mouse |= FIRE;
-  if (e.button === 2) { if (scheme === 'lol') { walk = true; setDest(); effect({ k: 'go', ...dest, life: 0.35 }); } else press(Q); }
+  if (e.button === 2 && scheme === 'lol') { walk = true; setDest(); effect({ k: 'go', ...dest, life: 0.35 }); } else { if (e.button) e.preventDefault(); down('Mouse' + e.button); }
 });
-addEventListener('mouseup', (e) => { if (e.button === 0) mouse &= ~FIRE; if (e.button === 2) { walk = false; if (scheme === 'wasd') release(Q); } });
+addEventListener('mouseup', (e) => { if (e.button === 2 && scheme === 'lol') walk = false; else up('Mouse' + e.button); if (S && e.button > 2) e.preventDefault(); }); // side buttons would leave the page
 function setDest() { dest = toFloor(aim.x, aim.y); collide(dest, 22); }
 addEventListener('contextmenu', (e) => { if (S) e.preventDefault(); });
 let tilesFor = -1; // whose pictures are on the ability bar
@@ -300,7 +301,7 @@ const tiles = BITS.map((bit) => {
 });
 setupTouch({ fighter: () => (paused ? null : S?.f[me]), cast: (n) => { shot = { ...aimFor(S, me, n, $('auto').checked, last), n, ticks: 0 }; pulse.set(BITS[n], 3); } }); thumbPad($('w-pad'));
 function read() {
-  let b = mouse; for (const k of keys) b |= map()[k] ?? 0; if (firing()) b |= FIRE;
+  let b = 0; for (const k of keys) b |= map()[k] ?? 0; if (firing()) b |= FIRE;
   for (const [v, n] of pulse) { b |= v; if (n > 1) pulse.set(v, n - 1); else pulse.delete(v); }
   const p = S.f[me], DIRS = UP | DOWN | LEFT | RIGHT; let g = 0;
   if (touch) {
@@ -506,21 +507,21 @@ function status(p) {
   if (!p) return S.phase === 'over' ? 'Match over' : '';
   if (S.phase === 'over') return `${result(p)} ${counted}`.trim();
   if (p.dead > 0) return coop(S) && S.f.length > 1 ? `You are down. A friend can revive you by standing next to you. Back in ${Math.ceil(p.dead)}` : `Back in ${Math.ceil(p.dead)}`;
-  if (S.phase === 'intro') return MODES[S.mode].text + (touch ? '' : scheme === 'lol' ? ' Right-click to move, left click to attack, Q W E R for abilities.' : ' W A S D to move, left click to attack. Hold an ability to aim it, let go to cast.');
+  if (S.phase === 'intro') return MODES[S.mode].text + (touch ? '' : ` ${scheme === 'lol' ? 'Right click' : moveKeys(scheme) || 'Arrow keys'} to move, ${KEYS()[0].toLowerCase()} to attack. Hold an ability to aim it, let go to cast.`);
   if (p.stun > 0) return 'Stunned'; if (S.story?.open) { const last = S.story.stage === questOf(S.story.id).stages.length - 1; return Math.hypot(p.x - GATE.x, p.y - GATE.y) < GATE.r ? (S.f.length > 1 ? 'Waiting for the others' : '') : last ? 'Quest done! Take the gate on the right to finish, or keep hunting' : 'The gate on the right is open. Go on, or keep hunting'; }
   if (S.hill && Math.hypot(p.x - S.hill.x, p.y - S.hill.y) < S.hill.r) return S.hill.by === me ? 'Holding the hill' : 'Contested! Clear everyone else out';
   if (S.altar && p.souls) return `Carrying ${plural(p.souls, 'soul')}. Take them to the altar`;
   if (S.crystal && S.phase === 'fight' && S.rest > 0) return `Next: ${nameOf(S.wave + 1)}. ` + freshOn(S.wave + 1).map((k) => INFO[k].join(' ') + '.').join(' ');
-  if (p.cd[4] <= 0) return `${CLASSES[p.cls].skills[4][0]} is ready` + (touch ? '' : ', press R');
+  if (p.cd[4] <= 0) return `${CLASSES[p.cls].skills[4][0]} is ready` + (touch || KEYS()[4] === 'None' ? '' : `, press ${KEYS()[4]}`);
   return p.big ? 'You are the giant. Everyone is hunting you' : '';
 }
 // Story mode: your portrait, level and health in the corner, with your friends below.
 let squadKey = '', bag = null; // bag: your EXP and coins, as the server counts them
 function squad() {
   const key = me + S.f.map((f) => f.name + f.lv + f.gear).join(), list = S.f.map((f, i) => ({ f, i })).sort((a, b) => (b.i === me) - (a.i === me));
-  if (key !== squadKey || $('scores').children.length !== S.f.length) { squadKey = key; $('scores').replaceChildren(...list.map(({ f, i }) => el('li', i === me ? 'me' : '', face(i), el('div', '', el('b', '', f.name), el('small', '', `Level ${f.lv ?? 1}`), el('p', '', el('u', ''), el('span', ''))), ...(i === me ? [el('footer', '', el('i', '', el('s', '')), el('span', 'coin', ''))] : [])))); }
+  if (key !== squadKey || $('scores').children.length !== S.f.length) { squadKey = key; $('scores').replaceChildren(...list.map(({ f, i }) => el('li', i === me ? 'me' : '', face(i), el('div', '', el('b', '', ...numbered(f.name)), el('small', '', `Level ${f.lv ?? 1}`), el('p', '', el('u', ''), el('span', ''))), ...(i === me ? [el('footer', '', el('i', '', el('s', '')), el('span', 'coin', ''))] : [])))); }
   const mine = $('scores').querySelector('footer'); if (mine && bag) { const g = progress(bag.exp); mine.querySelector('s').style.width = `${g.need ? g.have / g.need * 100 : 100}%`; mine.title = g.need ? `${g.have} of ${g.need} EXP` : 'Top level'; mine.lastChild.textContent = bag.coins.toLocaleString('en'); }
-  list.forEach(({ f, i }, k) => { const li = $('scores').children[k], v = Math.max(0, f.hp / f.max); li.classList.toggle('down', f.dead > 0); li.querySelector('u').style.setProperty('--v', v); li.querySelector('p').className = v < 0.35 ? 'low' : ''; li.querySelector('span').textContent = i === me ? `${Math.ceil(Math.max(0, f.hp) * grown())} / ${Math.ceil(f.max * grown())}` : ''; });
+  list.forEach(({ f, i }, k) => { const li = $('scores').children[k], v = Math.max(0, f.hp / f.max); li.classList.toggle('down', f.dead > 0); li.querySelector('u').style.setProperty('--v', v); li.querySelector('p').className = v < 0.35 ? 'low' : ''; li.querySelector('p span').textContent = i === me ? `${Math.ceil(Math.max(0, f.hp) * grown())} / ${Math.ceil(f.max * grown())}` : ''; });
 }
 function hud() {
   const p = S.f[me], t = Math.max(0, Math.ceil(S.phase === 'intro' ? MODES[S.mode].time : S.t));

@@ -12,7 +12,7 @@ const wake = (p) => { p.dead = 0.01; p.saved = true; }; // the simulation gets t
 
 // Monsters stand in their own spot and come back a while after they are beaten. Most mind their own business until somebody hurts them; these go for anyone who comes this close.
 export const HOT = { wolf: 215, ogre: 190, sapper: 200 };
-const TOUGH = { ogre: 1.25, shaman: 1.6 }, ORDER = 'gawsho', LOSE = 720; // they fight one or two at a time, so each can take more. LOSE: how far you have to run to shake them off
+const TOUGH = { ogre: 1.25, shaman: 1.6 }, ORDER = 'gawsho', ROAM = 370, LOSE = 380; // they fight one or two at a time, so each can take more. They go no further than ROAM from home, and give up when everyone has been further than LOSE from it, without hurting them, for a moment
 const boss = (s) => BOSS[stageOf(s).mobs];
 const FRESH = { stage: 0, open: false, hold: 0, beaten: 0, goal: 0, camps: [] };
 
@@ -42,16 +42,17 @@ function settle(s, rand) {
 }
 function rise(s, c) { spawn(s, c.k, c.x, c.y, TOUGH[c.k] ?? 1.8); const m = s.minions.at(-1); Object.assign(m, { home: { x: c.x, y: c.y }, foe: [], calm: 1.2, lost: 0, a: m.id % 2 ? Math.PI : 0 }); c.id = m.id; c.back = 0; }
 // Somebody hurt it, or came too close.
-export function anger(s, m, j) { if (m.foe.includes(j)) return; if (!m.foe.length) s.ev.push({ t: 'alert', x: m.x, y: m.y, id: m.id, k: m.k }); m.foe.push(j); m.lost = 0; }
+export function anger(s, m, j) { if (m.away) return; m.lost = 0; if (m.foe.includes(j)) return; if (!m.foe.length) s.ev.push({ t: 'alert', x: m.x, y: m.y, id: m.id, k: m.k }); m.foe.push(j); m.lost = 0; }
 // At its own spot, until there is someone to fight. Returns false when there is.
 export function idle(s, m) {
   if (m.calm > 0) m.calm -= DT; m.foe = m.foe.filter((j) => s.f[j]?.dead <= 0);
-  if (m.foe.length && (m.lost = m.foe.some((j) => near(s.f[j], m) < LOSE) ? 0 : m.lost + DT) > 2) m.foe = [];
-  if (!m.foe.length && HOT[m.k] && m.calm <= 0) { const j = s.f.findIndex((p) => p.dead <= 0 && p.veil <= 0 && p.inv <= 0 && near(p, m) < HOT[m.k] && clear(p, m)); if (j >= 0) anger(s, m, j); }
+  if (m.foe.length && (near(m, m.home) > ROAM || (m.lost = m.foe.some((j) => near(s.f[j], m.home) < LOSE) ? 0 : m.lost + DT) > 1.8)) { m.foe = []; m.away = true; } // it walks all the way home before it minds anyone again
+  if (m.away && near(m, m.home) <= 14) { m.away = false; m.calm = 0.8; }
+  if (!m.foe.length && !m.away && HOT[m.k] && m.calm <= 0) { const j = s.f.findIndex((p) => p.dead <= 0 && p.veil <= 0 && p.inv <= 0 && near(p, m) < HOT[m.k] && clear(p, m)); if (j >= 0) anger(s, m, j); }
   if (m.foe.length) return false;
-  if (near(m, m.home) > 14) { const go = walk(m, m.home), v = KINDS[m.k][1] * 1.3 * (m.slow > 0 ? 0.5 : 1); m.a = Math.atan2(go.y - m.y, go.x - m.x); m.x += Math.cos(m.a) * v * DT; m.y += Math.sin(m.a) * v * DT; }
+  if (near(m, m.home) > 14) { const go = walk(m, m.home), v = KINDS[m.k][1] * 1.7 * (m.slow > 0 ? 0.5 : 1); m.a = Math.atan2(go.y - m.y, go.x - m.x); m.x += Math.cos(m.a) * v * DT; m.y += Math.sin(m.a) * v * DT; }
   else m.a = Math.floor(s.tick / 260 + m.id * 0.37) % 2 ? Math.PI : 0; // looks around now and then
-  m.hp = Math.min(m.max, m.hp + m.max * 0.25 * DT); return true;
+  m.hp = Math.min(m.max, m.hp + m.max * 0.3 * DT); return true;
 }
 // Runs every tick. Returns how the quest ended, or null.
 export function quest(s, rand) {

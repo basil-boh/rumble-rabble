@@ -1,6 +1,7 @@
 // The town of story mode: everyone in it sees each other walk about and talk. Quests, the shop and friends are places you walk to.
 import { pad } from './touch.js';
-import { CLASSES } from './sim.js';
+import { CLASSES, UP, DOWN, LEFT, RIGHT } from './sim.js';
+import { keyMap } from './binds.js';
 import { W } from './map.js';
 import { drawHero } from './heroes.js';
 import { topOf, bodyOf } from './heromoves.js';
@@ -45,7 +46,7 @@ function join() {
     if (m.come) { const p = folk.get(m.come.id); folk.set(m.come.id, p ? Object.assign(p, m.come, { x: p.x, y: p.y, tx: m.come.x, ty: m.come.y }) : arrive(m.come)); }
     if (m.gone) { folk.delete(m.gone); bubbles.delete(m.gone); }
     if (m.at) for (const [id, px, py, left] of m.at) { const p = folk.get(id); if (p) { p.tx = px; p.ty = py; p.left = !!left; } }
-    if (m.said) { const p = folk.get(m.said.id), own = m.said.id === me.id; if (own || (p && !hidden.has(p.id))) { line(own ? me.name : p.name, m.said.text, own); bubble(m.said.id, m.said.text); } }
+    if (m.said) { const p = folk.get(m.said.id), own = m.said.id === me.id; if (own || (p && !hidden.has(p.id))) { line(own ? me.name : p.who ?? p.name, m.said.text, own); bubble(m.said.id, m.said.text); } }
     count();
   };
 }
@@ -53,13 +54,14 @@ const arrive = (p) => ({ ...p, tx: p.x, ty: p.y, vx: 0, vy: 0 }), count = () => 
 const bubble = (id, text) => bubbles.set(id, { text, until: performance.now() + 3500 + text.length * 60 });
 export function line(by, text, you) { const log = $('sidelog'); log.append(by ? el('li', you ? 'you' : '', el('b', '', by + ': '), text) : el('li', 'news', text)); while (log.children.length > 40) log.firstChild.remove(); log.scrollTop = 1e6; }
 export const say = (text) => send({ t: 'say', text });
+export const numbered = (name) => { const [a, b] = name.split('#'); return b ? [a, el('span', 'num', '#' + b)] : [a]; }; // the number after a name is smaller
 function paint() { // your corner of the screen
-  const h = hero(), c = $('w-face'); portrait(c, h.cls, 1, 'face', h.gear, 1, true); $('w-name').textContent = user?.name ?? ($('name').value.trim() || 'Player'); $('w-lv').textContent = `Level ${h.lv} ${CLASSES[h.cls].name}`;
+  const h = hero(), c = $('w-face'); portrait(c, h.cls, 1, 'face', h.gear, 1, true); $('w-name').replaceChildren(...numbered(user ? `${user.name}#${user.tag}` : $('name').value.trim() || 'Player')); $('w-lv').textContent = `Level ${h.lv} ${CLASSES[h.cls].name}`;
   $('w-exp').firstChild.style.width = h.pct + '%'; $('w-coins').textContent = h.coins.toLocaleString('en'); $('w-pals').textContent = user ? 'Friends' : 'Sign in'; count();
 }
 function card(p) { // another player, clicked on
   const c = document.createElement('canvas'); c.width = c.height = 120; portrait(c, p.cls, 1, 'face', p.gear, 1, true); const off = hidden.has(p.id), add = addButton(p.who);
-  $('w-card').replaceChildren(c, el('div', '', el('p', '', el('b', '', p.name), `Level ${p.lv} ${CLASSES[p.cls].name}`), el('div', 'row', ...(add ? [add] : []), btn(off ? 'Show their messages' : 'Hide their messages', '', () => { if (off) hidden.delete(p.id); else { hidden.add(p.id); bubbles.delete(p.id); } card(p); }), btn('Close', '', hush)))); $('w-card').hidden = false; $('w-talk').hidden = true;
+  $('w-card').replaceChildren(c, el('div', '', el('p', '', el('b', '', ...numbered(p.who ?? p.name)), `Level ${p.lv} ${CLASSES[p.cls].name}`), el('div', 'row', ...(add ? [add] : []), btn(off ? 'Show their messages' : 'Hide their messages', '', () => { if (off) hidden.delete(p.id); else { hidden.add(p.id); bubbles.delete(p.id); } card(p); }), btn('Close', '', hush)))); $('w-card').hidden = false; $('w-talk').hidden = true;
 }
 
 // ---------- walking ----------
@@ -68,10 +70,10 @@ function keepOut(p) {
   for (const [a, b, rx, ry] of BLOCKS) { const dx = (p.x - a) / (rx + 16), dy = (p.y - b) / (ry + 10), d = Math.hypot(dx, dy); if (d < 1) { const k = d < 0.01 ? 1 : 1 / d; p.x = a + (d < 0.01 ? 1 : dx) * k * (rx + 16); p.y = b + dy * k * (ry + 10); } }
   p.x = Math.max(30, Math.min(W - 24, p.x)); p.y = Math.max(382, Math.min(825, p.y));
 }
-const WAY = { KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0], KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1] };
+const STEP = { [LEFT]: [-1, 0], [RIGHT]: [1, 0], [UP]: [0, -1], [DOWN]: [0, 1] }, wayOf = (code) => STEP[keyMap('wasd')[code]];
 const free = () => on && !$('town').hidden;
 function walk(dt, now) {
-  let dx = 0, dy = 0; if (free() && pad.on) { dx = Math.cos(pad.a); dy = Math.sin(pad.a); if (!$('w-talk').hidden || !$('w-card').hidden) hush(); } else if (free()) for (const k of keys) { dx += WAY[k][0]; dy += WAY[k][1]; }
+  let dx = 0, dy = 0; if (free() && pad.on) { dx = Math.cos(pad.a); dy = Math.sin(pad.a); if (!$('w-talk').hidden || !$('w-card').hidden) hush(); } else if (free()) for (const k of keys) { const [x, y] = wayOf(k) ?? [0, 0]; dx += x; dy += y; }
   if (dx || dy) dest = then = null; else if (dest && free()) { dx = dest.x - me.x; dy = dest.y - me.y; if (Math.hypot(dx, dy) < 9) { dx = dy = 0; dest = null; } }
   const d = Math.hypot(dx, dy), v = d ? 290 : 0, was = { x: me.x, y: me.y }; me.vx = d ? dx / d * v : 0; me.vy = d ? dy / d * v : 0; if (Math.abs(me.vx) > 20) me.left = me.vx < 0; me.x += me.vx * dt; me.y += me.vy * dt; keepOut(me);
   if (dest && Math.hypot(me.x - was.x, me.y - was.y) < v * dt * 0.2) { me.stuck = (me.stuck ?? 0) + dt; if (me.stuck > 0.25) { dest = null; me.stuck = 0; } } else me.stuck = 0;
@@ -95,7 +97,7 @@ function person(g, text, p, time, top) {
   if (p === me) { g.strokeStyle = '#ffffffb0'; g.lineWidth = 3; g.beginPath(); g.ellipse(0, 1, 29, 10, 0, 0, 7); g.stroke(); }
   const s = grow(p.cls); g.save(); g.scale(s, s); drawHero(g, { cls: p.cls, in: { a: p.left ? Math.PI - 0.06 : 0.06 }, vx: p.vx, vy: p.vy, swing: 0, guard: 0, combo: 0, cd: [0, 0, 0, 0, 0], stun: 0, gear: p.gear, who: 'p' + (p.npc ? p.name : p === me ? 'me' : p.id) }, time); g.restore(); g.restore();
   top.push(() => { const y = py - (tallOf(p.cls) + (p.gear?.[2] >= 0 ? 12 : 0)) * k; if (p.npc) { text(p.name, px, y, 18, '#ffd35c'); if (p.name === 'Bram' && hero().cleared.length < QUESTS.length && !near?.npc) { const b = calm ? 0 : Math.sin(time * 4) * 4; text('!', px, y - 24 + b, 46, '#ffd35c', 900); } }
-    else { text(p.name, px, y, 16, p === me ? '#a8dcff' : '#ffffff', 700); text(`Lv ${p.lv ?? 1}`, px, y + 14, 12, '#ffe3a0', 700); }
+    else { text(p.who ?? p.name, px, y, 16, p === me ? '#a8dcff' : '#ffffff', 700); text(`Lv ${p.lv ?? 1}`, px, y + 14, 12, '#ffe3a0', 700); }
     const say = bubbles.get(p.npc ? p.name : p.id); if (say) { if (performance.now() > say.until) bubbles.delete(p.npc ? p.name : p.id); else balloon(g, px, y - 14, say.text); } });
 }
 const CHAT = [['Pim', 'Swords, staffs, silly hats!'], ['Wren', 'Need a tip? Come over here.'], ['Bram', 'Goblins have the old road. Anyone brave?'], ['Pim', 'Try before you buy!'], ['Wren', 'I counted nine wolves last night.'], ['Bram', 'A piece of the crown is out there somewhere.']]; let chat = 0, chatAt = 4;
@@ -114,7 +116,7 @@ export function setupTown(tools) {
   x = tools; if (matchMedia('(pointer: coarse)').matches) $('sidetext').placeholder = 'Say something'; $('w-map').onclick = () => go('map'); $('w-gear').onclick = $('w-me').onclick = () => go('gear'); $('w-pals').onclick = pals; $('w-out').onclick = () => { exit(); x.show('home'); }; $('w-near').onclick = () => near?.act();
   addEventListener('keydown', (e) => {
     if (!free() || e.metaKey || e.ctrlKey || e.target.matches?.('input, select, textarea')) return;
-    if (WAY[e.code]) { e.preventDefault(); keys.add(e.code); if (!$('w-talk').hidden || !$('w-card').hidden) hush(); } else if (e.code === 'KeyF' && near) { e.preventDefault(); if (!e.repeat) near.act(); } else if (e.code === 'Escape') hush();
+    if (wayOf(e.code)) { e.preventDefault(); keys.add(e.code); if (!$('w-talk').hidden || !$('w-card').hidden) hush(); } else if (e.code === 'KeyF' && near) { e.preventDefault(); if (!e.repeat) near.act(); } else if (e.code === 'Escape') hush();
   });
   addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
   $('c').addEventListener('pointerdown', (e) => {

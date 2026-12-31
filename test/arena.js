@@ -78,7 +78,7 @@ if (!part || part === 'maps') {
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!wall(c, r)) { const p = { x: c * 60 + 30, y: r * 60 + 30 }; for (let n = 0; n < 90 && Math.hypot(p.x - 90, p.y - 90) > 5; n++) Object.assign(p, route(p, { x: 90, y: 90 })); assert(Math.hypot(p.x - 90, p.y - 90) < 5, `${id} cell ${c},${r} cut off`); }
     let stuck = 0, burnt = 0;
     for (let n = 0; n < 250; n++) {
-      const s = makeState([makeFighter('a', 0)], 1, 'ffa', 1, id), p = s.f[0], spot = () => { const q = { x: 0, y: 0 }; do { q.x = 30 + Math.random() * 1740; q.y = 30 + Math.random() * 1140; collide(q, 22); } while ('LP'.includes(tileAt(q.x, q.y))); return q; }, to = spot(); Object.assign(p, spot());
+      const s = makeState([makeFighter('a', 0)], 1, 'ffa', 1, id), p = s.f[0], spot = () => { const q = { x: 0, y: 0 }; do { q.x = 30 + Math.random() * 1740; q.y = 30 + Math.random() * 1140; collide(q, 22); } while ('LP#'.includes(tileAt(q.x, q.y))); return q; }, to = spot(); Object.assign(p, spot());
       let t = 0; for (; t < 1200 && Math.hypot(to.x - p.x, to.y - p.y) > 14; t++) { s.phase = 'fight'; s.t = 99; const g = walk(p, to); p.in = { b: GO, a: 0, d: 0, g: Math.atan2(g.y - p.y, g.x - p.x) }; step(s); }
       if (t >= 1200) { stuck++; if (stuck < 4) console.log(id, 'stuck', p.x | 0, p.y | 0, '->', to.x | 0, to.y | 0); } burnt += p.max - p.hp;
     }

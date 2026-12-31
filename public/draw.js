@@ -399,6 +399,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
       if (m.home) { // story monsters always show their name and health. Red names come for you
         const z = touch ? 1.25 : 1, h = 7.5 * z, y = m.y - top - h, v = m.hp / m.max, hot = HOT[m.k] || m.foe.length;
         bar(m.id, m.x, y, (w * 0.75 + 30) * z, h, v, v > 0.35 ? 'bad' : 'hurt', time);
+        if (!m.foe.length && v < 1) for (let i = 0; i < 3; i++) { const u = (time * 0.9 + i / 3) % 1, px = m.x + (i - 1) * 17, py = m.y - 12 - u * 52, n = 5.5 * (1 - u * 0.4); g.globalAlpha = Math.sin(u * Math.PI); g.lineCap = 'round'; for (const [c, k] of [['#0f3a1c', 6], ['#8dff8a', 3]]) { g.beginPath(); g.moveTo(px - n, py); g.lineTo(px + n, py); g.moveTo(px, py - n); g.lineTo(px, py + n); line(c, k); } g.globalAlpha = 1; } // getting better
         text(NAMES[m.k], m.x, y - 10, 15 * z, hot ? '#ff8d78' : '#fff2c9', 700);
       } else if (w && m.hp < m.max) bar(m.id, m.x, m.y - top - 1, w + 6, 6, m.hp / m.max, 'bad', time);
     } });
