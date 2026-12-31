@@ -3,8 +3,7 @@ import { drawHero, flame, style } from './heroes.js';
 import { gearOf } from './story.js';
 import { settle } from './heromoves.js';
 import { drawBeast, drawCrystal, drawAltar, drawOrb } from './beasts.js';
-import { drawMob } from './mobmoves.js';
-import { portrait } from './wyrm.js';
+import { drawMob, portrait } from './painted.js';
 const INK = '#1d2a2b', TAU = Math.PI * 2;
 let g, t, saga = false; // saga: a story picture, with the story's monsters
 const hero = (cls, x, y, k, a = 0.1, more = {}) => { g.save(); g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 20 * k, 7 * k, 0, 0, TAU); g.fill(); g.translate(x, y); if (style.tall && !more.gear) k *= 0.86; g.scale(k, k); drawHero(g, { cls, in: { a }, vx: 0, vy: 0, swing: 0, guard: 0, combo: 0, cd: [0, 0, 0, 0, 0], stun: 0, ...more }, t + cls); g.restore(); };

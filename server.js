@@ -1,10 +1,10 @@
 import http from 'node:http';
 import os from 'node:os';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { WebSocketServer } from 'ws';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { cleanName, cleanChat } from './names.js';
 import { openDb } from './db.js';
 import { makeAccounts, sameSite, Ledger } from './accounts.js';
@@ -27,7 +27,20 @@ const PUBLIC_WAIT = +(process.env.PUBLIC_WAIT || 15), MAX_ROOMS = 300; // second
 if (process.env.TEST_SECONDS) for (const m of Object.values(MODES)) m.time = +process.env.TEST_SECONDS; // short matches for the tests
 const accounts = makeAccounts(await openDb().catch((e) => { console.error('No accounts, the database did not open:', e.message); return null; }), whereIs);
 const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', mp3: 'audio/mpeg', jpg: 'image/jpeg' };
-const FILES = new Set(['index.html', 'style.css', 'sim.js', 'map.js', 'bots.js', 'draw.js', 'heroes.js', 'beasts.js', 'scenes.js', 'modes.js', 'horde.js', 'brood.js', 'client.js', 'binds.js', 'account.js', 'countries.js', 'music.js', 'story.js', 'lands.js', 'edges.js', 'sights.js', 'wonders.js', 'wilds.js', 'feral.js', 'saga.js', 'raid.js', 'dragon.js', 'wyrm.js', 'gear.js', 'tale.js', 'pals.js', 'world.js', 'brush.js', 'landmarks.js', 'town.js', 'mobs.js', 'mobkit.js', 'wolf.js', 'heromoves.js', 'easel.js', 'hero-gunner.js', 'hero-samurai.js', 'hero-necromancer.js', 'hero-pyromancer.js', 'hero-frost-witch.js', 'hero-ranger.js', 'hero-paladin.js', 'hero-assassin.js', 'hero-engineer.js', 'hero-shaman.js', 'hero-pirate.js', 'hero-vampire.js', 'hero-druid.js', 'hero-time-mage.js', 'hero-moon-reaper.js', 'hero-jester.js', 'hero-valkyrie.js', 'hero-golem.js', 'hero-bear.js', 'summons.js', 'spells.js', 'toon.js', 'touch.js', 'icons.js', 'regalia.js', 'bedrock.js', 'forge.js', 'aura.js', 'mobmoves.js']);
+const FILES = new Set(['index.html', 'style.css', 'painted.js', 'view.js', 'sim.js', 'map.js', 'bots.js', 'draw.js', 'heroes.js', 'beasts.js', 'scenes.js', 'modes.js', 'horde.js', 'brood.js', 'client.js', 'binds.js', 'account.js', 'countries.js', 'music.js', 'story.js', 'lands.js', 'edges.js', 'sights.js', 'wonders.js', 'wilds.js', 'feral.js', 'saga.js', 'raid.js', 'dragon.js', 'wyrm.js', 'gear.js', 'tale.js', 'pals.js', 'world.js', 'brush.js', 'landmarks.js', 'town.js', 'mobs.js', 'mobkit.js', 'wolf.js', 'heromoves.js', 'easel.js', 'hero-gunner.js', 'hero-samurai.js', 'hero-necromancer.js', 'hero-pyromancer.js', 'hero-frost-witch.js', 'hero-ranger.js', 'hero-paladin.js', 'hero-assassin.js', 'hero-engineer.js', 'hero-shaman.js', 'hero-pirate.js', 'hero-vampire.js', 'hero-druid.js', 'hero-time-mage.js', 'hero-moon-reaper.js', 'hero-jester.js', 'hero-valkyrie.js', 'hero-golem.js', 'hero-bear.js', 'summons.js', 'spells.js', 'toon.js', 'touch.js', 'icons.js', 'regalia.js', 'bedrock.js', 'forge.js', 'aura.js', 'mobmoves.js']);
+// Files are read and squeezed once and then kept in memory, until they change on disk. The tag is a fingerprint of what is inside:
+// a browser that still has the same one gets a short "nothing new" instead of the file.
+const shelf = new Map();
+async function fetchFile(f) {
+  const at = new URL('./public/' + f, import.meta.url), when = await stat(at).then((s) => s.mtimeMs, () => 0), old = shelf.get(f); if (!when) return null; if (old?.when === when) return old;
+  let body = await readFile(at); if (f === 'index.html') body = Buffer.from(await dress(String(body)));
+  const kept = { when, body, tag: `W/"${createHash('sha1').update(body).digest('base64url')}"`, small: /\.(mp3|jpg)$/.test(f) ? null : await promisify(gzip)(body, { level: 9 }) }; shelf.set(f, kept); return kept;
+}
+// The page names every script the game starts with, so they all come at once instead of one finding the next.
+async function dress(page) {
+  const all = new Set(['client.js']); for (const f of all) for (const [, n] of String(await readFile(new URL('./public/' + f, import.meta.url))).matchAll(/^(?:import|export) .*? from '\.\/([\w-]+\.js)'/gm)) all.add(n);
+  return page.replace('<html lang="en">', `<html lang="en"${STORY ? ' data-story' : ''}>`).replace('</head>', [...all].map((n) => `<link rel="modulepreload" href="/${n}">`).join('') + '\n</head>');
+}
 const lan = () => Object.values(os.networkInterfaces()).flat().filter((a) => a.family === 'IPv4' && !a.internal).map((a) => `http://${a.address}:${PORT}`);
 const server = http.createServer(async (req, res) => {
   const f = req.url.split('?')[0].slice(1) || 'index.html';
@@ -37,11 +50,11 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ players, story: STORY, town: [...towns].reduce((n, t) => n + t.folk.size, 0) })); return;
   }
   if (!FILES.has(f) && !/^(voice\/[a-z]+-[a-z]+|music\/(lobby|battle))\.mp3$/.test(f) && !/^quest-[a-z]+\.jpg$/.test(f)) { res.writeHead(404).end('Not found'); return; }
-  const body = await readFile(new URL('./public/' + f, import.meta.url)).catch(() => null);
-  if (!body) { res.writeHead(404).end('Not found'); return; }
-  const head = { 'content-type': TYPES[f.split('.')[1]] + '; charset=utf-8', 'cache-control': /\.(mp3|jpg)$/.test(f) ? 'public, max-age=604800' : 'no-cache', 'x-content-type-options': 'nosniff', vary: 'accept-encoding' };
-  if (/\.(mp3|jpg)$/.test(f) || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { res.writeHead(200, head).end(body); return; }
-  res.writeHead(200, { ...head, 'content-encoding': 'gzip' }).end(await promisify(gzip)(body));
+  const kept = await fetchFile(f); if (!kept) { res.writeHead(404).end('Not found'); return; }
+  const head = { 'content-type': TYPES[f.split('.')[1]] + '; charset=utf-8', 'cache-control': /\.(mp3|jpg)$/.test(f) ? 'public, max-age=604800' : 'no-cache', etag: kept.tag, 'x-content-type-options': 'nosniff', vary: 'accept-encoding' };
+  if ((req.headers['if-none-match'] || '').includes(kept.tag.slice(3, -1))) { res.writeHead(304, head).end(); return; } // they have it already
+  if (!kept.small || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { res.writeHead(200, head).end(kept.body); return; }
+  res.writeHead(200, { ...head, 'content-encoding': 'gzip' }).end(kept.small);
 });
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';

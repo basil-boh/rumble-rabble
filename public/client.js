@@ -9,6 +9,7 @@ import { flag } from './countries.js';
 import { questOf, levelOf, strength, drop, progress } from './story.js';
 import { hero, setupTale, animate, lobbyTale, setPrize, clearPrize, paintPrize, bust } from './tale.js';
 import { setupTown, enter as enterTown, exit as exitTown, inTown, townFrame, townStill, line as sideLine, say as townSay, numbered } from './town.js';
+import { painted as storyArt } from './painted.js';
 import { setupPals, addButton, refreshPals } from './pals.js';
 import { CAST } from './story.js';
 import { GATE } from './saga.js';
@@ -56,7 +57,7 @@ addEventListener('resize', grow); grow();
 $('quick').onclick = () => connect({ t: 'quick', mode: want });
 async function countPlayers() {
   if ($('home').hidden || document.hidden) return;
-  try { const { players: n, town, story } = await (await fetch('/status')).json(); $('tale-open').hidden = !story; $('tale-open').querySelector('small').dataset.town = town ? `${town} in town now` : ''; $('count').textContent = (n ? `${n} ${n === 1 ? 'player' : 'players'} online now.` : 'Nobody else is online right now.') + (LOCAL ? ' This copy runs on a home network, so only people on the same Wi-Fi can be matched.' : ''); } catch { $('count').textContent = ''; }
+  try { const { players: n, town } = await (await fetch('/status')).json(); $('tale-open').querySelector('small').dataset.town = town ? `${town} in town now` : ''; $('count').textContent = (n ? `${n} ${n === 1 ? 'player' : 'players'} online now.` : 'Nobody else is online right now.') + (LOCAL ? ' This copy runs on a home network, so only people on the same Wi-Fi can be matched.' : ''); } catch { $('count').textContent = ''; }
 }
 countPlayers(); setInterval(countPlayers, 5000);
 $('code').value = (new URLSearchParams(location.search).get('lobby') || '').toUpperCase().slice(0, 4);
@@ -67,7 +68,8 @@ const placeSide = () => { const fight = !!S?.story && lob?.members.length > 1 &&
 const el = (tag, cls, ...kids) => { const o = document.createElement(tag); o.className = cls; o.append(...kids); return o; };
 let counted = '';
 setup(show);
-const tools = { show: (id) => { show(id); placeChat(); }, el, load, save, connect, send: (o) => send(o), town: enterTown, inTown, lobby: () => lob, chime, fighting: () => !!S || !!lob?.playing, join: (code) => connect({ t: 'join', code }) }; setupTale(tools); setupPals(tools); setupTown(tools);
+const tools = { show: (id) => { show(id); placeChat(); }, el, load, save, connect, send: (o) => send(o), town: enterTown, inTown, lobby: () => lob, chime, fighting: () => !!S || !!lob?.playing, join: (code) => connect({ t: 'join', code }) }; setupPals(tools);
+if ('story' in document.documentElement.dataset) { await storyArt(); setupTale(tools); setupTown(tools); $('tale-open').hidden = false; } // the server says so when story mode is on
 const send = (o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
 function leave(text = '') { const w = ws, back = !text && lob?.story; ws = null; w?.close(); $('report').hidden = true; S = null; lob = null; chatting = false; song(); if (back) enterTown(); else show('home'); placeChat(); $('hud').hidden = true; menu(false); refreshPals(); $('msg').textContent = text; history.replaceState(null, '', '/'); }
 

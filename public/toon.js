@@ -1,15 +1,18 @@
 // How abilities look in the top-down modes: still a cartoon, with ink outlines and flat colours, but each with its own shape, two or three shades and some weight.
 // Everything keeps the size the rules give it, so what you see is still what hits you.
 const TAU = Math.PI * 2, { sin, cos, min, max, PI, floor, sqrt, abs, hypot } = Math, INK = '#1d2a2b';
-let g; const on = (q) => { g = q; g.lineCap = g.lineJoin = 'round'; };
+// lamps: while the shapes of an effect are painted on a spare sheet (draw.js), its lights are only written down here and shine live. A light goes over the shapes only if it was the last thing painted.
+export const lamps = { list: null, drew: false, open: [] }, inked = () => { lamps.drew = true; if (lamps.open.length) { for (const q of lamps.open) q[0] = false; lamps.open = []; } };
+let g; const on = (q) => { g = q; g.lineCap = g.lineJoin = 'round'; lamps.drew = false; lamps.open = []; };
 const h = (i, s = 1) => { const v = sin(i * 127.1 + s * 311.7) * 43758.5453; return v - floor(v); }; // the same "random" number every time
 const C = (x, y, r) => { g.beginPath(); g.arc(x, y, max(0, r), 0, TAU); }, E = (x, y, a, b, t = 0) => { g.beginPath(); g.ellipse(x, y, max(0, a), max(0, b), t, 0, TAU); };
-const F = (c) => { g.fillStyle = c; g.fill(); }, L = (c, w) => { if (w > 0) { g.strokeStyle = c; g.lineWidth = w; g.stroke(); } };
+const F = (c) => { inked(); g.fillStyle = c; g.fill(); }, L = (c, w) => { if (w > 0) { inked(); g.strokeStyle = c; g.lineWidth = w; g.stroke(); } };
 const P = (p, close = true) => { g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (close) g.closePath(); };
 const at = (x, y, r, k, fn) => { g.save(); g.translate(x, y); if (r) g.rotate(r); if (k !== 1) g.scale(k, k); fn(); g.restore(); };
 const fade = (a, fn) => { if (a <= 0) return; g.save(); g.globalAlpha *= min(1, a); fn(); g.restore(); };
 const lights = {}; function glow(x, y, r, c, a = 1) {
   if (a <= 0 || r <= 0) return; const s = (lights[c] ??= (() => { const v = document.createElement('canvas'); v.width = v.height = 128; const q = v.getContext('2d'), d = q.createRadialGradient(64, 64, 0, 64, 64, 64); d.addColorStop(0, c); d.addColorStop(1, c + '00'); q.fillStyle = d; q.fillRect(0, 0, 128, 128); return v; })());
+  if (lamps.list) { const q = [lamps.drew, s, g.globalAlpha * min(1, a), g.getTransform(), x - r, y - r, r * 2]; lamps.list.push(q); lamps.open.push(q); return; }
   g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha *= min(1, a); g.drawImage(s, x - r, y - r, r * 2, r * 2); g.restore();
 }
 const out3 = (u) => 1 - (1 - u) ** 3, pop = (u) => (u < 0.18 ? (u / 0.18) * 1.18 : u < 0.3 ? 1.18 - (u - 0.18) * 1.5 : 1), sink = (u, from = 0.68) => (u < from ? 1 : max(0, 1 - ((u - from) / (1 - from)) ** 2));

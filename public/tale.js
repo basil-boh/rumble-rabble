@@ -1,9 +1,8 @@
 // Story mode's pages: the world map, the fighter page with its shop, the quest picker in the lobby, and what a quest paid.
 import { CLASSES } from './sim.js';
 import { portrait } from './draw.js';
-import { drawMob } from './mobmoves.js';
+import { drawMob, face } from './painted.js';
 import { scene } from './scenes.js';
-import { face } from './wyrm.js';
 import { MAPS } from './map.js';
 import { QUESTS, CHAPTERS, CAST, SETS, PER, setName, gearOf, SLOTS, ITEMS, PERKS, RANKS, questOf, keyOf, isOpen, levelOf, levelAt, progress, points, prize, blank, heroOf } from './story.js';
 import { api, user, signIn } from './account.js';

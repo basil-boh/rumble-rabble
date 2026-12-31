@@ -4,11 +4,7 @@ import { MAPS, W } from './map.js';
 import { TAU, leafy, paintOn, ctx, seed, rnd, span, pick, mix, haze, at, down, across, fill, line, form, poly, oval, box, glow, leaves, bough, crown, trunk, branch, tree, pine, bush, flower, grass, vine, rock, slab, cliff, peak, crystal, crystals, cloud, streak, rays, island, WOOD, STONE, masonry, beam, window_, door, cottage, lights, moving, clearLights, light, move, lampOn, torch, post, fence, banner, crownMark, mill, barn, tent, shroom } from './brush.js';
 import { castle, statue, scarecrow, ribs, palisade, powder, tower, cannon, hollowTree, rune, lintel, yard, throneRoom, hoard, skull, blaze } from './landmarks.js';
 import { LANDS } from './lands.js';
-export const FLAT = 0.6, SIGHT = 720, BACK = 350; export let TOP = 360, DEEP = 480, VIEW = SIGHT; // how squashed the floor is, where it starts, how deep it is, how tall the picture is, where the floor starts in it
-// Hills are deeper: their floor starts further back and the picture is taller than what is seen at once (SIGHT).
-export const measure = (id) => { const t = MAPS[id].tall; TOP = t ? 60 : 360; DEEP = t ? 1080 : 480; VIEW = t ? 1080 : SIGHT; };
-export const floorY = (y) => BACK + (y - TOP) * FLAT;
-export const depth = (y) => 0.9 + (y - TOP) / DEEP * 0.22; // things further back are a little smaller
+import { FLAT, SIGHT, BACK, TOP, DEEP, VIEW, measure, floorY, depth } from './view.js'; export { FLAT, SIGHT, BACK, TOP, DEEP, VIEW, measure, floorY, depth };
 const SHARP = 1.5, EDGE = 110; // the front layer is a little wider than the place, because it slides
 const near = (y) => 0.55 + (y - BACK) / 420 * 480 / DEEP; // how big small things on the floor are
 

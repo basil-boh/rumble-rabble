@@ -61,11 +61,15 @@ try {
   assert.equal((await (await fetch(`http://localhost:${port}/status`)).json()).town, 2); t2.ws.close(); await wait(60); assert.equal(last(t1, 'gone'), id(t2)); t1.ws.close(); await wait(60); assert.equal((await (await fetch(`http://localhost:${port}/status`)).json()).town, 0);
   // Friends can talk during a quest.
   const s1 = await conn({ t: 'create', name: 'S1', quest: '1-1' }), s2 = await conn({ t: 'join', code: s1.lobby.code, name: 'S2' }); s1.send({ t: 'start' }); await wait(150); assert(s1.lobby.playing); s2.send({ t: 'say', text: 'left side' }); await wait(60); assert.equal(s1.chat.at(-1).text, 'left side');
+  // Files come with a tag, and nobody downloads the same one twice.
+  const js = await fetch(`http://localhost:${port}/client.js`), tag = js.headers.get('etag'); assert.equal(js.status, 200); assert(tag && (await js.text()).length > 5e4);
+  assert.equal((await fetch(`http://localhost:${port}/client.js`, { headers: { 'if-none-match': tag } })).status, 304); assert.equal((await fetch(`http://localhost:${port}/client.js`, { headers: { 'if-none-match': 'W/"old"' } })).status, 200);
+  assert.equal((await fetch(`http://localhost:${port}/server.js`)).status, 404); assert((await (await fetch(`http://localhost:${port}/`)).text()).includes('data-story'));
   // Put away, as it is unless the server is told otherwise, story mode and its town cannot be reached. Everything else can.
   const shut = spawn('node', ['server.js'], { env: { ...process.env, PORT: 3985, DB: 'off', STORY: '' } });
   try {
     await new Promise((r) => shut.stdout.once('data', r)); const ask = (msg) => new Promise((res) => { const ws = new WebSocket('ws://localhost:3985'); ws.on('message', (d) => { res(JSON.parse(d)); ws.close(); }); ws.on('open', () => ws.send(JSON.stringify(msg))); });
-    assert.equal((await (await fetch('http://localhost:3985/status')).json()).story, false);
+    assert.equal((await (await fetch('http://localhost:3985/status')).json()).story, false); { const page = await (await fetch('http://localhost:3985/')).text(); assert(!page.includes('data-story') && !page.includes('wonders.js') && page.includes('modulepreload')); }
     assert((await ask({ t: 'town', name: 'A', cls: 0 })).err); assert((await ask({ t: 'create', name: 'A', quest: '1-1' })).err); assert((await ask({ t: 'create', name: 'A' })).lobby);
   } finally { shut.kill(); }
   console.log('net ok');

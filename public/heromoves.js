@@ -1,6 +1,6 @@
 // Story mode's champions in motion. Every pose is painted once by easel.js, in the background, and kept as a picture.
 import { colorsOf } from './gear.js';
-import { aura } from './aura.js';
+import { aura } from './painted.js';
 const TAU = Math.PI * 2, U = 0.385, STEPS = 8, RESTS = 8, WHEN = [0.03, 0.08, 0.13, 0.25, 0.36], LEAN = [-0.4, -1, 0.5, 1, 0.4];
 // how tall each stands in the painting, hat and all but not staffs
 const TOP = [292, 292, 312, 300, 372, 292, 296, 268, 300, 350, 318, 296, 306, 330, 304, 316, 316, 250], LEG = 146;
