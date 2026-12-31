@@ -2,6 +2,7 @@
 // Bodies are drawn from their feet up to about 75px; shots are drawn 20px above their real position.
 import assert from 'node:assert';
 import { clear } from '../public/map.js';
+import { lock } from '../public/touch.js';
 import { makeFighter, makeState, step, CLASSES, FIRE, assist } from '../public/sim.js';
 const parts = { feet: 5, belt: 20, chest: 35, face: 52, hat: 68 };
 let worst = 1;
@@ -37,4 +38,6 @@ for (const c of [0, 4, 5, 10]) {
   });
   console.log(CLASSES[c].name.padEnd(12), 'shaky aim damage without/with assist', got); assert(got[1] > got[0] * 1.15);
 }
+// Phone auto aim: it must cope with a fighter somebody has just hurt (this once froze every versus match on phones).
+{ const s = makeState([makeFighter('a', 14), makeFighter('b', 0)]); s.f.forEach((p, i) => Object.assign(p, { x: 480 + i * 80, y: 700, inv: 0 })); for (const foe of [undefined, 0, 1]) { s.f[1].foe = foe; assert.equal(lock(s, 0, 0)?.e, s.f[1], 'auto aim finds a hurt fighter'); } }
 console.log('aim ok');

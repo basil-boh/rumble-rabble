@@ -69,7 +69,7 @@ export function lock(s, me, n) {
   const p = s.f[me], v = PREVIEW[p.cls][n], max = far(p, n) + (v?.k === 'spot' ? v.r * 0.7 : 0), over = v?.k === 'spot' || v?.ghost; let best = null, bd = Infinity;
   for (const o of visible(s, me)) {
     const d = Math.hypot(o.x - p.x, o.y - p.y) - (o.r ?? 0); if (d > max || !(over || clear(p, o))) continue;
-    const q = d - (o.p ? 60 : 0) - (o.key === kept ? 45 : 0) - (o.e.foe?.includes(me) ? 160 : 0) + (o.e.inv > 0 ? 300 : 0); if (q < bd) { bd = q; best = o; }
+    const q = d - (o.p ? 60 : 0) - (o.key === kept ? 45 : 0) - (!o.p && o.e.foe?.includes(me) ? 160 : 0) + (o.e.inv > 0 ? 300 : 0); if (q < bd) { bd = q; best = o; }
   }
   if (!n) kept = best?.key ?? null; return best;
 }
