@@ -28,7 +28,7 @@ const AI = [
   [56, 92, 9999, ({ d }) => d < 480, ({ d, low, inc }) => d < 130 && (low || inc), ({ d }) => d > 120 && d < 330, ({ d }) => d < 190],
   [260, 480, 720, ({ d }) => d < 430, ({ hurt }) => hurt, ({ d, low }) => low || d < 110, ({ d }) => d < 260],
   [250, 360, 640, ({ d }) => d < 420, ({ low }) => low, ({ d, low }) => low || d < 100, ({ d }) => d < 250],
-  [52, 86, 9999, ({ d }) => d < 300, ({ d }) => d < 105, ({ d }) => d > 90 && d < 260, ({ d }) => d < 130],
+  [70, 110, 9999, ({ d }) => d < 430, ({ d }) => d > 80 && d < 220, ({ d, inc }) => (d > 90 && d < 270) || inc, ({ d }) => d < 430],
   [280, 560, 640, ({ d }) => d < 230, ({ d }) => d < 330, ({ d }) => d > 200 && d < 420, ({ d }) => d < 260],
   [125, 155, 9999, ({ d }) => d < 600, ({ d }) => d < 190, ({ d }) => d > 170 && d < 340, ({ d }) => d < 600],
   [60, 106, 9999, ({ d }) => d < 480, ({ d }) => d < 330, ({ d }) => d > 90 && d < 270, ({ d }) => d < 230],
@@ -53,7 +53,7 @@ export function bot(s, i, m) {
       if (v < best) { best = v; m.seen = o.key; }
     }
   }
-  const t = visible(s, i).find((o) => o.key === m.seen), worthy = t && (t.p || ['ogre', 'dragon', 'king', 'morrakh'].includes(t.e.k) || MINI[t.e.k] || (s.crystal && visible(s, i).filter((o) => Math.hypot(o.x - p.x, o.y - p.y) < 300).length > 5)), low = p.hp < p.max * 0.4;
+  const t = visible(s, i).find((o) => o.key === m.seen), worthy = t && (t.p || ['ogre', 'dragon', 'king', 'morrakh', 'yeti', 'magma', 'warden'].includes(t.e.k) || MINI[t.e.k] || (s.crystal && visible(s, i).filter((o) => Math.hypot(o.x - p.x, o.y - p.y) < 300).length > 5)), low = p.hp < p.max * 0.4;
   let go = null, hop = false;
   if (low) { let bd = 900; HEALS.forEach((h, n) => { const d = Math.hypot(h.x - p.x, h.y - p.y); if (s.heals[n] <= 0 && d < bd) { bd = d; go = h; } }); }
   if (t) {
@@ -77,7 +77,7 @@ export function bot(s, i, m) {
   // Do what the mode asks for, unless hurt or already busy with someone close.
   const job = !low && objective(s, i);
   if (job && Math.hypot(job.x - p.x, job.y - p.y) > job.r && (job.urgent || !t || Math.hypot(t.x - p.x, t.y - p.y) > 520)) go = walk(p, job);
-  if (p.level !== 0) for (const z of s.zones) if (z.o !== i && 'strike slam meteor cone lane keg bolt magnet roots spike quake sky stop mark venom'.includes(z.k) && coop(s) === (z.o === -1) && inZone(z, p)) {
+  if (p.level !== 0) for (const z of s.zones) if (z.o !== i && 'strike slam meteor cone lane keg bolt magnet roots spike quake sky stop eclipse mark venom'.includes(z.k) && coop(s) === (z.o === -1) && inZone(z, p)) {
     const side = z.k === 'cone' || z.k === 'lane' || z.sh === 'cone' || z.sh === 'lane' ? z.a + (Math.sin(Math.atan2(p.y - z.y, p.x - z.x) - z.a) > 0 ? 1.57 : -1.57) : Math.atan2(p.y - z.y, p.x - z.x);
     go = { x: p.x + Math.cos(side) * 100, y: p.y + Math.sin(side) * 100 };
   }

@@ -1,6 +1,7 @@
 // Story mode monsters, second design: painted forms, real skulls under the faces (moving them is mobmoves.js). Feet at 0,0, facing right. A person is about 190 tall.
 import { mix, ramp, deep, at, along, line, fill, dot, ball, glow, ff, plate, strap, chain, thorn, stud, gem, teeth, cloth, skull, deltoid, upper, fore, thigh, calf, grip, talons, paw, boot, figure, paint, pose, turn, done, strike, step, g } from './mobkit.js';
 import { drawWolf, fur } from './wolf.js';
+import { WILD, WILD_AIR } from './wilds.js';
 const BONE = ramp('#4a3a2c', '#b8a582', '#efe4c6'), IRON = ramp('#10131d', '#454e63', '#a3b1c8'), DARK = ramp('#07080f', '#262c3e', '#7486a6'), GOLD = ramp('#4a2606', '#c08322', '#ffd973'), HIDE = ramp('#1a0e08', '#5b3a22', '#a97a4a'), WOOD = ramp('#1c0f09', '#5a3922', '#a87c50'), RED = ramp('#24060c', '#8b1d2a', '#e2625a'), STEEL = ramp('#1c2230', '#7f8ca3', '#e4edf7');
 const eye = (c, core = '#fffbe0') => { fill('M-13 -5C-4 -10 10 -8 15 -1C10 7 -4 8 -11 4Z', '#0c0608'); ff('M-9 -1C-2 -6 7 -5 11 0C5 4 -4 4 -9 -1Z', c, 4, [['M-9 -4L12 -4L12 -1.800L-9 -2Z', c[1]]], 0, 0.8); fill('M0 -3.200Q3.200 0 1 3.200Q-1.600 0 0 -3.200Z', '#140406'); fill(ball(-2.6, -1, 1.1), core); };
 
@@ -232,11 +233,11 @@ function king(t) { // Grubnik: black plate, a stolen crown, and the light breaki
   plate('M-180 -298C-192 -340 -146 -378 -94 -368C-58 -362 -42 -332 -54 -302C-94 -278 -146 -278 -180 -298Z', DARK, 3, GOLD, [['M-164 -316C-160 -346 -128 -362 -96 -356', DARK[6], 3]], 16, 6); plate('M-116 -356L-92 -326L-110 -290L-140 -290L-152 -326Z', GOLD, 3, GOLD, [], 9, 2.6); skull(-121, -316, 1.75, BONE, -0.08);
 }
 
-const ALL = { goblin: [goblin, 420, 380], archer: [archer, 480, 400], sapper: [sapper, 420, 380], shaman: [shaman, 460, 460], ogre: [ogre, 680, 560], king: [king, 700, 620] };
-const AIR = { goblin: ['#fff2b8', '#0d1c3a', '#eaffc0'], archer: ['#d8f2ff', '#0a1838', '#c8f6ff'], sapper: ['#ffd08a', '#3a0d24', '#ffc88a'], shaman: ['#c8a8ff', '#120636', '#ffb4ff'], ogre: ['#ffc48a', '#240a2a', '#ffb07a'], king: ['#ffd48a', '#1a0620', '#ffc86a'] };
+const ALL = { ...WILD, goblin: [goblin, 420, 380], archer: [archer, 480, 400], sapper: [sapper, 420, 380], shaman: [shaman, 460, 460], ogre: [ogre, 680, 560], king: [king, 700, 620] };
+const AIR = { ...WILD_AIR, goblin: ['#fff2b8', '#0d1c3a', '#eaffc0'], archer: ['#d8f2ff', '#0a1838', '#c8f6ff'], sapper: ['#ffd08a', '#3a0d24', '#ffc88a'], shaman: ['#c8a8ff', '#120636', '#ffb4ff'], ogre: ['#ffc48a', '#240a2a', '#ffb07a'], king: ['#ffd48a', '#1a0620', '#ffc86a'] };
 export const mob = (ctx, k, x, y, z = 1, t = 1, flip = false) => { const w = { wolf: 100, ogre: 92, king: 100 }[k] ?? 52; ctx.save(); ctx.fillStyle = '#0008'; ctx.beginPath(); ctx.ellipse(x, y + 1, w * z, w * 0.17 * z, 0, 0, 7); ctx.fill(); if (k === 'wolf') { ctx.lineJoin = ctx.lineCap = 'round'; ctx.translate(x, y); ctx.scale(flip ? -z : z, z); drawWolf(ctx, t); } else { const [fn, W, H] = ALL[k], c = 0.66; figure(ctx, x, y, z * c, flip, W, H, AIR[k], () => fn(t)); } ctx.restore(); };
 // One finished picture of a monster in the pose it is held in now: s pixels to a unit, feet 30 units above the bottom edge.
 export function still(k, t, s) {
-  if (k !== 'wolf') { const [fn, w, h] = ALL[k], big = pose.hit && { ogre: [980, 760], king: [900, 720], goblin: [520, 460] }[k], [W, H] = big || [w + 60, h]; return { c: paint(W, H, s, AIR[k], () => fn(t)), W, H }; }
+  if (k !== 'wolf') { const [fn, w, h] = ALL[k], big = pose.hit && ({ ogre: [980, 760], king: [900, 720], goblin: [520, 460] }[k] ?? (WILD[k] && ALL[k].slice(3))), [W, H] = big || [w + 60, h]; return { c: paint(W, H, s, AIR[k], () => fn(t)), W, H }; }
   const W = 400, H = 220, c = document.createElement('canvas'); c.width = Math.ceil(W * s); c.height = Math.ceil(H * s); const q = c.getContext('2d'); q.lineJoin = q.lineCap = 'round'; q.setTransform(s, 0, 0, s, c.width / 2, c.height - 30 * s); drawWolf(q, t); return { c, W, H };
 }

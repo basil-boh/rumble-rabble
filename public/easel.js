@@ -5,9 +5,9 @@ import { headgear, backpiece, behind, sling } from './regalia.js';
 import { forgeWeapon, shoulders, greave, GROW } from './forge.js';
 import { ITEMS } from './story.js';
 import * as K from './mobkit.js';
-export const SLUG = ['gunner', 'samurai', 'necromancer', 'pyromancer', 'frost-witch', 'ranger', 'paladin', 'assassin', 'engineer', 'shaman', 'pirate', 'vampire', 'druid', 'time-mage', 'monk', 'jester', 'valkyrie', 'golem'];
+export const SLUG = ['gunner', 'samurai', 'necromancer', 'pyromancer', 'frost-witch', 'ranger', 'paladin', 'assassin', 'engineer', 'shaman', 'pirate', 'vampire', 'druid', 'time-mage', 'moon-reaper', 'jester', 'valkyrie', 'golem'];
 // Where shop items sit: top of the head and between the shoulder blades, each x, y, size and tilt. Both grow with the set.
-const FIT = [[[5, -306, 1], [-22, -228, 1]], [[18, -280, 1], [-14, -226, 1]], [[24, -298, 1], [-10, -226, 1]], [[16, -301, 1], [-12, -226, 1]], [[2, -303, 1], [-6, -222, 1]], [[-8, -300, 1], [-14, -222, 1]], [[17, -290, 1], [-8, -222, 1]], [[4, -276, 1], [-20, -196, 1]], [[21, -300, 1], [-14, -222, 1]], [[-16, -300, 1], [-10, -222, 1]], [[16, -316, 1], [-14, -222, 1]], [[20, -298, 1], [-12, -222, 1]], [[9, -290, 1], [-8, -226, 1]], [[14, -318, 1], [0, -216, 1]], [[8, -282, 1], [-8, -210, 1]], [[-14, -298, 1], [-12, -222, 1]], [[-10, -290, 1], [-4, -222, 1]], [[148, -212, 1], [-20, -200, 1]]];
+const FIT = [[[5, -306, 1], [-22, -228, 1]], [[18, -280, 1], [-14, -226, 1]], [[24, -298, 1], [-10, -226, 1]], [[16, -301, 1], [-12, -226, 1]], [[2, -303, 1], [-6, -222, 1]], [[-8, -300, 1], [-14, -222, 1]], [[17, -290, 1], [-8, -222, 1]], [[4, -276, 1], [-20, -196, 1]], [[21, -300, 1], [-14, -222, 1]], [[-16, -300, 1], [-10, -222, 1]], [[16, -316, 1], [-14, -222, 1]], [[20, -298, 1], [-12, -222, 1]], [[9, -290, 1], [-8, -226, 1]], [[14, -318, 1], [0, -216, 1]], [[11, -300, 1], [-8, -222, 1]], [[-14, -298, 1], [-12, -222, 1]], [[-10, -290, 1], [-4, -222, 1]], [[148, -212, 1], [-20, -200, 1]]];
 const HITS = [-0.5, -1, 0.6, 1, 1.5], STEPS = 8, RESTS = 8, own = {};
 function stance(name, cls) {
   const n = +name.slice(1); Object.assign(K.pose, { near: 0, far: 0, nl: 0, fl: 0, hit: 0 });

@@ -1,18 +1,18 @@
 // How a quest plays out inside the shared simulation: the places it goes through, the monsters that live there, the gate between them, and the monsters only found in story mode.
-import { W, H, HEALS, useMap, collide, walk, clear, wall, CELL, MAPS } from './map.js';
+import { W, H, HEALS, MAP, useMap, collide, walk, clear, wall, CELL, MAPS } from './map.js';
 import { DT, foes, damage, push, zone, shoot } from './sim.js';
 import { KINDS, spawn, pick, near } from './modes.js';
 import { questOf, FOES } from './story.js';
 
-export const GATE = { x: W - 75, y: H / 2, r: 95 };
-const START = (i, n) => ({ x: 90 + ((i * 2) % 3) * 85, y: H / 2 + (i - (n - 1) / 2) * 75 });
+export const GATE = { get x() { return MAPS[MAP].gate?.[0] ?? W - 75; }, get y() { return MAPS[MAP].gate?.[1] ?? H / 2; }, r: 95 }; // of the place in use
+const START = (i, n) => { const [x, y] = MAPS[MAP].start ?? [90, H / 2]; return { x: x + ((i * 2) % 3) * 85, y: y + (i - (n - 1) / 2) * 75 }; };
 export const stageOf = (s) => questOf(s.story.id).stages[s.story.stage];
 const BOSS = { K: 'king', D: 'morrakh' }; // a boss is alone, and the quest ends with it
 const wake = (p) => { p.dead = 0.01; p.saved = true; }; // the simulation gets them up where they are
 
 // Monsters stand in their own spot and come back a while after they are beaten. Most mind their own business until somebody hurts them; these go for anyone who comes this close.
-export const HOT = { wolf: 215, ogre: 190, sapper: 200 };
-const TOUGH = { ogre: 1.25, shaman: 1.6 }, ORDER = 'gawsho', ROAM = 370, LOSE = 380; // they fight one or two at a time, so each can take more. They go no further than ROAM from home, and give up when everyone has been further than LOSE from it, without hurting them, for a moment
+export const HOT = { wolf: 215, ogre: 190, sapper: 200, jackal: 215, ghost: 230, yeti: 200, magma: 220, warden: 210 };
+const TOUGH = { ogre: 1.25, shaman: 1.6, yeti: 1.25, magma: 1.25, warden: 1.25 }, ORDER = 'gacinmwsjhlovyr', ROAM = 370, LOSE = 380; // they fight one or two at a time, so each can take more. They go no further than ROAM from home, and give up when everyone has been further than LOSE from it, without hurting them, for a moment
 const boss = (s) => BOSS[stageOf(s).mobs];
 const FRESH = { stage: 0, open: false, hold: 0, beaten: 0, goal: 0, camps: [] };
 
@@ -32,9 +32,9 @@ function settle(s, rand) {
   const st = s.story, n = s.f.length, mobs = stageOf(s).mobs; if (boss(s)) return;
   st.goal = Math.round(mobs.length * (0.7 + 0.3 * n)); const total = Math.min(11, Math.round(mobs.length * (0.85 + 0.15 * n))), list = Array.from({ length: total }, (_, i) => mobs[i % mobs.length]).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
   st.camps = list.map((l) => ({ k: FOES[l], id: 0, back: 0 })); st.camps.forEach((c, i) => {
-    let best = null, bd = -1;
+    let best = null, bd = -1; const hill = MAPS[MAP].tall && START(0, 1);
     for (let t = 0; t < 40; t++) {
-      const q = { x: 540 + (i + 0.5 + (rand(s) - 0.5) * 1.6) / total * 1020, y: 415 + rand(s) * 370 }; if (wall(Math.floor(q.x / CELL), Math.floor(q.y / CELL)) || q.x > GATE.x - 170) continue; collide(q, 30);
+      const q = { x: 540 + (i + 0.5 + (rand(s) - 0.5) * 1.6) / total * 1020, y: 415 + rand(s) * 370 }; if (hill) { q.x = 70 + rand(s) * (W - 140); q.y = 80 + rand(s) * (H - 160); if (near(q, hill) < 420 || near(q, GATE) < 190) continue; } if (wall(Math.floor(q.x / CELL), Math.floor(q.y / CELL)) || (!hill && q.x > GATE.x - 170)) continue; collide(q, 30);
       const d = Math.min(400, ...st.camps.slice(0, i).map((o) => near(o, q)), ...HEALS.map((h) => near(h, q) * 1.6)); if (d > bd) { bd = d; best = q; }
     }
     Object.assign(c, best ?? { x: 900, y: H / 2 }); rise(s, c);

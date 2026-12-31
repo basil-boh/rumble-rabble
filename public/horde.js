@@ -86,12 +86,12 @@ function bring(s, k, x, y, more) {
 }
 
 // ---------- moving and hitting ----------
-const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x), turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+export const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x), turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const gem = (s) => ({ e: s.crystal, x: s.crystal.x, y: s.crystal.y, r: 95, p: 0, key: 'c' });
 function go(m, a, v) { if (m.slow > 0) v *= MINI[m.k] ? 0.7 : 0.5; m.x += Math.cos(a) * v * DT; m.y += Math.sin(a) * v * DT; }
-function toward(m, t, v = KINDS[m.k][1]) { m.a = angle(m, m.free ? t : walk(m, t)); go(m, m.a, v); }
+export function toward(m, t, v = KINDS[m.k][1]) { m.a = angle(m, m.free ? t : walk(m, t)); go(m, m.a, v); }
 // Walk up and hit. Returns true on the tick it lands.
-function fight(s, m, t, v) {
+export function fight(s, m, t, v) {
   if (near(m, t) >= reachOf(m, t) || !(m.free || t.key === 'c' || clear(m, t))) { toward(m, t, v); return false; }
   m.a = angle(m, t); if (m.cd > 0) return false;
   m.cd = KINDS[m.k][4]; m.sw = 0.25; damage(s, t.e, KINDS[m.k][3], -1, 'minion'); push(t.e, m.a, 90); return true;
@@ -104,9 +104,9 @@ function hold(m, t, min, max, lob) {
   const d = near(m, t); if (d > max || !(lob || open(m, t))) { toward(m, t); return false; }
   m.a = angle(m, t); if (d < min && t.p) go(m, m.a + Math.PI, KINDS[m.k][1] * 0.8); return true;
 }
-function rest(m) { if (!(m.busy > 0)) return false; m.busy -= DT; m.dizzy = Math.max(0, (m.dizzy || 0) - DT); m.hop = Math.max(0, (m.hop || 0) - DT); return true; }
+export function rest(m) { if (!(m.busy > 0)) return false; m.busy -= DT; m.dizzy = Math.max(0, (m.dizzy || 0) - DT); m.hop = Math.max(0, (m.hop || 0) - DT); return true; }
 // A charge. It ends at a wall or the crystal, and running into a wall leaves them dizzy.
-function charge(s, m, dmg, body, dizzy) {
+export function charge(s, m, dmg, body, dizzy) {
   if (!(m.dash > 0)) return false;
   m.dash -= DT; m.x += m.dx * DT; m.y += m.dy * DT;
   for (const o of foes(s, -1)) if (near(o, m) < body + (o.key === 'c' ? 62 : 14) && !m.hits.includes(o.key)) { m.hits.push(o.key); damage(s, o.e, dmg, -1, MINI[m.k] ? m.k : 'minion'); push(o.e, angle(m, o), 620); if (o.key === 'c') m.dash = 0; }
@@ -116,7 +116,7 @@ function charge(s, m, dmg, body, dizzy) {
 
 // ---------- marks on the floor ----------
 // n is what happens when it lands, sh its shape. w: half width of a lane, half angle of a cone, or the safe middle of a donut. c: how hard it hits the crystal.
-const mark = (s, m, n, sh, x, y, r, t, dmg, more) => s.zones.push({ id: s.id++, k: 'mark', n, sh, x, y, r, a: 0, w: 0, t, T: t, o: -1, m: m.id, by: MINI[m.k] ? m.k : 'minion', dmg, ...more });
+export const mark = (s, m, n, sh, x, y, r, t, dmg, more) => s.zones.push({ id: s.id++, k: 'mark', n, sh, x, y, r, a: 0, w: 0, t, T: t, o: -1, m: m.id, by: MINI[m.k] ? m.k : 'minion', dmg, ...more });
 const pool = (s, x, y, r) => s.zones.push({ id: s.id++, k: 'venom', x, y, r, t: 5, o: -1, n: 0 });
 export function inMark(z, p, pad = 22) {
   const d = near(z, p), a = angle(z, p) - (z.a || 0);
@@ -134,18 +134,18 @@ export function ground(s, z) {
   if (z.t > 0) return true;
   if (z.n === 'dash') { m.dash = z.r / z.v; m.dx = Math.cos(z.a) * z.v; m.dy = Math.sin(z.a) * z.v; m.hits = []; return false; }
   if (z.n === 'leap') { m.x = z.x; m.y = z.y; m.hop = 0; } if (z.n === 'rise') { m.dig = m.free = 0; m.up = 4.5; m.cd = 0.5; m.x = z.x; m.y = z.y; collide(m, 14); }
-  if (z.n === 'venom') { pool(s, z.x, z.y, z.r); s.ev.push({ t: 'splat', x: z.x, y: z.y }); } else if (z.n === 'chill') s.ev.push({ t: 'nova', x: z.x, y: z.y, r: z.r }); else if (z.n === 'blast') s.ev.push({ t: 'boom', x: z.x, y: z.y, r: z.r, k: 'rocket' });
+  if (z.n === 'venom') { pool(s, z.x, z.y, z.r); s.ev.push({ t: 'splat', x: z.x, y: z.y }); } else if (z.n === 'spit') { s.ev.push({ t: 'boom', x: z.x, y: z.y, r: z.r, k: 'fire' }); s.zones.push({ id: s.id++, k: 'fire', x: z.x, y: z.y, r: z.r * 0.7, t: 2.2, o: -1, n: 0 }); } else if (z.n === 'chill') s.ev.push({ t: 'nova', x: z.x, y: z.y, r: z.r }); else if (z.n === 'blast') s.ev.push({ t: 'boom', x: z.x, y: z.y, r: z.r, k: 'rocket' });
   else if (z.sh === 'lane' || z.sh === 'cone') s.ev.push({ t: 'lash', n: z.n, x: z.x, y: z.y, a: z.a, r: z.r }); else s.ev.push(z.r > 90 ? { t: 'quake', x: z.x, y: z.y, r: z.r } : { t: 'spike', x: z.x, y: z.y });
   for (const o of foes(s, -1)) if (inMark(z, o, o.r * 0.7)) {
-    damage(s, o.e, z.dmg * (o.key === 'c' ? z.c ?? 0.4 : 1), -1, z.by); push(o.e, angle(z, o), z.n === 'venom' || z.n === 'web' ? 0 : 300);
+    damage(s, o.e, z.dmg * (o.key === 'c' ? z.c ?? 0.4 : 1), -1, z.by); push(o.e, angle(z, o), z.push ?? (z.n === 'venom' || z.n === 'web' ? 0 : 300));
     if (o.p && z.n === 'chill') afflict(o.e, 1, 2.2); if (o.p && z.n === 'web') afflict(o.e, 0.5, 2.5); if (o.p && z.n === 'stomp') afflict(o.e, 0.35, 0);
   }
   return false;
 }
-// The share of a hit that gets past a shield bearer. From the front it is very little.
+// The share of a hit that gets past a shield bearer. From the front it is very little. The bone knight drops his guard while he swings.
 export function shielded(s, m, from) {
-  if (m.stun > 0 || Math.abs(turn(angle(m, from) - m.a)) > 1.15) return 1;
-  s.ev.push({ t: 'block', x: m.x + Math.cos(m.a) * 20, y: m.y + Math.sin(m.a) * 20 }); return 0.2;
+  if (m.stun > 0 || m.busy > 0 || Math.abs(turn(angle(m, from) - m.a)) > 1.15) return 1;
+  s.ev.push({ t: 'block', x: m.x + Math.cos(m.a) * 20, y: m.y + Math.sin(m.a) * 20 }); return m.k === 'knight' ? 0.4 : 0.2;
 }
 
 // ---------- minds ----------
@@ -232,7 +232,7 @@ const MIND = {
 };
 MIND.slimelet = MIND.slime;
 function raise(s, m, n, most) { const have = s.minions.filter((q) => q.by === m.id).length; for (let i = 0; i < Math.min(n, most - have, crowdCap(s) + 6 - alive(s)); i++) { const q = bring(s, 'bone', m.x + Math.cos(i * 1.3 + m.a) * 60, m.y + Math.sin(i * 1.3 + m.a) * 60, { by: m.id }); s.ev.push({ t: 'raise', x: q.x, y: q.y }); } }
-function leap(s, m, t, r, dmg) { const q = { x: t.x, y: t.y }; collide(q, 30); m.hop = 1; m.busy = 1.2; mark(s, m, 'leap', 'ring', q.x, q.y, r, 1, dmg); }
+export function leap(s, m, t, r, dmg) { const q = { x: t.x, y: t.y }; collide(q, 30); m.hop = 1; m.busy = 1.2; mark(s, m, 'leap', 'ring', q.x, q.y, r, 1, dmg); }
 
 // One monster's turn. Returns true if it is one of ours, so the ordinary walk-and-hit should not run.
 export function horde(s, m, rand) {

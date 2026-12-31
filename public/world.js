@@ -3,11 +3,14 @@
 import { MAPS, W } from './map.js';
 import { TAU, leafy, paintOn, ctx, seed, rnd, span, pick, mix, haze, at, down, across, fill, line, form, poly, oval, box, glow, leaves, bough, crown, trunk, branch, tree, pine, bush, flower, grass, vine, rock, slab, cliff, peak, crystal, crystals, cloud, streak, rays, island, WOOD, STONE, masonry, beam, window_, door, cottage, lights, moving, clearLights, light, move, lampOn, torch, post, fence, banner, crownMark, mill, barn, tent, shroom } from './brush.js';
 import { castle, statue, scarecrow, ribs, palisade, powder, tower, cannon, hollowTree, rune, lintel, yard, throneRoom, hoard, skull, blaze } from './landmarks.js';
-export const FLAT = 0.6, TOP = 360, DEEP = 480, VIEW = 720, BACK = 350; // how squashed the floor is, where it starts, how deep it is, how tall the picture is, where the floor starts in it
+import { LANDS } from './lands.js';
+export const FLAT = 0.6, SIGHT = 720, BACK = 350; export let TOP = 360, DEEP = 480, VIEW = SIGHT; // how squashed the floor is, where it starts, how deep it is, how tall the picture is, where the floor starts in it
+// Hills are deeper: their floor starts further back and the picture is taller than what is seen at once (SIGHT).
+export const measure = (id) => { const t = MAPS[id].tall; TOP = t ? 60 : 360; DEEP = t ? 1080 : 480; VIEW = t ? 1080 : SIGHT; };
 export const floorY = (y) => BACK + (y - TOP) * FLAT;
 export const depth = (y) => 0.9 + (y - TOP) / DEEP * 0.22; // things further back are a little smaller
 const SHARP = 1.5, EDGE = 110; // the front layer is a little wider than the place, because it slides
-const near = (y) => 0.55 + (y - BACK) / 420; // how big small things on the floor are
+const near = (y) => 0.55 + (y - BACK) / 420 * 480 / DEEP; // how big small things on the floor are
 
 // ---------- colours, dark to light ----------
 const LEAF = ['#1d4a2c', '#33702f', '#5a9a35', '#a2cb4e'], DEEPLEAF = ['#153a2b', '#245a33', '#3f7f37', '#7cb04a'], PINK = ['#7c315f', '#bb5484', '#ea93b4', '#ffd3df'], GOLD = ['#7a3517', '#b85c1e', '#e39a30', '#fbd062'], RED = ['#5e1f1c', '#a03a22', '#d96a2e', '#f8ab4e'];
@@ -15,35 +18,35 @@ const BARK = ['#33231d', '#5f4635', '#8b6a4d'], GREY = ['#454855', '#6f7382', '#
 const EARTH = ['#7d5a38', '#b48a58', '#cfa971'], NIGHT_LEAF = ['#0b2430', '#154048', '#23645f', '#48978a'], NIGHT_BARK = ['#0d1822', '#1d2f3a', '#37525a'];
 
 // ---------- the floor ----------
-function ground(G, o = {}) { // G: back, middle, front, light patches, dark patches
+export function ground(G, o = {}) { // G: back, middle, front, light patches, dark patches
   const q = ctx(); let d = `M-10 ${VIEW + 10}L-10 ${BACK - 8}`; for (let x = 0; x <= W + 40; x += 40) d += `L${x} ${BACK - 11 - (o.wave ?? 5) * (0.5 + 0.5 * Math.sin(x * 0.012)) - (x * 13 % 5)}`; d += `L${W + 40} ${VIEW + 10}Z`; fill(d, down(BACK - 14, VIEW, G[0], G[1], G[1], G[2])); q.save(); q.clip(new Path2D(d));
-  for (let i = 0; i < (o.patches ?? 70); i++) { const y = span(BACK + 4, VIEW), k = 0.3 + (y - BACK) / 260, x = rnd() * W; streak(x, y, span(60, 190) * k, span(5, 15) * k, i % 2 ? G[3] : G[4]); }
+  for (let i = 0; i < (o.patches ?? 70); i++) { const y = span(BACK + 4, VIEW), k = 0.3 + (y - BACK) / 260 * 480 / DEEP, x = rnd() * W; streak(x, y, span(60, 190) * k, span(5, 15) * k, i % 2 ? G[3] : G[4]); }
   q.restore(); q.save(); // everything after this may stand up in front of the scenery
 }
 const smooth = (l, m = 10) => { const o = []; for (let i = 0; i < l.length - 1; i++) { const a = l[Math.max(0, i - 1)], b = l[i], c = l[i + 1], e = l[Math.min(l.length - 1, i + 2)]; for (let j = 0; j < m; j++) { const t = j / m; o.push(b.map((_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - e[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + e[k]) * t ** 3))); } } return [...o, l.at(-1)]; };
 const ribbon = (l, more, c, dy = 0) => { let a = '', b = ''; l.forEach(([x, y, w], i) => { const p = l[Math.max(0, i - 1)], s = l[Math.min(l.length - 1, i + 1)], ux = s[0] - p[0], uy = (s[1] - p[1]) / 0.42, h = Math.hypot(ux, uy) || 1, z = w + more + Math.sin(i * 1.7) * w * 0.05, nx = -uy / h * z, ny = ux / h * z * 0.42; a += `${i ? 'L' : 'M'}${x + nx} ${y + ny + dy}`; b = `L${x - nx} ${y - ny + dy}` + b; }); fill(a + b + 'Z', c); };
-let waiting = []; const later = (d) => waiting.push(d), stand = () => { const l = waiting; waiting = []; for (const d of l) d(); }; // landmarks are painted after the floor, so their feet show
+let waiting = []; export const later = (d) => waiting.push(d), stand = () => { const l = waiting; waiting = []; for (const d of l) d(); }; // landmarks are painted after the floor, so their feet show
 // Trodden paths: each a list of [x, y, half width]. They share one edge, so crossings run together.
-function paths(all, C, blades) {
+export function paths(all, C, blades) {
   const L = all.map((l) => smooth(l)); for (const l of L) ribbon(l, 10, mix(C[0], '#1c1410', 0.25) + '66', 4); for (const l of L) ribbon(l, 5, C[0]); for (const l of L) ribbon(l, -4, C[1], 2);
   for (const l of L) for (let i = 0; i < l.length; i += 2) { const [x, y, w] = l[i], k = w / 100; streak(x + span(-30, 30), y + span(-0.24, 0.24) * w, span(26, 74) * k, span(3, 8) * k, rnd() < 0.6 ? C[2] : mix(C[1], C[0], 0.4)); if (rnd() < 0.5) oval(x + span(-20, 20), y + span(-0.3, 0.3) * w, 3.4 * k, 1.8 * k, C[0]); }
   if (blades) for (const l of L) for (let i = 1; i < l.length; i += 1) for (const s of [-1, 1]) if (rnd() < 0.62) { const [x, y, w] = l[i], p = l[i - 1], h = Math.hypot(x - p[0], (y - p[1]) / 0.42) || 1, u = s * w * 1.02; grass(x - (y - p[1]) / 0.42 / h * u + span(-6, 6), y + (x - p[0]) / h * u * 0.42 + 3, near(y) * 0.8, blades, 6, 12); }
   stand();
 }
-const scatter = (many, fn, y0 = BACK + 10, y1 = VIEW - 4) => { for (const [x, y, v] of Array.from({ length: many }, () => [rnd() * W, span(y0, y1), rnd()]).sort((a, b) => a[1] - b[1])) fn(x, y, near(y), v); };
-const pebbles = (x, y, k, S) => { for (let i = 0; i < 3; i++) rock(x + i * 13 * k - 10 * k, y + (i % 2) * 5 * k, span(8, 19) * k, span(5, 11) * k, S, { w: 0.9 }); };
-const patch = (x, y, k, T, F) => { for (let i = 0; i < 3; i++) grass(x + span(-22, 22) * k, y + span(-5, 6) * k, k, T, 7, 12); if (F) for (let i = 0; i < 5; i++) { const u = x + span(-30, 30) * k, v = y - span(4, 15) * k; line(`M${u} ${y + 4 * k}Q${u + 1} ${v + 6 * k} ${u} ${v}`, T[0], 1.4 * k); flower(u, v, 4.2 * k, F); } };
-const fringe = (T, y = BACK + 2) => { for (let x = -10; x < W + 10; x += 15) grass(x, y + span(-3, 4), span(0.45, 0.8), T, 6, 10); }; // hides the seam between scenery and floor
-const shade = (x, y, w, h, c = '#0b1c2440') => leafy(Array.from({ length: 9 }, () => [x + span(-0.6, 0.6) * w, y + span(-0.45, 0.45) * h, w * span(0.16, 0.36), h * span(0.2, 0.4)]), c, 9); // shade under a crown
-const dusk = (c, a = 0.5) => { const q = ctx(); q.save(); q.globalAlpha = a; fill(box(0, 560, W, 170), down(560, VIEW, c + '00', c)); for (const [x, s] of [[0, 1], [W, -1]]) fill(box(s > 0 ? 0 : W - 260, 0, 260, VIEW), across(x, x + s * 260, c + 'b0', c + '00')); q.restore(); };
+export const scatter = (many, fn, y0 = BACK + 10, y1 = VIEW - 4) => { for (const [x, y, v] of Array.from({ length: many }, () => [rnd() * W, span(y0, y1), rnd()]).sort((a, b) => a[1] - b[1])) fn(x, y, near(y), v); };
+export const pebbles = (x, y, k, S) => { for (let i = 0; i < 3; i++) rock(x + i * 13 * k - 10 * k, y + (i % 2) * 5 * k, span(8, 19) * k, span(5, 11) * k, S, { w: 0.9 }); };
+export const patch = (x, y, k, T, F) => { for (let i = 0; i < 3; i++) grass(x + span(-22, 22) * k, y + span(-5, 6) * k, k, T, 7, 12); if (F) for (let i = 0; i < 5; i++) { const u = x + span(-30, 30) * k, v = y - span(4, 15) * k; line(`M${u} ${y + 4 * k}Q${u + 1} ${v + 6 * k} ${u} ${v}`, T[0], 1.4 * k); flower(u, v, 4.2 * k, F); } };
+export const fringe = (T, y = BACK + 2) => { for (let x = -10; x < W + 10; x += 15) grass(x, y + span(-3, 4), span(0.45, 0.8), T, 6, 10); }; // hides the seam between scenery and floor
+export const shade = (x, y, w, h, c = '#0b1c2440') => leafy(Array.from({ length: 9 }, () => [x + span(-0.6, 0.6) * w, y + span(-0.45, 0.45) * h, w * span(0.16, 0.36), h * span(0.2, 0.4)]), c, 9); // shade under a crown
+export const dusk = (c, a = 0.5) => { const q = ctx(); q.save(); q.globalAlpha = a; fill(box(0, VIEW - 160, W, 170), down(VIEW - 160, VIEW, c + '00', c)); for (const [x, s] of [[0, 1], [W, -1]]) fill(box(s > 0 ? 0 : W - 260, 0, 260, VIEW), across(x, x + s * 260, c + 'b0', c + '00')); q.restore(); };
 
 // ---------- the sky and everything far away ----------
-const sky = (...c) => fill(box(-10, -10, W + 20, VIEW + 20), down(0, BACK + 10, ...c));
-const mist = (y0, y1, c, a = 'd0') => fill(box(-10, y0, W + 20, y1 - y0), down(y0, y1, c + '00', c + a));
-const row = (y, k, T, sk, t, kind = 'tree') => { const H = haze(T, sk, t), B = haze(BARK, sk, t); for (let x = -20; x < W + 40; x += 62 * k) kind === 'pine' ? pine(x + span(-14, 14), y, k * span(0.6, 0.95), H, B) : crown(x + span(-12, 12), y - span(24, 74) * k, 48 * k, H, { many: 7, size: 7 }); };
-const roll = (y, amp, s, c, c2) => { let d = `M-20 ${VIEW}`, e = ''; for (let x = -20; x <= W + 40; x += 30) { const v = y - amp * (0.5 + 0.5 * Math.sin(x * 0.0043 * s + s * 3)) - amp * 0.35 * Math.sin(x * 0.011 * s + s); d += `L${x} ${v}`; e += `${e ? 'L' : 'M'}${x} ${v + 3}`; } fill(d + `L${W + 40} ${VIEW}Z`, down(y - amp, y + amp * 1.4, c2, c)); line(e, mix(c2, '#ffffff', 0.35), 2); };
-const stars = (m) => { for (let i = 0; i < m; i++) oval(rnd() * W, rnd() * 230, span(0.5, 1.6), span(0.5, 1.6), pick(['#ffffff', '#cfe8ff', '#ffe9c8']) + pick(['ff', 'a0', '60'])); };
-const fall = (x, y0, y1, w, c = '#e8f8ff', far = false) => { fill(`M${x - w} ${y0}h${w * 2}l${w * 0.5} ${y1 - y0}h${-w * 3}Z`, down(y0, y1, c, c + '90')); move(x, w * 4, (t) => { for (let i = 0; i < 7; i++) { const u = (t * 0.55 + i * 0.37) % 1, a = x + ((i * 5) % 7 / 3 - 1) * w * 0.8; line(`M${a} ${y0 + (y1 - y0) * u * 0.8}v${(y1 - y0) * 0.17}`, '#ffffff' + 'c0', w * 0.16); } for (let i = 0; i < 4; i++) oval(x + Math.sin(t * 2 + i * 2) * w * 1.6, y1 - 2 - (t * 9 + i * 5) % 14, w * 0.8, w * 0.5, '#ffffff50'); }, far); };
+export const sky = (...c) => fill(box(-10, -10, W + 20, VIEW + 20), down(0, BACK + 10, ...c));
+export const mist = (y0, y1, c, a = 'd0') => fill(box(-10, y0, W + 20, y1 - y0), down(y0, y1, c + '00', c + a));
+export const row = (y, k, T, sk, t, kind = 'tree') => { const H = haze(T, sk, t), B = haze(BARK, sk, t); for (let x = -20; x < W + 40; x += 62 * k) kind === 'pine' ? pine(x + span(-14, 14), y, k * span(0.6, 0.95), H, B) : crown(x + span(-12, 12), y - span(24, 74) * k, 48 * k, H, { many: 7, size: 7 }); };
+export const roll = (y, amp, s, c, c2) => { let d = `M-20 ${VIEW}`, e = ''; for (let x = -20; x <= W + 40; x += 30) { const v = y - amp * (0.5 + 0.5 * Math.sin(x * 0.0043 * s + s * 3)) - amp * 0.35 * Math.sin(x * 0.011 * s + s); d += `L${x} ${v}`; e += `${e ? 'L' : 'M'}${x} ${v + 3}`; } fill(d + `L${W + 40} ${VIEW}Z`, down(y - amp, y + amp * 1.4, c2, c)); line(e, mix(c2, '#ffffff', 0.35), 2); };
+export const stars = (m) => { for (let i = 0; i < m; i++) oval(rnd() * W, rnd() * 230, span(0.5, 1.6), span(0.5, 1.6), pick(['#ffffff', '#cfe8ff', '#ffe9c8']) + pick(['ff', 'a0', '60'])); };
+export const fall = (x, y0, y1, w, c = '#e8f8ff', far = false) => { fill(`M${x - w} ${y0}h${w * 2}l${w * 0.5} ${y1 - y0}h${-w * 3}Z`, down(y0, y1, c, c + '90')); move(x, w * 4, (t) => { for (let i = 0; i < 7; i++) { const u = (t * 0.55 + i * 0.37) % 1, a = x + ((i * 5) % 7 / 3 - 1) * w * 0.8; line(`M${a} ${y0 + (y1 - y0) * u * 0.8}v${(y1 - y0) * 0.17}`, '#ffffff' + 'c0', w * 0.16); } for (let i = 0; i < 4; i++) oval(x + Math.sin(t * 2 + i * 2) * w * 1.6, y1 - 2 - (t * 9 + i * 5) % 14, w * 0.8, w * 0.5, '#ffffff50'); }, far); };
 const FAR = {
   lane(id) {
     const s = id === 'hedge' ? '#f4e3dc' : '#dcebe0'; sky(...(id === 'hedge' ? ['#5a8ed0', '#a9c8ea', '#f7dfd6'] : id === 'cross' ? ['#2f7fb8', '#8ac6dc', '#fbeec4'] : ['#3b86c8', '#8cc8e8', '#e6f2dc'])); glow(id === 'road' ? 1380 : 420, 150, 430, '#fff2c0', 0.5);
@@ -87,14 +90,14 @@ const arch = (x, y, k, S, moss) => at(x, y, k, () => { // what is left of a grea
   oval(12, 4, 170, 13, '#0a0c1450'); masonry('M-150 2L-146 -150Q-140 -232 -84 -252L-20 -262L-14 -210Q-84 -206 -92 -140L-92 2Z', -160, -270, 160, 280, 38, 20, S, [['M-112 4L-108 -150Q-100 -214 -14 -224L-14 -200L-80 -190L-84 4Z', S[0] + 'a0']]); masonry('M92 2L92 -140Q88 -178 62 -196L80 -240Q136 -214 146 -150L152 -92L140 -78L150 2Z', 60, -250, 110, 260, 38, 20, S, [['M122 4L120 -150Q112 -210 80 -236L160 -240L170 4Z', S[0] + 'a0']]);
   for (const [a, b, r] of [[-120, -244, 26], [-50, -262, 22], [108, -224, 20], [-140, -150, 14], [130, 0, 20], [-120, 0, 24]]) bough(a, b, r, moss, 7, 0.5); vine(-60, -212, 90, moss, '#fff0f4'); vine(-30, -214, 56, moss); vine(76, -200, 80, moss); for (const [a, b, w, h] of [[-30, 4, 40, 24], [24, 8, 30, 18], [60, 4, 46, 30]]) rock(a, b, w, h, S, { moss });
 });
-const signpost = (x, y, k, l) => at(x, y, k, () => { oval(4, 2, 28, 6, '#0a0c1450'); beam(0, 4, 0, -176, 13); l.forEach(([s, t, c], i) => at(0, -150 + i * 34, 1, () => { form(`M${-s * 14} -13L${s * 74} -15L${s * 92} 0L${s * 74} 13L${-s * 14} 12Z`, WOOD[2], [[`M-120 2h240v20h-240Z`, WOOD[1]], [`M${s * 4} -8h${s * 50}`, WOOD[3], 1.6]], '#17110f', 1.6); const q = ctx(); q.fillStyle = c ?? '#ffe9b4'; q.font = '700 14px Copperplate, Georgia, serif'; q.textAlign = 'center'; q.fillText(t, s * 34, 5); }, 1, span(-0.05, 0.05))); rock(-14, 6, 26, 15, GREY); rock(12, 8, 22, 12, GREY); });
-const framing = (T, B, o = {}) => { // huge trees either side of the stage, like curtains
+export const signpost = (x, y, k, l) => at(x, y, k, () => { oval(4, 2, 28, 6, '#0a0c1450'); beam(0, 4, 0, -176, 13); l.forEach(([s, t, c], i) => at(0, -150 + i * 34, 1, () => { form(`M${-s * 14} -13L${s * 74} -15L${s * 92} 0L${s * 74} 13L${-s * 14} 12Z`, WOOD[2], [[`M-120 2h240v20h-240Z`, WOOD[1]], [`M${s * 4} -8h${s * 50}`, WOOD[3], 1.6]], '#17110f', 1.6); const q = ctx(); q.fillStyle = c ?? '#ffe9b4'; q.font = '700 14px Copperplate, Georgia, serif'; q.textAlign = 'center'; q.fillText(t, s * 34, 5); }, 1, span(-0.05, 0.05))); rock(-14, 6, 26, 15, GREY); rock(12, 8, 22, 12, GREY); });
+export const framing = (T, B, o = {}) => { // huge trees either side of the stage, like curtains
   for (const [x, s] of [[-6, 1], [W + 6, -1]]) { trunk(x, BACK + 92, 480, 62, B, { lean: s * 16, flare: 1.05, moss: o.moss, hollow: s > 0 ? 0.42 : 0, top: 0.78 }); branch([[x + s * 20, 150], [x + s * 120, 70], [x + s * 230, 34]], 34, 9, B[1]); branch([[x + s * 24, 158], [x + s * 122, 80], [x + s * 230, 40]], 14, 4, B[0]); for (const [u, v, r] of [[250, 6, 74], [150, -22, 96], [40, -20, 110], [330, -26, 56]]) crown(x + s * u, v, r, T, { size: 11, tall: 0.62 }); if (o.vines) for (const u of [90, 190, 270]) vine(x + s * u, 36, span(50, 110), T, o.vines); shade(x + s * 150, BACK + 130, 210, 60); }
 };
 const crack = (x0, x1, y, w) => { const m = Math.round(Math.abs(x1 - x0) / 46), l = Array.from({ length: m + 1 }, (_, i) => [x0 + (x1 - x0) * i / m + span(-14, 14), y + (i % 2 ? 1 : -1) * span(3, 9), w * (0.16 + Math.sin(i / m * Math.PI) * span(0.6, 1.1))]);
   const ring = (k, dy = 0) => poly([...l.map(([a, b, z]) => [a, b - z * k + dy]), ...l.slice().reverse().map(([a, b, z]) => [a + 9 * k, b + z * k * 0.8 + dy])]), arms = l.filter((_, i) => i && i < m && i % 2).map(([a, b, z]) => { const s = rnd() < 0.5 ? -1 : 1, u = span(24, 60); return (k) => poly([[a - 9 * k, b], [a + u * 0.5, b + s * z * 1.5 - 3 * k], [a + u * (0.8 + k * 0.4), b + s * z * 2.3], [a + u * 0.5, b + s * z * 1.5 + 3 * k], [a + 12 * k, b]]); });
   for (const [k, c, dy] of [[1.7, '#1c080c', 0], [1.2, '#6d1c12', 2], [1, '#e2581c', 2], [0.62, '#ffa62e', 2], [0.3, '#ffe88a', 3]]) { fill(ring(k, dy), c); for (const d of arms) if (k > 0.5) fill(d(k), c); } for (let i = 1; i < m; i += 3) light(l[i][0], l[i][1], 110, '#ff6a24'); };
-const lava = (l) => { for (const c of l) crack(...c); };
+export const lava = (l) => { for (const c of l) crack(...c); };
 const GRASS = ['#7aa83c', '#5a9138', '#2c5c2c', '#a4c84a48', '#2f6a3448'], BLADE = ['#2f6a30', '#5b9437', '#95bf48'];
 const PLACE = {
   town() {
@@ -216,28 +219,28 @@ const PROP = {
   fort(k) { const S = ['#33303f', '#5c586c', '#807c90', '#aaa6ba']; oval(6, 4, 50, 10, '#0a081270'); form(box(-36, -15, 72, 20), S[2], [[box(8, -18, 40, 28), S[0]], ['M-34 -12H34', S[3], 3]], '#14101a', 2); form(k % 2 ? 'M-24 -15L-22 -60H22L24 -15Z' : 'M-24 -15L-22 -58L-12 -70L-2 -58L8 -76L22 -62L24 -15Z', S[1], [['M5 -80H40V-10H6Z', S[0]], ['M-17 -18L-16 -56', S[3], 4]], '#14101a', 2); if (k % 2) { form(box(-31, -72, 62, 14), S[2], [[box(6, -74, 40, 20), S[0]], ['M-28 -69H28', S[3], 3]], '#14101a', 2); form('M-22 -72L-30 -90H30L22 -72Z', '#3b3846', [['M4 -94H40V-70H5Z', '#1c1a24'], ['M-26 -87H26', '#8a8698', 3]], '#14101a', 2); } },
 };
 const props = {}; // every kind of prop is painted once
-export function prop(g, look, k, time) {
-  const key = look + (k % 2); if (!props[key]) { const c = document.createElement('canvas'); c.width = 160 * 2; c.height = 130 * 2; const p = c.getContext('2d'); p.scale(2, 2); p.translate(80, 105); paintOn(p); seed(key); clearHere(() => PROP[look](k)); props[key] = c; } g.drawImage(props[key], -80, -105, 160, 130); if (look === 'fort' && k % 2) blaze(g, 0, -90, 10, time + k);
+export function prop(g, look, k, time, nth = k) { if (LANDS[look]) k = nth; // the newer lands go through their four kinds in turn, so neighbours never match
+  const key = look + (k % (LANDS[look] ? 4 : 2)); if (!props[key]) { const c = document.createElement('canvas'); c.width = 160 * 2; c.height = 130 * 2; const p = c.getContext('2d'); p.scale(2, 2); p.translate(80, 105); paintOn(p); seed(key); clearHere(() => (PROP[look] ?? LANDS[look].prop)(k)); props[key] = c; } g.drawImage(props[key], -80, -105, 160, 130); if (look === 'fort' && k % 2) blaze(g, 0, -90, 10, time + k);
 }
 
 let shown = null; // one painting at a time: they are large
 export function place(id) {
-  if (shown?.id === id) return shown;
+  measure(id); if (shown?.id === id) return shown;
   const look = MAPS[id].look, make = (w = W) => { const c = document.createElement('canvas'); c.width = w * SHARP; c.height = VIEW * SHARP; const p = c.getContext('2d'); p.scale(SHARP, SHARP); paintOn(p); return c; };
-  seed(id); clearLights(); const far = make(); FAR[look](id); const mid = make(); PLACE[look](id); const fore = make(W + EDGE * 2); front(look, id);
+  seed(id); clearLights(); const far = make(); (FAR[look] ?? LANDS[look].far)(id); const mid = make(); (PLACE[look] ?? LANDS[look].place)(id); const fore = make(W + EDGE * 2); LANDS[look] ? LANDS[look].front(W + EDGE * 2) : front(look, id);
   return (shown = { id, look, far, near: mid, front: fore, lights, moving });
 }
 // The painting behind everyone. (cx is the middle of the view, half its half-width.)
-export function backdrop(g, id, cx, half, time, glowing, calm) {
-  const p = place(id), x0 = Math.max(0, cx - half), w = Math.min(W, half * 2), slide = (cx - W / 2) * 0.35, sx = Math.max(0, Math.min(W - w, x0 - slide)), t = calm ? 0 : time; // far away things move less
-  const alive = (far, dx) => { g.save(); paintOn(g); if (dx) g.translate(dx, 0); for (const m of p.moving) if (m.far === far && Math.abs(m.x + dx - cx) < half + m.r) m.d(t); g.restore(); };
-  g.drawImage(p.far, sx * SHARP, 0, w * SHARP, VIEW * SHARP, x0, 0, w, VIEW); alive(true, x0 - sx); g.drawImage(p.near, x0 * SHARP, 0, w * SHARP, VIEW * SHARP, x0, 0, w, VIEW); alive(false, 0);
+export function backdrop(g, id, cx, half, time, glowing, calm, top = 0) { // top: how far down a hill the view is
+  const p = place(id), dy = top * 0.35, x0 = Math.max(0, cx - half), w = Math.min(W, half * 2), slide = (cx - W / 2) * 0.35, sx = Math.max(0, Math.min(W - w, x0 - slide)), t = calm ? 0 : time; // far away things move less
+  const alive = (far, dx) => { g.save(); paintOn(g); if (dx || far) g.translate(dx, far ? dy : 0); for (const m of p.moving) if (m.far === far && Math.abs(m.x + dx - cx) < half + m.r) m.d(t); g.restore(); };
+  g.drawImage(p.far, sx * SHARP, 0, w * SHARP, VIEW * SHARP, x0, dy, w, VIEW); alive(true, x0 - sx); g.drawImage(p.near, x0 * SHARP, 0, w * SHARP, VIEW * SHARP, x0, 0, w, VIEW); alive(false, 0);
   for (const [x, y, r, c, f] of p.lights) if (Math.abs(x - cx) < half + r) { glowing(x, y, r, c, 0.3 + Math.sin(t * (f ? 9 : 1.6) + x) * 0.07); if (f) blaze(g, x, y, f, time + x); }
   g.drawImage(p.front, Math.max(0, Math.min(EDGE * 2, EDGE + (cx - W / 2) * 0.16) + x0) * SHARP, 0, w * SHARP, VIEW * SHARP, x0, 0, w, VIEW);
 }
 // Leaves, petals, pollen, dust, fireflies or embers drifting past in front.
 const AIR = { town: ['#b8e07a', 14, 10], lane: ['#fff6c0', 14, 10], field: ['#ffe9a0', 30, 6], gulch: ['#ffcf9a', 120, 4], gloom: ['#a8ffe0', 8, 12], fort: ['#ffa04a', 12, 50], deep: ['#ff8a3a', 10, 60] };
 export function air(g, look, time, cx, half) {
-  const [c, dx, dy] = AIR[look], wrap = (v, m) => ((v % m) + m) % m; g.fillStyle = shown?.id === 'hedge' ? '#ffd3df' : c;
+  const [c, dx, dy] = AIR[look] ?? LANDS[look].air, wrap = (v, m) => ((v % m) + m) % m; g.fillStyle = shown?.id === 'hedge' ? '#ffd3df' : c;
   for (let i = 0; i < 34; i++) { const z = 0.6 + i % 4 * 0.25, x = wrap(i * 173.3 + time * dx * z + Math.sin(time + i) * 18 - cx * z, half * 2) + cx - half, y = wrap(i * 97.7 - time * dy * z + Math.sin(time * 1.3 + i * 2) * 12, VIEW); g.globalAlpha = 0.35 + Math.sin(time * 2.6 + i) * 0.28; g.beginPath(); g.ellipse(x, y, (look === 'town' || look === 'lane' ? 4.4 : 2.6) * z, 2.4 * z, time + i, 0, TAU); g.fill(); } g.globalAlpha = 1;
 }

@@ -2,7 +2,8 @@
 import { shape, oval, limb, INK } from './beasts.js';
 const TAU = Math.PI * 2;
 // Shadow, height of the health bar and its width, for each kind.
-export const SIZE = { guard: [19, 72, 34], slime: [24, 52, 34], slimelet: [12, 30, 18], bat: [11, 74, 24], boar: [27, 62, 36], mole: [18, 56, 30], lobber: [18, 76, 32], imp: [12, 54, 24], caller: [16, 92, 34], bone: [12, 52, 22], toad: [23, 54, 34], wisp: [13, 80, 30], egg: [15, 44, 24], spider: [15, 38, 20], bull: [46, 158, 96], queen: [58, 122, 96], frost: [50, 172, 96], siege: [50, 182, 96], lich: [28, 160, 96] };
+export const SIZE = { guard: [19, 72, 34], slime: [24, 52, 34], slimelet: [12, 30, 18], bat: [11, 74, 24], boar: [27, 62, 36], mole: [18, 56, 30], lobber: [18, 76, 32], imp: [12, 54, 24], caller: [16, 92, 34], bone: [12, 52, 22], toad: [23, 54, 34], wisp: [13, 80, 30], egg: [15, 44, 24], spider: [15, 38, 20], bull: [46, 158, 96], queen: [58, 122, 96], frost: [50, 172, 96], siege: [50, 182, 96], lich: [28, 160, 96],
+  scarab: [30, 78, 34], jackal: [19, 92, 34], yeti: [38, 142, 62], shard: [28, 128, 36], knight: [19, 98, 34], ghost: [20, 100, 34], myco: [27, 98, 36], magma: [46, 124, 62], warden: [38, 118, 60] };
 const eyes = (g, list, color = '#ffe98a', r = 3.2) => { for (const [x, y] of list) { oval(g, x, y, r, r * 1.1, color, 1.5); g.fillStyle = INK; g.fillRect(x, y - 1.5, r * 0.75, r); } };
 const glow = (g, x, y, r, c) => { oval(g, x, y, r, r, c + '30', 0); oval(g, x, y, r * 0.65, r * 0.65, c + '50', 0); };
 const stars = (g, m, y, time) => { if (m.dizzy > 0) for (let i = 0; i < 4; i++) { const a = time * 4 + i * 1.57; oval(g, 8 + Math.cos(a) * 30, y + Math.sin(a) * 8, 3.6, 3.6, '#ffe27a', 1.8); } };
@@ -125,7 +126,7 @@ export function drawFoe(g, m, time) {
   if (Math.cos(m.a) < 0) g.scale(-1, 1); DRAW[m.k](g, m, st, time); g.restore();
 }
 
-const TINT = { chill: '#6fc8ff', spike: '#6fc8ff', venom: '#9bd83a', web: '#e8e0ff', curse: '#c77dff', grave: '#5fe3a1', rise: '#ffb35c' };
+const TINT = { chill: '#6fc8ff', spike: '#6fc8ff', venom: '#9bd83a', web: '#e8e0ff', curse: '#c77dff', grave: '#5fe3a1', rise: '#ffb35c', bite: '#ff8a3c', spit: '#ff8a3c', gust: '#d8ecff' };
 export function drawMark(g, z, time) {
   if (z.k === 'venom') {
     g.save(); g.globalAlpha = Math.min(1, z.t); g.beginPath(); for (let i = 0; i <= 20; i++) { const a = i / 20 * TAU, r = z.r + Math.sin(i * 2.5 + z.id) * 6 - 4; g.lineTo(z.x + Math.cos(a) * r, z.y + Math.sin(a) * r); } g.fillStyle = '#6fa62ab0'; g.fill(); g.strokeStyle = '#c2f06a'; g.lineWidth = 3; g.stroke();
@@ -139,6 +140,6 @@ export function drawMark(g, z, time) {
   g.restore();
   if (z.fx !== undefined) { // whatever was thrown, on its way
     const x = z.fx + (z.x - z.fx) * u, y = z.fy + (z.y - z.fy) * u - 30 * (1 - u) - Math.sin(u * Math.PI) * 170, poison = z.n === 'venom', r = z.by === 'siege' ? 21 : poison ? 9 : 11; oval(g, x, z.fy + (z.y - z.fy) * u, r, r * 0.5, '#0003', 0);
-    g.save(); g.translate(x, y); g.rotate(time * 7); if (z.by === 'siege') { shape(g, [[-19, -8], [-6, -20], [13, -17], [21, 1], [10, 18], [-12, 17]], '#8f949b', 4); shape(g, [[-10, -8], [2, -13], [-2, 0]], '#c6cad0', 0); } else if (poison) { oval(g, 0, 0, r, r, '#a7e04a', 2.8); oval(g, -3, -3, 3, 3, '#e6ffb0', 0); } else { oval(g, 0, 0, r, r, '#343c40', 3); limb(g, [[4, -10], [8, -16]], '#c79b62', 2); oval(g, 9, -18, 4, 4, '#ffd35c', 0); } g.restore();
+    g.save(); g.translate(x, y); g.rotate(time * 7); if (z.by === 'siege') { shape(g, [[-19, -8], [-6, -20], [13, -17], [21, 1], [10, 18], [-12, 17]], '#8f949b', 4); shape(g, [[-10, -8], [2, -13], [-2, 0]], '#c6cad0', 0); } else if (z.n === 'spit') { for (const [k, col] of [[1.5, '#ff6a1c70'], [1, '#ff9a2a'], [0.6, '#ffe08a']]) oval(g, 0, 0, r * k, r * k, col, 0); } else if (poison) { oval(g, 0, 0, r, r, '#a7e04a', 2.8); oval(g, -3, -3, 3, 3, '#e6ffb0', 0); } else { oval(g, 0, 0, r, r, '#343c40', 3); limb(g, [[4, -10], [8, -16]], '#c79b62', 2); oval(g, 9, -18, 4, 4, '#ffd35c', 0); } g.restore();
   }
 }

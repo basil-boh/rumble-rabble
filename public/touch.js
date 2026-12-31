@@ -4,8 +4,28 @@ import { BITS, E_AIMED, PREVIEW, CLASSES, visible, assist } from './sim.js';
 import { clear } from './map.js';
 import { icon } from './icons.js';
 const root = typeof document === 'undefined' ? null : document.documentElement; // the on-screen keyboard: menus and chat move up to stay above it, and above the small bar iPhones add on top
-const typing = () => { const v = window.visualViewport, gap = Math.max(0, innerHeight - v.height * v.scale); root.style.setProperty('--kb', (gap > 90 ? gap + (CSS.supports('-webkit-touch-callout', 'none') ? 52 : 0) : 0) + 'px'); root.classList.toggle('typing', gap > 90); if (gap > 90) setTimeout(() => { scrollTo(0, 0); document.activeElement?.scrollIntoView?.({ block: 'nearest' }); }, 60); };
+const BAR = root && CSS.supports('-webkit-touch-callout', 'none') && !window.webkit?.messageHandlers?.buzz; // our own app has no such bar
+let now = null; // the form or box lifted into a strip, see below
+const typing = () => { const v = window.visualViewport, gap = Math.max(0, innerHeight - v.height * v.scale); root.style.setProperty('--kb', (gap > 90 ? gap + (BAR ? 52 : 0) : 0) + 'px'); root.classList.toggle('typing', gap > 90); if (gap > 90 && !now) setTimeout(() => { scrollTo(0, 0); document.activeElement?.scrollIntoView?.({ block: 'nearest' }); }, 60); };
 if (root && matchMedia('(pointer: coarse)').matches) window.visualViewport?.addEventListener('resize', typing);
+// A phone held sideways has almost no room above its keyboard. So whatever you type in becomes one slim strip along the top, its boxes side by side, and the rest of the page waits out of sight.
+if (root && matchMedia('(pointer: coarse)').matches) {
+  const done = document.createElement('button'); done.id = 'typed'; done.type = 'button'; done.textContent = 'Done'; done.hidden = true; document.body.append(done);
+  const boxes = () => [...now.querySelectorAll('input, select')], stop = () => document.activeElement?.blur?.();
+  const lift = (host) => { if (host === now) return; now?.classList.remove('now'); now = host; now?.classList.add('now'); root.classList.toggle('strip', !!now); done.hidden = !now; if (now) scrollTo(0, 0); };
+  document.addEventListener('focusin', ({ target: t }) => {
+    if (!t.matches('input:not([type=range], [type=checkbox])') || t.closest('#side, #chat') || !matchMedia('(max-height: 480px)').matches) { if (now && !now.contains(t)) lift(null); return; }
+    lift(t.closest('form') ?? t.closest('label')); t.enterKeyHint = now.matches('label') ? 'done' : boxes().slice(boxes().indexOf(t) + 1).some((q) => q.matches('input')) ? 'next' : 'go';
+  });
+  document.addEventListener('focusout', () => setTimeout(() => { if (now && !now.contains(document.activeElement)) lift(null); }, 200));
+  document.addEventListener('keydown', (e) => { // Return goes to the next empty box, and sends the form from the last one
+    if (e.key !== 'Enter' || !now?.contains(e.target)) return; if (now.matches('label')) { e.preventDefault(); stop(); return; }
+    const next = boxes().find((q) => q.matches('input') && q !== e.target && !q.value); if (next && e.target.value) { e.preventDefault(); next.focus(); }
+  });
+  document.addEventListener('submit', () => { if (now) stop(); }, true); // so you can see what came of it
+  document.addEventListener('pointerdown', (e) => { if (now && !now.contains(e.target)) { e.preventDefault(); e.stopPropagation(); stop(); } }, true);
+  for (const k of ['resize', 'scroll']) window.visualViewport?.addEventListener(k, () => root.style.setProperty('--vt', visualViewport.offsetTop + 'px'));
+}
 const $ = (id) => document.getElementById(id), TAU = Math.PI * 2, REACH = 50, PULL = 74; // how far the knob moves, and a full drag on a button
 export const pad = { a: 0, on: false }; // which way the left thumb points
 const grip = { n: -1, id: null, x: 0, y: 0, drag: null, off: false }, fire = { id: null, x: 0, y: 0, drag: null }; // the ability and the attack button under the right thumb

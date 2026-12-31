@@ -10,6 +10,10 @@ npm test
 
 Plain JavaScript with no build step. `server.js` runs the matches, and the same rules in `public/sim.js` run in the browser so movement feels instant. Lobbies live in the server's memory, so run exactly one copy of it. Set `PORT` to change the port.
 
+## Story mode
+
+Story mode and its town are put away for now. All of the code, art and saved progress is still here. `STORY=on npm start` brings it back.
+
 ## Accounts and the leaderboard
 
 Players can sign in with a name, a number and a password (`phoenix#4821`). Only online matches with at least two signed-in players count. On your own computer the database is a folder called `data`, made on first start. On a server, set `DATABASE_URL` to a Postgres database; without it the game runs with no accounts there.

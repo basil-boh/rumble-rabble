@@ -3,7 +3,9 @@ import { still } from './mobs.js';
 import { pose } from './mobkit.js';
 const TAU = Math.PI * 2, STEPS = 8;
 // size against the old drawings, how big the story draws them, leg length, how far the legs swing, seconds a strike takes, moving pictures at rest and how long they last
-const BODY = { goblin: [0.224, 1.38, 112, 0.4, 0.36, 1, 1], archer: [0.224, 1.38, 112, 0.36, 0.42, 1, 1], sapper: [0.224, 1.38, 112, 0.4, 0.36, 3, 0.7], wolf: [0.4, 1.38, 94, 0.3, 0.34, 1, 1], shaman: [0.23, 1.38, 90, 0.4, 0.5, 4, Math.PI], ogre: [0.277, 1.38, 146, 0.26, 0.62, 1, 1], king: [0.304, 1.75, 160, 0.27, 1.06, 1, 1] };
+const BODY = { goblin: [0.224, 1.38, 112, 0.4, 0.36, 1, 1], archer: [0.224, 1.38, 112, 0.36, 0.42, 1, 1], sapper: [0.224, 1.38, 112, 0.4, 0.36, 3, 0.7], wolf: [0.4, 1.38, 94, 0.3, 0.34, 1, 1], shaman: [0.23, 1.38, 90, 0.4, 0.5, 4, Math.PI], ogre: [0.277, 1.38, 146, 0.26, 0.62, 1, 1], king: [0.304, 1.75, 160, 0.27, 1.06, 1, 1],
+  scarab: [0.28, 1.38, 60, 0.3, 0.85, 1, 1], jackal: [0.27, 1.38, 120, 0.4, 0.62, 1, 1], yeti: [0.262, 1.38, 120, 0.24, 1.14, 1, 1], shard: [0.235, 1.38, 150, 0.32, 0.72, 4, Math.PI], knight: [0.265, 1.38, 110, 0.38, 0.66, 1, 1], ghost: [0.265, 1.38, 100, 0.16, 0.7, 4, Math.PI], myco: [0.27, 1.38, 70, 0.34, 0.78, 1, 1], magma: [0.3, 1.38, 120, 0.4, 0.72, 4, Math.PI / 2], warden: [0.27, 1.38, 130, 0.34, 0.8, 1, 1] };
+const HELD = new Set(['king', 'scarab', 'jackal', 'yeti', 'knight', 'myco', 'magma', 'warden']); // they hold a blow up until the shape on the floor has filled
 const HITS = [-0.5, -1, 0.6, 1, 1.5], LEAN = [-0.5, -1, 0.4, 1, 0.5], WHEN = [0.1, 0.24, 0.36, 0.8, 1], SLOW = [0.08, 0.8, 0.86, 0.97, 1]; // the king holds his hammer up until the ground is struck
 const store = new Map(), seen = new Map(); let last = 0;
 
@@ -32,7 +34,7 @@ export function drawMob(g, m, time) {
     let q = seen.get(m.id); if (!q || q.k !== k || q.t > time || time - q.t > 1 || Math.hypot(m.x - q.x, m.y - q.y) > 160) { if (seen.size > 300) seen.clear(); q = { k, x: m.x, y: m.y, t: time, v: 0, f: m.id * 0.37, hp: m.hp, sw: 0, hit: -9, hurt: -9 }; seen.set(m.id, q); }
     const dt = time - q.t; if (dt > 0) { const d = Math.hypot(m.x - q.x, m.y - q.y); q.v += (d / dt - q.v) * (1 - Math.exp(-dt * 14)); q.f += d / (4 * A * leg * u * big * (m.dash > 0 ? 1.6 : 1)); if (m.hp < q.hp - 0.6) q.hurt = time; if (m.sw > q.sw + 0.01) q.hit = time; Object.assign(q, { x: m.x, y: m.y, t: time, hp: m.hp, sw: m.sw }); }
     p = (time - q.hit) / strikes; hurt = Math.min(1, (time - q.hurt) / 0.26);
-    if (p >= 0 && p < 1 && k !== 'sapper') name = 'h' + (k === 'king' ? SLOW : WHEN).findIndex((e) => p < e); else if (q.v > 14 && !(m.stun > 0) && !(m.dizzy > 0)) { run = q.f; name = 'w' + Math.floor((((q.f % 1) + 1) % 1) * STEPS); }
+    if (p >= 0 && p < 1 && k !== 'sapper') name = 'h' + (HELD.has(k) ? SLOW : WHEN).findIndex((e) => p < e); else if (q.v > 14 && !(m.stun > 0) && !(m.dizzy > 0)) { run = q.f; name = 'w' + Math.floor((((q.f % 1) + 1) % 1) * STEPS); }
   } else if (m.sw > 0 && k !== 'sapper') name = 'h3';
   if (m.red !== undefined) hurt = 1 - m.red; // falling over (corpse in draw.js)
   const tr = g.getTransform(), pic = picture(k, name, Math.hypot(tr.a, tr.b) * u), breath = run ? 0 : Math.sin(time * 2.2 + (m.id || 0)) * 0.008, lean = name[0] === 'h' ? LEAN[name[1]] : 0;

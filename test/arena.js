@@ -28,6 +28,7 @@ if (!part || part === 'rules') {
   let s = ready(1, 0); s.f[1].x = 760; s.f.forEach((p) => { p.y = 750; }); run(s, 110, (t) => { s.f[0].in = { b: t > 5 ? Q : 0, a: 0, d: 200 }; s.f[1].in = { b: t < 2 ? Q : 0, a: Math.PI, d: 200 }; });
   assert(s.f[0].hp === CLASSES[1].hp && s.f[1].hp < 115, 'deflected rocket hurts its owner');
   s = ready(2, 0); run(s, 5, () => { s.f[0].in = { b: Q, a: 0, d: 100 }; }); assert.equal(s.minions.length, 2);
+  s = ready(0, 0); s.f[0].score = 30; s.f[1].score = 31; run(s, 30); assert.equal(s.phase, 'fight', 'free for all does not stop at a number of kills'); s.t = 0.05; run(s, 10); assert(s.phase === 'over' && s.winner === 1, 'most kills wins when the time runs out');
   s = ready(2, 0); s.f[1].hp = 1; run(s, 40, () => { s.f[0].in = { b: FIRE, a: 0, d: 100 }; }); assert(s.f[0].score === 1 && s.minions.length === 1, 'kills raise a skeleton');
   s = ready(4, 0); run(s, 20, (t) => { s.f[0].in = { b: t < 2 ? SK_W : 0, a: 0, d: 50 }; }); assert(s.f[1].stun > 0, 'nova freezes');
   s = ready(5, 0); s.f[1].x = 700; s.f.forEach((p) => { p.y = 750; }); run(s, 120, (t) => { s.f[0].in = { b: t < 2 ? SK_W : 0, a: 0, d: 120 }; s.f[1].in = { b: t > 60 ? GO : 0, a: 0, d: 9, g: Math.PI }; }); assert(s.f[1].stun > 0, 'trap holds');
@@ -55,7 +56,11 @@ if (!part || part === 'rules') {
   s = ready(15, 0); s.f[1].x = 1500; run(s, 40, (t) => { s.f[0].in = { b: t < 2 ? SK_W : 0, a: 0, d: 200 }; }); assert(s.minions[0].k === 'decoy' && s.f[0].veil > 0); s.f[1].x = s.minions[0].x + 40; s.f[1].y = s.minions[0].y; s.minions[0].hp = 0; run(s, 2); assert(s.f[1].hp < 115, 'decoy explodes');
   s = ready(15); s.f[0].in = { b: FIRE, a: -1.2, d: 200 }; { const ev = run(s, 70); assert(ev.some((e) => e.t === 'puff'), 'balls bounce'); }
   s = ready(16); Object.assign(s.f[0], { x: 780, y: 600 }); run(s, 60, (t) => { s.f[0].in = { b: t < 2 ? E : 0, a: 0, d: 240 }; }); assert(s.f[0].x > 990, 'valkyrie flies over the centre block');
-  s = ready(14, 0); s.f[0].cd[4] = 0; run(s, 110, (t) => { s.f[1].x = 560; s.f[1].y = 700; s.f[0].in = { b: t < 2 ? ULT : 0, a: 0, d: 80 }; }); assert(s.f[1].deaths || s.f[1].hp < 30, 'hundred fists');
+  // The Moon Reaper: an eclipse cuts three times, hardest at the end; Reap drags people in; Moonstep goes through them unharmed; the third swing also hits behind her.
+  s = ready(14, 0); s.f[0].cd[4] = 0; { const cuts = []; let was = s.f[1].hp = s.f[1].max = 300; run(s, 110, (t) => { const q = s.f[1]; if (q.hp < was - 1) cuts.push(was - q.hp); was = q.hp; q.x = 560; q.y = 700; s.f[0].in = { b: t < 2 ? ULT : 0, a: 0, d: 80 }; }); assert(cuts.length === 3 && cuts[2] > cuts[0] * 1.5, 'eclipse'); }
+  s = ready(14, 0); Object.assign(s.f[1], { x: s.f[0].x + 190, y: s.f[0].y }); run(s, 40, (t) => { s.f[0].in = { b: t < 2 ? SK_W : 0, a: 0, d: 80 }; }); assert(Math.hypot(s.f[1].x - s.f[0].x, s.f[1].y - s.f[0].y) < 120 && s.f[1].hp < s.f[1].max, 'reap');
+  s = ready(14, 0); { const x = s.f[0].x; Object.assign(s.f[1], { x: x + 100, y: s.f[0].y }); let safe = 0; run(s, 30, (t) => { s.f[0].in = { b: t < 2 ? E : 0, a: 0, d: 80 }; if (s.f[0].dash > 0) safe += s.f[0].inv > 0 ? 1 : -99; }); assert(s.f[0].x > x + 150 && safe > 8 && s.f[1].hp < s.f[1].max, 'moonstep'); }
+  s = ready(14, 0); { let near = 0; run(s, 80, (t) => { Object.assign(s.f[1], { x: s.f[0].x - 80, y: s.f[0].y }); s.f[0].in = { b: FIRE, a: 0, d: 80 }; if (t < 55 && s.f[1].hp < s.f[1].max) near = 1; }); assert(!near && s.f[1].hp < s.f[1].max, 'third swing goes all the way round'); }
   let stuck = 0; // click-to-move: the same steering the client uses must reach any open spot
   for (let n = 0; n < 400; n++) {
     s = ready(0); const p = s.f[0], spot = () => { const q = { x: 30 + Math.random() * 1740, y: 30 + Math.random() * 1140 }; collide(q, 22); return q; }, to = spot(); Object.assign(p, spot());

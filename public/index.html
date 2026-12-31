@@ -13,7 +13,7 @@
 <main id="home" class="card">
   <canvas id="heroes" width="1720" height="300" role="img" aria-label="The eighteen fighters"></canvas>
   <div id="top"><h1>Rumble Rabble</h1><div id="who-am-i"><button id="topals" type="button" hidden>Friends</button><button id="toboard" type="button" hidden>Leaderboard</button><button id="mine" type="button" hidden></button><span id="guest"><button id="signin" type="button" hidden>Sign in</button><label>Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false"></label></span></div></div>
-  <button id="tale-open" type="button"><canvas id="tale-pic" width="1400" height="200" aria-hidden="true"></canvas><span><b>Story mode</b><small>Visit the town, level up your fighters, buy gear and find the broken crown. Alone or with friends.</small></span></button>
+  <button id="tale-open" type="button" hidden><canvas id="tale-pic" width="1400" height="200" aria-hidden="true"></canvas><span><b>Story mode</b><small>Visit the town, level up your fighters, buy gear and find the broken crown. Alone or with friends.</small></span></button>
   <div id="ways">
     <section id="online">
       <h2>Play online</h2>
@@ -47,7 +47,7 @@
   <form id="a-up" hidden>
     <label>Name <input name="name" minlength="2" maxlength="12" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
     <small>Names can be shared. You also get your own number, like #4821.</small>
-    <label>Password <input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label><small>At least 8 characters.</small>
+    <label>Password <input name="password" type="password" minlength="8" maxlength="128" placeholder="8+ characters" autocomplete="new-password" required></label><small>At least 8 characters.</small>
     <label>Country <select name="country"></select></label><small>Shown next to your name for everyone to see.</small>
     <button class="big">Create account</button>
   </form>

@@ -40,7 +40,7 @@ function reveal(o) { user = o.me; paint(); $('a-full').textContent = full(user);
 const form = (id, run) => { // one submit at a time; errors are read out
   $(id).onsubmit = async (e) => {
     e.preventDefault(); const f = e.target, b = f.querySelector('button:not([type=button])'); if (b.disabled) return; b.disabled = true; $('a-say').textContent = '';
-    try { await run(Object.fromEntries(new FormData(f))); f.reset(); if (id === 'a-up') f.country.value = guess(); } catch (x) { $('a-say').textContent = x.message; } b.disabled = false;
+    try { await run(Object.fromEntries(new FormData(f))); f.reset(); if (id === 'a-up') f.country.value = guess(); } catch (x) { $('a-say').textContent = x.message; setTimeout(() => $('a-say').scrollIntoView({ block: 'nearest' }), 260); } b.disabled = false;
   };
 };
 export function setup(showCard) {

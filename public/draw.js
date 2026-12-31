@@ -4,7 +4,7 @@ import { drawTurret, drawBeast, drawCrystal, drawAltar, drawOrb } from './beasts
 import { drawMob } from './mobmoves.js';
 import { drawMorrakh, drawLane, lanesOn, ready } from './wyrm.js';
 import { drawSummon, drawShot, drawThing, drawFire, flies, tallOf as summonTall } from './summons.js';
-import { MODES } from './modes.js';
+import { MODES, coop } from './modes.js';
 import { SIZE, drawMark } from './brood.js';
 import { MINI } from './horde.js';
 import { GATE, HOT } from './saga.js';
@@ -14,7 +14,7 @@ import { zoneArt, fxArt, fxFloor, rolling, shell, daze, warm } from './spells.js
 import { strength, questOf, levelOf } from './story.js';
 import { style } from './heroes.js';
 import { settle, frameOf, topOf, bodyOf } from './heromoves.js';
-import { backdrop, air, prop, depth, FLAT, TOP, BACK, VIEW } from './world.js';
+import { backdrop, air, prop, depth, measure, FLAT, TOP, DEEP, BACK, VIEW, SIGHT } from './world.js';
 import { MAPS, MAP, GRID, CELL, COLS, ROWS, W, H, HEALS, PORTALS, useMap, wall, tileAt, solid } from './map.js';
 const INK = '#1d2a2b', TAU = Math.PI * 2;
 export const TEAM = ['#4fb3e8', '#f0b23c', '#e5607a', '#8fd16a', '#c79bf0'];
@@ -33,14 +33,14 @@ export const toFloor = (x, y, lift = 0) => (side ? { x: (x - innerWidth / 2) / c
 export const kick = (v) => { if (!calm) shake = Math.max(shake, v); };
 export const say = (text, x, y, color = '#fff', size = 22) => words.push({ text, x: x + (Math.random() - 0.5) * 24, y, color, size, t: 0 });
 // Damage you deal. Blows on the same target close together add up in one number, so fast attacks stay readable; heavier ones are bigger and warmer.
-const LIFT = { king: 150, ogre: 62, dragon: 120, bull: 95, queen: 60, frost: 110, siege: 120, lich: 60 };
+const LIFT = { king: 150, ogre: 62, dragon: 120, bull: 95, queen: 60, frost: 110, siege: 120, lich: 60, yeti: 85, magma: 70, warden: 62, shard: 60, ghost: 45, myco: 45, jackal: 40, knight: 42 };
 export function wound(e, n) {
   let q = words.find((o) => o.hit === e.id && e.id !== undefined && o.t < 0.16 && o.born < 0.45); const lane = words.filter((o) => o.hit !== undefined && o.hit === e.id).length % 3;
   if (q) { q.n += n; q.born += q.t; q.t = 0; } else words.push(q = { hit: e.id, n, born: 0, t: 0, x: (e.k === 'morrakh' ? 1330 : e.x) + [0, 34, -34][lane] + (Math.random() - 0.5) * 10, y: e.y, up: LIFT[e.k] ?? 18 });
   const w = Math.min(1, q.n / 70); q.size = 27 + 19 * Math.sqrt(w); q.color = q.n < 18 ? '#ffffff' : q.n < 40 ? '#ffe04a' : '#ff9a2e';
 }
 // What is left of a monster for a moment after it dies: it is thrown back, falls, and turns to dust.
-let fallen = []; const downFor = (k) => (k === 'king' ? 2.3 : k === 'ogre' ? 1.35 : 1.05);
+let fallen = []; const downFor = (k) => (k === 'king' ? 2.3 : k === 'ogre' || k === 'yeti' || k === 'magma' || k === 'warden' ? 1.35 : 1.05);
 export function fell(m) { if (fallen.length > 40) fallen.shift(); fallen.push({ m: { ...m, sw: 0, stun: 0, slow: 0, burn: 0, dizzy: 0, dash: 0, hop: 0, hp: m.max }, age: 0, life: downFor(m.k) }); }
 // A beaten fighter is thrown away from whoever did it, hits the ground, lies there, and leaves as light in their own colour.
 export function fellHero(f, i, by) {
@@ -56,7 +56,7 @@ function hero(q, time) {
 }
 let downAt = []; // when each friend in co-op went down, so that they topple before they lie waiting
 function corpse(q, time, big) {
-  const { m } = q, u = q.age / q.life, back = Math.cos(flat(m.a)) < 0 ? 1 : -1, beast = ['wolf', 'boar', 'toad', 'spider', 'slime', 'slimelet', 'whelp', 'bat', 'mole'].includes(m.k), drop = Math.min(1, Math.max(0, u - 0.06) / 0.34), f = calm ? 0 : drop * drop, half = { wolf: 34, ogre: 34, king: 34 }[m.k] ?? 17;
+  const { m } = q, u = q.age / q.life, back = Math.cos(flat(m.a)) < 0 ? 1 : -1, beast = ['wolf', 'boar', 'toad', 'spider', 'slime', 'slimelet', 'whelp', 'bat', 'mole', 'scarab'].includes(m.k), drop = Math.min(1, Math.max(0, u - 0.06) / 0.34), f = calm ? 0 : drop * drop, half = { wolf: 34, ogre: 34, king: 34, yeti: 40, magma: 30, warden: 34, scarab: 40, shard: 26, myco: 34 }[m.k] ?? 17;
   const bump = drop >= 1 && !calm ? Math.abs(Math.sin(Math.min(1, (u - 0.4) / 0.16) * Math.PI)) * 0.1 : 0; // a small bounce as it lands
   g.save(); g.globalAlpha = Math.min(1, (1 - u) / 0.38); g.translate(back * (calm ? 0 : 30 * Math.sin(Math.min(1, u / 0.4) * Math.PI / 2)), 0); g.scale(big, big);
   if (beast) { g.translate(0, -Math.sin(drop * Math.PI) * 26 - half * 0.75); g.rotate(back * Math.PI * (f - bump * 0.6)); g.translate(0, half * 0.75); } else { g.translate(0, -half * 0.6 * f); g.rotate(back * (Math.PI / 2) * (f - bump)); }
@@ -71,7 +71,7 @@ function reddish(v, fn) {
   const old = g, q = sheet.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, n, n); q.setTransform(s, 0, 0, s, n / 2, n * 0.72); g = q; try { fn(); } finally { g = old; }
   q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-atop'; q.globalAlpha = Math.min(1, v * 1.5) * 0.75; q.fillStyle = '#ff1e14'; q.fillRect(0, 0, n, n); q.globalCompositeOperation = 'source-over'; q.globalAlpha = 1; g.drawImage(sheet, -260, -520 * 0.72, 520, 520);
 }
-function sting(m, time) { let q = struck.get(m.id); if (!q || q.at > time) { if (struck.size > 300) struck.clear(); struck.set(m.id, q = { hp: m.hp, at: -9 }); } if (m.hp < q.hp - 0.6) q.at = time; q.hp = m.hp; return Math.max(0, 1 - (time - q.at) / 0.26); }
+function sting(m, time) { let q = struck.get(m.id); if (!q || q.at > time || time - q.t > 0.5) { if (struck.size > 300) struck.clear(); struck.set(m.id, q = { hp: m.hp, at: -9 }); } if (m.hp < q.hp - 0.6) q.at = time; q.hp = m.hp; q.t = time; return Math.max(0, 1 - (time - q.at) / 0.26); }
 export const announce = (text, secs = 1.3) => { banner = { text, t: 0, secs }; };
 export const effect = (e) => fx.push({ ...e, age: 0 });
 // A soft puff of smoke, or a spark with a bright heart, for story mode.
@@ -106,6 +106,10 @@ function text(t, x, y, size, color, weight = 800) {
   g.strokeStyle = INK; g.lineWidth = Math.max(3, size * 0.2); g.strokeText(t, x, y); g.fillStyle = color; g.fillText(t, x, y);
 }
 // Soft light sprites, drawn once and reused.
+// Whether something is anywhere near the picture. The map is about three screens, and what nobody sees is not worth drawing. Story mode looks after itself.
+const inView = (x, y, more = 60, below = more) => side || x === undefined || Math.abs(x - cam.x) < innerWidth / 2 / cam.k + more && y - cam.y > -innerHeight / 2 / cam.k - more && y - cam.y < innerHeight / 2 / cam.k + below;
+const dots = {}; // sparks and snow are stamped from one dot of each colour
+const dot = (c) => (dots[c] ??= (() => { const v = document.createElement('canvas'); v.width = v.height = 48; const q = v.getContext('2d'); q.fillStyle = c; q.beginPath(); q.arc(24, 24, 23, 0, TAU); q.fill(); return v; })());
 const glows = {};
 function glow(x, y, r, color, a = 1) {
   const s = (glows[color] ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'), d = q.createRadialGradient(64, 64, 0, 64, 64, 64); d.addColorStop(0, color); d.addColorStop(1, color + '00'); q.fillStyle = d; q.fillRect(0, 0, 128, 128); return c; })());
@@ -193,6 +197,7 @@ function floor(time) {
   }
   if (skin() === 'grove' || side) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (GRID[r][c] === 'B') glow(c * CELL + 30, r * CELL + 30, 48, '#4be0bd', 0.16 + Math.sin(time * 4 - c * 0.7) * 0.14);
   for (const q of PORTALS) {
+    if (!inView(q.x, q.y, 80)) continue;
     glow(q.x, q.y, 75, '#4be0a8', 0.5); circle(q.x, q.y, 24); fill('#0f3a36'); g.lineCap = 'round';
     for (let i = 0; i < 3; i++) { g.beginPath(); for (let k = 0; k < 12; k++) { const a = time * 3 + i * TAU / 3 + k * 0.28; g.lineTo(q.x + Math.cos(a) * (22 - k * 1.8), q.y + Math.sin(a) * (22 - k * 1.8)); } line(i ? '#5fe3b0' : '#d9fff0', 3.5); }
   }
@@ -200,11 +205,11 @@ function floor(time) {
 // Snow, embers, dust, wisps or spores, over everything. (x, y) is the camera, in screen pixels.
 function weather(time, w, h, x, y) {
   const c = LOOK[skin()].air; if (!c || calm) return; const wrap = (v, m) => ((v % m) + m) % m; g.fillStyle = c;
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < (phone ? 24 : 46); i++) {
     const a = i * 127.1, b = i * 311.7, z = 0.5 + i % 5 * 0.2; let px, py, r = 1.5 + z * 1.8;
     if (skin() === 'ice') { px = a * 3 + Math.sin(time + i) * 25 + time * 22 * z; py = b * 3 + time * 70 * z; } else if (skin() === 'desert') { px = a * 3 + time * 190 * z; py = b * 3 + Math.sin(time * 2 + i) * 12; r *= 0.75; }
     else { px = a * 3 + Math.sin(time * 0.8 + i) * 40; py = b * 3 - time * (skin() === 'volcano' ? 60 : 16) * z; }
-    g.globalAlpha = skin() === 'ice' ? 0.75 : skin() === 'desert' ? 0.4 : 0.35 + Math.sin(time * 3 + i) * 0.25; g.beginPath(); g.ellipse(wrap(px - x * z, w + 20) - 10, wrap(py - y * z, h + 20) - 10, skin() === 'desert' ? r * 5 : r, r, 0, 0, TAU); g.fill();
+    g.globalAlpha = skin() === 'ice' ? 0.75 : skin() === 'desert' ? 0.4 : 0.35 + Math.sin(time * 3 + i) * 0.25; const u = skin() === 'desert' ? r * 5 : r; g.drawImage(dot(c), wrap(px - x * z, w + 20) - 10 - u, wrap(py - y * z, h + 20) - 10 - r, u * 2, r * 2);
   }
   g.globalAlpha = 1;
 }
@@ -218,17 +223,41 @@ const TOPPER = { // what stands on the walls. k picks a variation
   grove(x, y, k) { const c = ['#e2476a', '#f0a23c', '#9a6fe0'][k % 3], z = k % 2 ? 1 : 0.8; g.save(); g.translate(x + 30, y); g.scale(z, z); g.beginPath(); g.moveTo(-9, 4); g.quadraticCurveTo(-5, -12, -8, -26); g.lineTo(8, -26); g.quadraticCurveTo(5, -12, 9, 4); g.closePath(); fill('#f2e6cc'); line(INK, 3.5); g.beginPath(); g.moveTo(-29, -22); g.quadraticCurveTo(-26, -56, 0, -56); g.quadraticCurveTo(26, -56, 29, -22); g.quadraticCurveTo(0, -14, -29, -22); g.closePath(); fill(c); line(INK, 3.5); g.fillStyle = '#fff4dc'; for (const [a, b, r] of [[-13, -34, 5], [5, -44, 4.5], [15, -30, 4]]) { g.beginPath(); g.arc(a, b, r, 0, TAU); g.fill(); } g.restore(); },
 };
 let bare = false; // the crystal stands on the centre block, so nothing else does
+// Walls never change, so every unbroken stretch of them is painted once, at the size it is shown, and then only laid down.
+const stretches = { key: '', rows: [] };
 function walls(r) {
+  const m = g.getTransform(), k = Math.min(4, Math.hypot(m.a, m.b)), key = MAP + k.toFixed(3) + bare;
+  if (stretches.key !== key) { stretches.key = key; stretches.rows = []; }
+  const row = stretches.rows[r] ??= (() => {
+    const out = []; for (let c = 0; c < COLS; c++) { if (GRID[r][c] !== '#') continue; const from = c; while (c + 1 < COLS && GRID[r][c + 1] === '#') c++; const x = from * CELL - 4, w = (c - from + 1) * CELL + 8, y = r * CELL - 68, h = 134, v = document.createElement('canvas'); v.width = Math.ceil(w * k); v.height = Math.ceil(h * k); const q = v.getContext('2d'), old = g; q.setTransform(k, 0, 0, k, -x * k, -y * k); g = q; try { masonry(r, from, c); } finally { g = old; } out.push([v, x, y, v.width / k, v.height / k]); }
+    return out;
+  })();
+  const half = innerWidth / 2 / cam.k + 20, tall = innerHeight / 2 / cam.k + 20; for (const [v, x, y, w, h] of row) if (x < cam.x + half && x + w > cam.x - half && y < cam.y + tall && y + h > cam.y - tall) g.drawImage(v, x, y, w, h);
+}
+// The cartoon fighters and monsters are a few hundred strokes each. Phones paint each one on its own small sheet 24 times a second and lay the sheet down in between, so it still moves smoothly but costs far less.
+const sheets = new Map(), idle = []; let phone = false, frame = 0, clock = 0;
+function posed(id, half, red, fn, again = true) {
+  if (!phone) { reddish(red, fn); return; }
+  const m = g.getTransform(), k = Math.min(3, Math.hypot(m.a, m.b) || 1), n = Math.ceil(half * 2 * k / 32) * 32; let q = sheets.get(id); if (!again) { if (q?.k) { const s = q.n / q.k; g.drawImage(q.v, -s / 2, -s * 0.7, s, s); } return; } // an echo behind a dash: whatever was painted last
+  if (!q) { const v = idle.pop() ?? document.createElement('canvas'); sheets.set(id, q = { v, g: v.getContext('2d'), n: 0, at: -9 }); }
+  if (q.n !== n) { q.v.width = q.v.height = q.n = n; q.at = -9; } if (q.at > clock) q.at = -9;
+  if (clock - q.at > 0.038) {
+    const old = g, c = q.g; q.at = clock; q.k = k; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, n, n); c.setTransform(k, 0, 0, k, n / 2, n * 0.7); c.save(); g = c; try { fn(); } finally { g = old; c.restore(); }
+    if (red > 0) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = Math.min(1, red * 1.5) * 0.75; c.fillStyle = '#ff1e14'; c.fillRect(0, 0, n, n); }
+  }
+  q.seen = frame; const s = n / q.k; g.drawImage(q.v, -s / 2, -s * 0.7, s, s);
+}
+function tidy() { if (++frame % 60) return; for (const [id, q] of sheets) if (frame - q.seen > 60) { sheets.delete(id); if (idle.length < 24) idle.push(q.v); } }
+function masonry(r, from, to) {
   const L = LOOK[skin()];
-  for (let c = 0; c < COLS; c++) {
-    if (GRID[r][c] !== '#') continue;
+  for (let c = from; c <= to; c++) {
     const x = c * CELL, y = r * CELL;
     if (!wall(c, r + 1) || r === ROWS - 1) { g.fillStyle = L.front; g.fillRect(x, y + CELL - 30, CELL, 30); g.fillStyle = L.seam; g.fillRect(x, y + CELL - 16, CELL, 3); g.fillRect(x + (c % 2 ? 18 : 38), y + CELL - 30, 3, 15); g.fillRect(x + (c % 2 ? 40 : 14), y + CELL - 14, 3, 14); }
     g.fillStyle = L.top; g.fillRect(x, y - 30, CELL, CELL); g.fillStyle = L.lip; g.fillRect(x + 6, y - 24, CELL - 12, CELL - 14);
     g.fillStyle = INK; if (!wall(c - 1, r)) g.fillRect(x - 2, y - 30, 4, CELL + (wall(c, r + 1) ? 0 : 30)); if (!wall(c + 1, r)) g.fillRect(x + CELL - 2, y - 30, 4, CELL + (wall(c, r + 1) ? 0 : 30));
     if (!wall(c, r - 1) || r === 0) g.fillRect(x, y - 32, CELL, 4); if (!wall(c, r + 1)) { g.fillRect(x, y + CELL - 32, CELL, 3); g.fillRect(x, y + CELL - 2, CELL, 4); }
   }
-  for (let c = 0; c < COLS; c++) if (GRID[r][c] === '#' && !(bare && (r === 9 || r === 10) && (c === 14 || c === 15))) TOPPER[skin()](c * CELL, r * CELL, c * 7 + r * 3);
+  for (let c = from; c <= to; c++) if (!(bare && (r === 9 || r === 10) && (c === 14 || c === 15))) TOPPER[skin()](c * CELL, r * CELL, c * 7 + r * 3);
 }
 
 // ---------- health bars ----------
@@ -247,7 +276,7 @@ function bar(id, x, y, w, h, v, hue, time, shield = 0) { // x is the middle, y t
 }
 
 // ---------- minions ----------
-const NAMES = { goblin: 'Goblin', archer: 'Goblin archer', sapper: 'Powder goblin', wolf: 'Cursed wolf', shaman: 'Shaman', ogre: 'Ogre' };
+const NAMES = { goblin: 'Goblin', archer: 'Goblin archer', sapper: 'Powder goblin', wolf: 'Cursed wolf', shaman: 'Shaman', ogre: 'Ogre', scarab: 'Sun scarab', jackal: 'Tomb guard', yeti: 'Yeti chief', shard: 'Ice spirit', knight: 'Bone knight', ghost: 'Lantern ghost', myco: 'Grumpcap', magma: 'Fire serpent', warden: 'Sky warden' };
 function skeleton(m, team, time) {
   const big = m.k === 'giant', k = big ? 2.1 : 0.85, st = Math.sin(time * 12 + m.id) * 5;
   g.save(); g.scale(k * (Math.cos(m.a) < 0 ? -1 : 1), k); g.lineCap = 'round'; const bone = '#efe9d8';
@@ -287,15 +316,17 @@ function preview(s, me, n, at) {
 }
 // The town, painted the same way as a story mode fight. fn draws the people. Returns where the view ended up.
 export function townView(cx, time, fn) {
+  measure('town');
   side = style.tall = true; const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight; if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const k = cam.k = Math.max(h / VIEW, w / W), v = w / 2 / k; cam.x = v * 2 >= W ? W / 2 : Math.max(v, Math.min(W - v, cx)); cam.y = VIEW - h / 2 / k;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.save(); g.translate(w / 2, h / 2); g.scale(k, k); g.translate(-cam.x, -cam.y); backdrop(g, 'town', cam.x, v, time, glow, calm); fn(g, text, v); if (!calm) air(g, 'town', time, cam.x, v); g.restore(); return cam.x;
 }
+let hillY = 0, hillAt = ''; // on a hill the view goes up and down too
 export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
-  useMap(s?.map ?? MENU); bare = !!s?.crystal; side = style.tall = !!MAPS[MAP].side;
+  phone = touch; clock = time; tidy(); useMap(s?.map ?? MENU); bare = !!s?.crystal; side = style.tall = !!MAPS[MAP].side; if (side) measure(MAP);
   const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight, p = s?.f[me];
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  const k = cam.k = side ? Math.max(h / VIEW, w / W) : Math.max(w / 1240, h / 800);
+  const k = cam.k = side ? Math.max(h / SIGHT, w / W) : Math.max(w / 1240, h / 800);
   let tx = W / 2 + (s ? 0 : Math.sin(time * 0.1) * 250), ty = H / 2;
   if (p) { const look = touch ? 0 : 0.04; // barely follows the cursor, so aiming stays steady
     tx = p.x + (aim.x - w / 2) / k * look; ty = p.y - 15 + (aim.y - h / 2) / k * look; if (MAP === 'lair') tx += 190; }
@@ -304,11 +335,11 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
   const e = 1 - Math.exp(-dt * 9); cam.x += (tx - cam.x) * e; cam.y += (ty - cam.y) * e;
   const lim = (v, half, size, more = 240) => (half * 2 > size + more * 2 ? size / 2 : Math.max(half - more, Math.min(size - half + more, v))); // on phones the view goes further past the edge, so you are never under your thumbs
   if (side && s) warm();
-  if (side) { const v = w / 2 / k; cam.x = v * 2 >= W ? W / 2 : Math.max(v, Math.min(W - v, cam.x)); cam.y = VIEW - h / 2 / k; } else { cam.x = lim(cam.x, w / 2 / k, W, touch ? 500 : 240); cam.y = lim(cam.y, h / 2 / k, H); }
+  if (side) { const v = w / 2 / k; cam.x = v * 2 >= W ? W / 2 : Math.max(v, Math.min(W - v, cam.x)); if (MAPS[MAP].tall) { const u = h / 2 / k, to = Math.max(u, Math.min(VIEW - u, BACK + (ty - TOP) * FLAT - 40)); hillY = hillAt === MAP ? hillY + (to - hillY) * e : to; hillAt = MAP; cam.y = hillY; } else { hillAt = ''; cam.y = VIEW - h / 2 / k; } } else { cam.x = lim(cam.x, w / 2 / k, W, touch ? 500 : 240); cam.y = lim(cam.y, h / 2 / k, H); }
   shake *= Math.exp(-10 * dt);
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = side ? INK : LOOK[skin()].sky; g.fillRect(0, 0, w, h);
   g.save(); g.translate(w / 2 + (Math.random() - 0.5) * shake, h / 2 + (Math.random() - 0.5) * shake); g.scale(k, k); g.translate(-cam.x, -cam.y);
-  if (side) { backdrop(g, MAP, cam.x, w / 2 / k, time, glow, calm); g.save(); g.translate(0, BACK - TOP * FLAT); g.scale(1, FLAT); pools(); } else { g.fillStyle = LOOK[skin()].front; g.fillRect(-16, -16, W + 32, H + 32); g.drawImage(ground(), 0, 0); }
+  if (side) { backdrop(g, MAP, cam.x, w / 2 / k, time, glow, calm, cam.y - h / 2 / k); g.save(); g.translate(0, BACK - TOP * FLAT); g.scale(1, FLAT); pools(); } else { g.fillStyle = LOOK[skin()].front; g.fillRect(-16, -16, W + 32, H + 32); g.drawImage(ground(), 0, 0); }
   floor(time);
 
   if (s?.story?.goal) { // the way on
@@ -317,6 +348,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
     for (let i = 0; i < 3; i++) { const x = -42 + i * 30 + (on && !calm ? u * 10 : 0); g.globalAlpha = on ? 1 : 0.35; path([[x, -24], [x + 24, 0], [x, 24], [x + 7, 0]]); fill(on ? '#ffd35c' : '#8b8f86'); line(INK, 3); } g.restore(); g.globalAlpha = 1;
   }
   HEALS.forEach((q, i) => {
+    if (!inView(q.x, q.y, 80)) return;
     const on = !s || s.heals[i] <= 0; circle(q.x, q.y, 25); g.fillStyle = '#2b4038'; g.fill(); line(on ? '#8fd16a' : '#1d2a2b', on ? 3 : 7);
     if (!on) { const u = 1 - s.heals[i] / (s.raid ? RAID.pad[s.hard] : HEAL_WAIT); g.beginPath(); g.moveTo(q.x, q.y); g.arc(q.x, q.y, 22, -Math.PI / 2, -Math.PI / 2 + TAU * u); g.closePath(); fill('#8fd16a30'); g.beginPath(); g.arc(q.x, q.y, 25, -Math.PI / 2, -Math.PI / 2 + TAU * u); g.lineCap = 'round'; line('#8fd16a', 5); g.globalAlpha = 0.4; g.fillStyle = '#d8dcd2'; g.fillRect(q.x - 2.5, q.y - 8, 5, 16); g.fillRect(q.x - 8, q.y - 2.5, 16, 5); g.globalAlpha = 1; } // fills clockwise until it is back
     if (on) { const y = q.y, r = 13 + Math.sin(time * 3) * 0.8; circle(q.x, y, r); fill('#d8443a'); line(INK, 3); g.fillStyle = '#fff'; g.fillRect(q.x - 2.5, y - 7, 5, 14); g.fillRect(q.x - 7, y - 2.5, 14, 5); glow(q.x, y, 50, '#8fd16a', 0.35); }
@@ -325,6 +357,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
     if (s.hill) { const h = s.hill, c = h.by >= 0 ? TEAM[h.by] : h.by === -2 ? '#ff6b57' : '#ffe27a'; circle(h.x, h.y, h.r); fill(c + '38'); line(c, 6); glow(h.x, h.y, h.r * 1.3, c, 0.25 + Math.sin(time * 4) * 0.08); g.beginPath(); g.arc(h.x, h.y, h.r - 12, -1.57, -1.57 + TAU * h.t / 30); line('#fff', 4); }
     if (s.altar) { drawAltar(g, s.altar, time); glow(s.altar.x, s.altar.y, s.altar.r * 1.6, '#b79cff', 0.4); }
     for (const z of s.zones) {
+      if (!inView(z.x, z.y, (z.r || 0) + 420, 1000)) continue;
       if (z.k === 'mark' || z.k === 'venom') { drawMark(g, z, time); continue; }
       if (z.raid) { drawWarning(g, z, time); continue; }
       if (z.k === 'slam' || z.k === 'cone' || z.k === 'lane') { // dragon warnings fill up, then strike
@@ -356,7 +389,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
     for (const q of fx) { g.save(); (side ? fxFloor : toonFloor)(g, q, Math.min(1, q.age / q.life)); g.restore(); }
     if (touch && at?.o && p && p.dead <= 0) { const q = at.o, r = Math.max(24, q.r + 8); g.lineCap = 'butt'; for (const [c, w] of [[INK + 'a0', 7], ['#ff5a4a', 3.5]]) for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(q.x, q.y + 2, r, r * 0.62, 0, time * 1.6 + i * TAU / 4, time * 1.6 + i * TAU / 4 + 1); line(c, w); } } // who auto aim has picked
     if (held && p && p.dead <= 0) preview(s, me, held, at);
-    if (!side) s.f.forEach((f, i) => { if (f.dead <= 0) { g.save(); toonDash(g, f, i, time, { ghost: (q, a) => { g.save(); g.globalAlpha = a; g.translate(q.x, q.y); g.scale(1.12, 1.12); drawHero(g, f, time + i); g.restore(); } }); g.restore(); } });
+    if (!side) s.f.forEach((f, i) => { if (f.dead <= 0) { g.save(); toonDash(g, f, i, time, { ghost: (q, a) => { g.save(); g.globalAlpha = a; g.translate(q.x, q.y); g.scale(1.12, 1.12); posed('p' + i, f.form > 0 || f.cls === 17 ? 170 : 130, 0, () => drawHero(g, f, time + i), false); g.restore(); } }); g.restore(); } });
     // Everything standing is drawn back to front with the walls.
     const list = [];
     if (s.crystal) list.push({ x: s.crystal.x, y: s.crystal.y + 60, d: () => { glow(s.crystal.x, s.crystal.y - 60, 170, '#4bb7e6', 0.35); drawCrystal(g, s.crystal, time); } });
@@ -375,7 +408,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
       }
       if (!side) { g.save(); toonAura(g, f, i, time); g.restore(); }
       g.globalAlpha = f.veil > 0 ? (i === me ? 0.4 : near ? 0.25 : 0) : f.inv > 0 ? 0.65 : 1;
-      g.save(); if (f.big) glow(0, -45, 105, '#ff7a22', 0.45); g.scale(f.big ? 1.95 : 1.12, f.big ? 1.95 : 1.12); side && f.cls === 17 && f.dash > 0 ? (() => { const d = f.vx < 0 || Math.cos(f.in.a) < 0 && !f.vx ? -1 : 1; g.globalAlpha = 1; g.translate(0, 30 - 64); rolling(g, 66, d * time * 13); if (Math.random() < 0.8) sparks(f.x - d * 40, f.y + 30, 2, '#a39a86', 90, 14, 40); })() : side ? drawHero(g, { ...f, who: i, in: { ...f.in, a: flat(f.in.a) } }, time) : (g.save(), toonPose(g, f, i, time), reddish(sting({ id: 'p' + i, hp: f.hp }, time), () => drawHero(g, f, time + i)), g.restore()); g.restore(); g.globalAlpha = 1; if (f.veil > 0 && i !== me) { g.restore(); return; }
+      g.save(); if (f.big) glow(0, -45, 105, '#ff7a22', 0.45); g.scale(f.big ? 1.95 : 1.12, f.big ? 1.95 : 1.12); side && f.cls === 17 && f.dash > 0 ? (() => { const d = f.vx < 0 || Math.cos(f.in.a) < 0 && !f.vx ? -1 : 1; g.globalAlpha = 1; g.translate(0, 30 - 64); rolling(g, 66, d * time * 13); if (Math.random() < 0.8) sparks(f.x - d * 40, f.y + 30, 2, '#a39a86', 90, 14, 40); })() : side ? drawHero(g, { ...f, who: i, in: { ...f.in, a: flat(f.in.a) } }, time) : (g.save(), toonPose(g, f, i, time), posed('p' + i, f.form > 0 || f.cls === 17 ? 170 : 130, sting({ id: 'p' + i, hp: f.hp }, time), () => drawHero(g, f, time + i)), g.restore()); g.restore(); g.globalAlpha = 1; if (f.veil > 0 && i !== me) { g.restore(); return; }
       if (side && f.cls !== 17) g.translate(0, -30);
       if (f.slow > 0 && !side) toonSlow(g, f, i, time, s); else if (f.slow > 0) { glow(0, -24, 46, '#7fe0ff', 0.4); for (const [x, y] of [[-20, -6], [17, -2], [-14, 6]]) { path([[x, y], [x + 4, y - 11], [x + 8, y]]); fill('#bff0ff'); line(INK, 1.6); } }
       const high = side ? (f.form > 0 ? 96 : topOf(f.cls) * 1.12 * bodyOf(f.cls)) : 0, low = f.cls === 17 ? 0 : 30, [mid, ring] = side ? [low - high * 0.5, high * 0.64] : [-26, 44]; // the middle of the body, and a circle around it
@@ -385,17 +418,17 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
       if (f.burn > 0) flame(Math.sin(time * 9) * 9, -10, 9, time);
       g.restore();
       const up = side ? (f.form > 0 ? 62 : topOf(f.cls) * 1.12 * bodyOf(f.cls) - 66) : f.big ? 70 : Math.max(0, (CLASSES[f.cls].size - 1.1) * 40); if (f.souls > 0) { text(String(f.souls), f.x + 40, f.y - 88, 18, '#e4d8ff'); if (side) { g.save(); g.translate(f.x + 40, f.y - 58); drawShot(g, 'soul', time, i, 0.34); g.restore(); } else drawOrb(g, { x: f.x + 40, y: f.y - 58, id: i }, time); }
-      g.save(); g.translate(0, -up); if (i !== me || side) text(f.name, f.x, f.y - 101, side ? 15 : 14, team, 700);
+      g.save(); g.translate(0, -up); if ((i !== me || side) && !(touch && !side && coop(s))) text(f.name, f.x, f.y - 101, side ? 15 : 14, team, 700);
       bar('f' + i, f.x, f.y - 95, 54, 7, f.hp / f.max, i === me || team1 ? 'good' : 'bad', time, f.shield / f.max); g.restore();
     } }); });
     for (const m of s.minions) if (m.k === 'decoy') list.push({ x: m.x, y: m.y, d: () => { // to everyone else it looks just like its owner
       const f = s.f[m.o], team = TEAM[m.o]; g.save(); g.translate(m.x, m.y); g.beginPath(); g.ellipse(0, 1, 25, 14, 0, 0, TAU); g.fillStyle = '#0003'; g.fill(); line(team, 3.5); if (m.o === me) g.globalAlpha = 0.6; g.scale(1.12, 1.12); drawHero(g, { ...f, form: 0, in: { a: m.a }, vx: 95, vy: 0, swing: 0, stun: 0, ...(side && { who: 'd' + m.id, x: m.x, y: m.y, hp: 1, cd: [0, 0, 0, 0, 0], cd2: 0, guard: 0, air: 0 }) }, time); g.restore(); g.globalAlpha = 1;
-      if (m.o !== me) text(f.name, m.x, m.y - 101, 14, team, 700); bar(m.id, m.x, m.y - 95, 54, 7, f.hp / f.max, team1 || m.o === me ? 'good' : 'bad', time);
+      if (m.o !== me && !(touch && coop(s))) text(f.name, m.x, m.y - 101, 14, team, 700); bar(m.id, m.x, m.y - 95, 54, 7, f.hp / f.max, team1 || m.o === me ? 'good' : 'bad', time);
     } });
     else if (m.k === 'morrakh') continue;
     else if (m.o === -1) list.push({ x: m.x, y: m.y, d: () => {
       const [r, top, w] = { wolf: [19, 66, 30], shaman: side ? [17, 106, 32] : [15, 92, 32], king: [44, 150, 0], goblin: [15, side ? 76 : 62, 30], archer: [15, side ? 76 : 66, 30], sapper: [15, side ? 80 : 66, 30], ogre: [32, side ? 122 : 112, 60], dragon: [74, 190, 0], whelp: [19, 66, 30], ...SIZE }[m.k].map((v, i) => (side && i < 2 ? v * 1.35 : v));
-      g.save(); g.translate(m.x, m.y); g.beginPath(); g.ellipse(0, 2, r, r * 0.5, 0, 0, TAU); g.fillStyle = '#0004'; g.fill(); const big = side ? (m.k === 'king' ? 1.75 : 1.38) : 1; g.save(); g.scale(big, big); side ? drawMob(g, { ...m, a: flat(m.a) }, time)  : reddish(sting(m, time), () => drawBeast(g, m, time)); g.restore(); if (m.slow > 0) glow(0, -24, r * 2.4, '#7fe0ff', 0.45); if (m.burn > 0) (side ? drawFire(g, Math.sin(time * 9) * 8, -12, 10, time) : flame(Math.sin(time * 9) * 8, -12, 9, time)); g.restore();
+      g.save(); g.translate(m.x, m.y); g.beginPath(); g.ellipse(0, 2, r, r * 0.5, 0, 0, TAU); g.fillStyle = '#0004'; g.fill(); const big = side ? (m.k === 'king' ? 1.75 : 1.38) : 1; g.save(); g.scale(big, big); side ? drawMob(g, { ...m, a: flat(m.a) }, time)  : m.k === 'dragon' ? reddish(sting(m, time), () => drawBeast(g, m, time)) : posed('m' + m.id, Math.max(90, top * 1.25, r * 3), sting(m, time), () => drawBeast(g, m, time)); g.restore(); if (m.slow > 0) glow(0, -24, r * 2.4, '#7fe0ff', 0.45); if (m.burn > 0) (side ? drawFire(g, Math.sin(time * 9) * 8, -12, 10, time) : flame(Math.sin(time * 9) * 8, -12, 9, time)); g.restore();
       if (m.home) { // story monsters always show their name and health. Red names come for you
         const z = touch ? 1.25 : 1, h = 7.5 * z, y = m.y - top - h, v = m.hp / m.max, hot = HOT[m.k] || m.foe.length;
         bar(m.id, m.x, y, (w * 0.75 + 30) * z, h, v, v > 0.35 ? 'bad' : 'hurt', time);
@@ -406,12 +439,12 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
     else list.push({ x: m.x, y: m.y, d: () => { g.save(); g.translate(m.x, m.y); g.beginPath(); g.ellipse(0, 0, m.k === 'giant' ? 34 : 13, m.k === 'giant' ? 17 : 7, 0, 0, TAU); g.fillStyle = '#0003'; g.fill(); line(TEAM[m.o], 2.5); const gun = m.k === 'turret' || m.k === 'mega'; if (side) drawSummon(g, m, flat(m.a), time); else if (gun) drawTurret(g, m, TEAM[m.o]); else skeleton(m, TEAM[m.o], time); g.restore(); if (side) { if (m.hp < m.max || m.k === 'giant' || m.k === 'mega') { const y = m.y - summonTall(m.k) - 10, w = m.k === 'giant' || m.k === 'mega' ? 30 : 16; bar(m.id, m.x, y, w * 2, 5, m.hp / m.max, TEAM[m.o], time); } return; } if (gun && m.hp < m.max && m.k !== 'mega') bar(m.id, m.x, m.y - 46, 32, 5, m.hp / m.max, TEAM[m.o], time); if (m.k === 'giant' || m.k === 'mega') bar(m.id, m.x, m.y - 105, 62, 6, m.hp / m.max, TEAM[m.o], time); } });
     fallen = fallen.filter((q) => (q.age += dt) < q.life);
     for (const q of fallen) list.push({ x: q.m.x, y: q.m.y - 1, d: () => { g.save(); g.translate(q.m.x, q.m.y); if (q.f) hero(q, time); else corpse(q, time, side && q.m.o === -1 ? (q.m.k === 'king' ? 1.75 : 1.38) : 1); g.restore(); } });
-    if (side) MAPS[MAP].grid.forEach((row, r) => { if (r > 5 && r < 14) [...row].forEach((ch, c) => { if (ch === '#') { const x = (c + 0.5) * CELL, y = (r + 0.75) * CELL; list.push({ x, y, z: 1.12, d: () => { g.save(); g.translate(x, y); prop(g, MAPS[MAP].look, c * 3 + r, time); g.restore(); } }); } }); });
+    let nth = 0; if (side) MAPS[MAP].grid.forEach((row, r) => { if (r * CELL >= TOP && r * CELL < TOP + DEEP) [...row].forEach((ch, c) => { if (ch === '#') { const n = nth++, x = (c + 0.5) * CELL, y = (r + 0.75) * CELL; list.push({ x, y, z: 1.12, d: () => { g.save(); g.translate(x, y); prop(g, MAPS[MAP].look, c * 3 + r, time, n); g.restore(); } }); } }); });
     else for (let r = 0; r < ROWS; r++) list.push({ y: (r + 1) * CELL - 1, d: () => walls(r) });
     if (s.story && s.map === 'lair') { list.push({ y: 745, raw: true, d: () => drawMorrakh(g, s.minions.find((m) => m.k === 'morrakh'), s, time, calm) }); for (const y of lanesOn(time)) list.push({ y: y + 40, raw: true, d: () => drawLane(g, y, time) }); }
     else if (s.story?.id === '1-6') ready();
-    list.sort((a, b) => a.y - b.y).forEach((q) => { if (q.raw) q.d(); else if (side) upright(q.x, q.y, depth(q.y) * (q.z ?? 1), q.d); else q.d(); });
-    for (const q of s.shots) upright(q.x, q.y, 1, () => {
+    list.sort((a, b) => a.y - b.y).forEach((q) => { if (q.raw) q.d(); else if (side) upright(q.x, q.y, depth(q.y) * (q.z ?? 1), q.d); else if (inView(q.x, q.y, 260, 340)) q.d(); });
+    for (const q of s.shots) if (inView(q.x, q.y, 160)) upright(q.x, q.y, 1, () => {
       const a = flat(Math.atan2(q.vy, q.vx)), y = q.y - (side ? 50 : 20); g.save(); g.translate(q.x, y); g.lineCap = 'round'; const painted = side && flies(q.k);
       if (painted) { const spin = { knife: 25, scrap: 22, cog: 15, ball: 12, hammer: 18 }[q.k]; if (spin) g.rotate(time * spin + q.id); else if (q.k === 'boulder') g.rotate((q.vx < 0 ? -1 : 1) * time * 8); else if (q.k === 'bat' || q.k === 'bomb') g.scale(q.vx < 0 ? -1 : 1, 1); else { g.rotate(a); if (q.vx < 0) g.scale(1, -1); } if (q.k === 'boulder') rolling(g, 37, 0); else drawShot(g, q.k, time, q.id, 0.46); }
       g.rotate(a); if (!side && toonShot(g, q, a, time)) {} else if (!painted) {
@@ -429,7 +462,6 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
       if (q.k === 'bat') { g.rotate(-a); const f = Math.sin(time * 26 + q.id) * 7; path([[0, 4], [-7, -2 - f], [-19, -3 - f], [-13, 5], [0, 10], [13, 5], [19, -3 - f], [7, -2 - f]]); fill('#5b2f5f'); line(INK, 2.4); circle(0, 2, 5.5); fill('#3a2040'); line(INK, 2); g.fillStyle = '#ff5a74'; g.fillRect(-3, 0, 2.2, 2.2); g.fillRect(1, 0, 2.2, 2.2); }
       if (q.k === 'thorn') { path([[-16, -4], [4, -5], [18, 0], [4, 5], [-16, 4], [-10, 0]]); fill('#a7d66e'); line(INK, 2.4); path([[-10, 0], [12, 0]], false); line('#5d7f3a', 2); }
       if (q.k === 'cog') { g.rotate(time * 15); g.beginPath(); for (let n = 0; n < 16; n++) { const r = n % 4 < 2 ? 17 : 12, v = n * TAU / 16; g.lineTo(Math.cos(v) * r, Math.sin(v) * r); } g.closePath(); fill('#e8b93f'); line(INK, 3); circle(0, 0, 5); fill('#3a4a94'); line(INK, 2.2); }
-      if (q.k === 'palm') { for (const [r, c, w] of [[30, '#ffd35c', 11], [22, '#fff3c4', 6]]) { g.beginPath(); g.arc(-12, 0, r, -0.95, 0.95); line(c, w); } }
       if (q.k === 'ball') { g.rotate(time * 12); circle(0, 0, 10.5); fill(['#f2578c', '#ffd35c', '#28b0a8'][q.id % 3]); line(INK, 2.8); path([[-9, -2], [9, 2]], false); line('#fff', 3.4); }
       if (q.k === 'bomb') { circle(0, 0, 12); fill(Math.sin(time * 30) > 0 ? '#c42a48' : '#3a2040'); line(INK, 3); circle(-4, -4, 2.8); fill('#fff'); }
       if (q.k === 'spear') { path([[-56, 0], [16, 0]], false); line(INK, 8); path([[-56, 0], [16, 0]], false); line('#f3c54b', 4.4); path([[14, -9], [42, 0], [14, 9], [20, 0]]); fill('#eef4f8'); line(INK, 3); }
@@ -439,7 +471,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
       g.restore();
       if (q.k === 'hook' && !side) toonRope(g, s.f[q.o].x + 14, s.f[q.o].y - 24, q.x - Math.cos(a) * 20, y - Math.sin(a) * 20, time); else if (q.k === 'hook') { const o = s.f[q.o]; path([[o.x, q.y + (o.y - q.y) * (side ? FLAT : 1) - (side ? 52 : 22)], [q.x, y]], false); line(INK, 6); g.setLineDash([7, 4]); path([[o.x, q.y + (o.y - q.y) * (side ? FLAT : 1) - (side ? 52 : 22)], [q.x, y]], false); line('#d8b67a', 3.4); g.setLineDash([]); }
       if (q.k === 'ice' || q.k === 'lance') { glow(q.x, y, q.k === 'lance' ? 60 : 30, '#7fe0ff', 0.6); if (Math.random() < 0.4) sparks(q.x, y, 1, '#d5f7ff', 40, 5); }
-      if (q.k === 'palm') glow(q.x, y, 60, '#ffd35c', 0.6);
+      if (q.k === 'moon') { glow(q.x, y, 74, '#a070ff', 0.6); if (Math.random() < 0.5) sparks(q.x, y, 1, '#d8c4ff', 60, 6); }
       if (q.k === 'bomb') { glow(q.x, y, 38, '#ff6b57', 0.6); sparks(q.x, y - 10, 1, '#ffd35c', 60, 4); }
       if (q.k === 'boulder' && Math.random() < 0.5) sparks(q.x, q.y, 1, '#a39a86', 60, 9);
       if (q.k === 'hammer') glow(q.x, y, 55, '#ffd75e', 0.7);
@@ -448,12 +480,12 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
       if (q.k === 'soul') { glow(q.x, y, 42, '#5fe3a1', 0.8);  if (Math.random() < 0.5) sparks(q.x, y, 1, '#5fe3a1', 30, 6); }
       if (q.k === 'fireball') { glow(q.x, y, 75, '#ff7a22', 0.95);  sparks(q.x, y, 1, '#ff9a2a', 60, 8); }
     }, 32);
-    if (!side) { s.f.forEach((f) => { if (f.flame > 0 && f.dead <= 0) toonFlames(g, f.x, f.y - 20, f.in.a, time); }); for (const z of s.zones) { g.save(); toonSky(g, z, time, s.f[z.o]); g.restore(); } }
+    if (!side) { s.f.forEach((f) => { if (f.flame > 0 && f.dead <= 0) toonFlames(g, f.x, f.y - 20, f.in.a, time); }); for (const z of s.zones) if (inView(z.x, z.y, (z.r || 0) + 420, 1000)) { g.save(); toonSky(g, z, time, s.f[z.o]); g.restore(); } }
     s.f.forEach((f) => { if (f.flame > 0 && f.dead <= 0 && side) { for (let i = 0; i < 3; i++) { const a = f.in.a + (Math.random() - 0.5) * 0.62, v = 420 + Math.random() * 170; bits.push({ x: f.x + Math.cos(a) * 32, y: f.y - 20 + Math.sin(a) * 32, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, l: 0.3 + Math.random() * 0.12, color: ['#ffe27a', '#ff9a2a', '#e2451f'][i], s: 13, grow: 1 }); } glow(f.x + Math.cos(f.in.a) * 110, f.y - 20 + Math.sin(f.in.a) * 110, 150, '#ff7a22', 0.45); } if (f.dash > 0 && f.dead <= 0 && side) sparks(f.x, f.y - 20, 2, f.cls === 1 ? '#eef3f2' : f.cls === 3 || f.cls === 8 ? '#ff9a2a' : f.cls === 9 ? '#8fe9ff' : f.cls === 11 ? '#7a2f52' : '#cfd3cc', 50, 10); });
   } else for (let r = 0; r < ROWS; r++) walls(r);
 
   fx = fx.filter((q) => (q.age += dt) < q.life);
-  for (const q of fx) { if (side) { g.save(); const drawn = fxArt(g, q, q.age / q.life, art()); g.restore(); if (drawn) continue; } else { g.save(); const drawn = toonFx(g, q, q.age / q.life, s); g.restore(); if (drawn) continue; } const tallFx = side && ['spike', 'roots', 'jackpop'].includes(q.k); g.save(); if (tallFx) { stand(q.x, q.y); g.translate(-q.x, -q.y); } else if (side && !['boom', 'holy', 'go'].includes(q.k)) g.translate(0, -34 / FLAT);
+  for (const q of fx) { if (!q.pts && q.tx === undefined && !inView(q.x, q.y, (q.r || 0) + 260, 1000)) continue; if (side) { g.save(); const drawn = fxArt(g, q, q.age / q.life, art()); g.restore(); if (drawn) continue; } else { g.save(); const drawn = toonFx(g, q, q.age / q.life, s); g.restore(); if (drawn) continue; } const tallFx = side && ['spike', 'roots', 'jackpop'].includes(q.k); g.save(); if (tallFx) { stand(q.x, q.y); g.translate(-q.x, -q.y); } else if (side && !['boom', 'holy', 'go'].includes(q.k)) g.translate(0, -34 / FLAT);
     const u = q.age / q.life; g.globalAlpha = 1 - u;
     if (q.k === 'slash') { const f = q.flip ? -1 : 1, st = q.a - 1.2 * f, en = q.a + 1.2 * f * Math.min(1, u * 3 - 0.2); g.beginPath(); g.arc(q.x, q.y - 18, q.r, st, en, f < 0); g.lineCap = 'round'; line(q.big ? '#ffd35c' : '#ffffff', (q.big ? 26 : 17) * (1 - u)); }
     if (q.k === 'cut') { const c = Math.cos(q.a) * 75, d = Math.sin(q.a) * 75; path([[q.x - c, q.y - 20 - d], [q.x + c, q.y - 20 + d]], false); g.lineCap = 'round'; line('#fff', 11 * (1 - u)); }
@@ -476,7 +508,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
   }
   g.globalAlpha = 1;
   bits = bits.filter((q) => (q.t += dt) < q.l);
-  for (const q of bits) { const u = q.t / q.l; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.96; q.vy *= 0.96; g.globalAlpha = q.grow ? 0.8 * (1 - u * u) : 1; g.fillStyle = q.color; const z = q.grow ? 4 + q.s * u : q.s * (1 - u); if (side) { const p = puff(q.color, q.grow || dusty(q.color)); g.drawImage(p, q.x - z * 1.8, q.y - 32 / FLAT - z * 1.8 / FLAT, z * 3.6, z * 3.6 / FLAT); continue; } else circle(q.x, q.y, z); g.fill(); }
+  for (const q of bits) { const u = q.t / q.l; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.96; q.vy *= 0.96; g.globalAlpha = q.grow ? 0.8 * (1 - u * u) : 1; g.fillStyle = q.color; const z = q.grow ? 4 + q.s * u : q.s * (1 - u); if (side) { const p = puff(q.color, q.grow || dusty(q.color)); g.drawImage(p, q.x - z * 1.8, q.y - 32 / FLAT - z * 1.8 / FLAT, z * 3.6, z * 3.6 / FLAT); continue; } else if (z > 0 && inView(q.x, q.y, 30)) g.drawImage(dot(q.color), q.x - z, q.y - z, z * 2, z * 2); }
   g.globalAlpha = 1;
   if (coins.length) purse(p, dt, time);
   words = words.filter((q) => (q.t += dt) < (q.hit !== undefined ? 0.95 : 0.75));
@@ -496,9 +528,9 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
   }
   const big = Math.min(84, w / 11), title = (t, z) => { g.font = `700 ${z}px Copperplate, Papyrus, Georgia, serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = INK; g.lineWidth = z * 0.16; g.strokeText(t, w / 2, h * (side ? (h < 480 ? 0.52 : 0.42) : 0.32)); g.fillStyle = '#ffe3a0'; g.fillText(t, w / 2, h * (side ? (h < 480 ? 0.52 : 0.42) : 0.32)); };
   if (s.phase === 'intro') {
-    const q = s.story && questOf(s.story.id), name = q ? q.name : MAPS[MAP].name, tip = q ? `${s.story.hard ? 'Hard. ' : ''}Level ${levelOf(q, s.story.hard)}` : MAPS[MAP].tip;
+    const q = s.story && questOf(s.story.id), name = q ? q.name : MAPS[MAP].name, tip = q ? `${s.story.hard ? 'Hard. ' : ''}Level ${levelOf(q, s.story.hard)}` : coop(s) ? MODES[s.mode].short : MAPS[MAP].tip;
     title(String(Math.max(1, Math.ceil(s.t))), big * 1.5);
-    const z = Math.min(40, w / 20, side ? h * 0.07 : 99), y = h * (side ? (h < 480 ? 0.52 : 0.42) : 0.32) + big * 0.35 + z; g.textAlign = 'center'; g.strokeStyle = INK; g.font = `700 ${z}px Copperplate, Papyrus, Georgia, serif`; g.lineWidth = z * 0.2; g.fillStyle = '#fff'; g.strokeText(name, w / 2, y); g.fillText(name, w / 2, y); text(tip, w / 2, y + z * 0.85, Math.max(13, z * 0.48), '#ffe3a0', 700);
+    const z = Math.min(40, w / 20, side ? h * 0.07 : 99), y = h * (side ? (h < 480 ? 0.52 : 0.42) : 0.32) + big * 0.35 + z; g.textAlign = 'center'; g.strokeStyle = INK; g.font = `700 ${z}px Copperplate, Papyrus, Georgia, serif`; g.lineWidth = z * 0.2; g.fillStyle = '#fff'; const bare = touch && !q && coop(s); if (!bare) { g.strokeText(name, w / 2, y); g.fillText(name, w / 2, y); } text(tip, w / 2, bare ? y - z * 0.2 : y + z * 0.85, Math.max(bare ? 20 : 13, z * 0.48), '#ffe3a0', 700); // co-op on a phone: just the countdown and what to do
   }
-  if (banner && (banner.t += dt) < banner.secs) title(banner.text, big * Math.min(1, 17 / banner.text.length) * (1 + Math.max(0, 0.1 - banner.t) * 4));
+  if (banner && (banner.t += dt) < banner.secs) title(banner.text, big * Math.min(1, 17 / banner.text.length) * (touch && !side && coop(s) ? 0.55 : 1) * (1 + Math.max(0, 0.1 - banner.t) * 4));
 }

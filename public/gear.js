@@ -22,7 +22,7 @@ const COLORS = [
   ['#6a5a64 #b8a0a8 #ffe0e8', '#8a2a4a #e8b8c8 #ff8ab0', '#d8c8e8 #6a3a8a #e0b0ff', '#b01c30 #ffd45a #ff4a5a', '#2a2a4a #7a8aff #7a7aff', '#f0e8e8 #d0102a #ff2a4a'],
   ['#8aa85a #b88a5a #d8ff9a', '#5a6a3a #d05a7a #b8e07a', '#ffa8c8 #6ac85a #ffc0dc', '#e0922a #8a3a1c #ffc04a', '#6a5ac0 #8affe0 #a89aff', '#3a8a5a #ffe88a #7affb0'],
   ['#8a94b0 #d8c8a0 #e0e8ff', '#d8b88a #6a4a30 #ffe0a8', '#5a8a8a #f0d070 #a0f0e8', '#ffd04a #4a3a8a #ffe07a', '#5a4ae0 #ffffff #a8a0ff', '#2f2a4a #ffa83a #ffb84a'],
-  ['#d8a86a #8a4a2a #ffe0b0', '#8aa4b0 #e8f0f0 #d0f0ff', '#f0a0c0 #fff0f6 #ffb8d8', '#ffcc4a #c03a2a #ffd85a', '#4a8ad8 #fff07a #7ad0ff', '#fff4d8 #ff9a4a #fff0a0'],
+  ['#7a6a8a #c08a5a #e8d8ff', '#3f7f96 #d8f0e8 #9fe8ff', '#c8742a #ffe0a0 #ffc060', '#d8dcf0 #8a6ad0 #e8dcff', '#5a1a34 #ff5a6a #ff4a6a', '#1c1830 #ffd88a #c8a0ff'],
   ['#c8a86a #7a5a9a #ffe8b0', '#ff9ac8 #6ae0e8 #ffc0e0', '#8a5ac8 #ffd45a #d0a0ff', '#d82a3a #ffffff #ff8a8a', '#2a2a34 #8aff3a #8aff4a', '#3ad0c0 #ff3a9a #ff7ac8'],
   ['#a8a08a #6a4a3a #fff0d0', '#ffffff #a8c8e0 #e8f6ff', '#7ab8f0 #ffffff #b0e0ff', '#ffc83a #8a4a1c #ffe07a', '#4a5a9a #ffe86a #90a8ff', '#ffb81f #fff6dc #ffcf4a #ffffff #2f5fd0'],
   ['#a0a09a #6a6a64 #e8e8e0', '#7a9a5a #4a5a3a #b8e87a', '#b88ae0 #6a5a8a #e0b0ff', '#e8c04a #6a5a4a #ffe06a', '#3a3a4a #c04aff #c86aff', '#5a3a34 #ff6a1c #ff8a2a'],
@@ -51,7 +51,7 @@ const MOTIF = [
   (C) => put('M0 -2L2 -5L3 -2Q7 -6 11 -3Q8 -1 8 3Q5 1 3 3L0 7L-3 3Q-5 1 -8 3Q-8 -1 -11 -3Q-7 -6 -3 -2L-2 -5Z', C.J, 1.6),
   (C) => { stroke('M0 8Q1 2 0 -1', INK, 3.6); stroke('M0 8Q1 2 0 -1', C.D, 1.6); put('M0 0Q-9 1 -8 -8Q0 -8 0 0Z', C.J, 1.5); put('M0 1Q8 2 9 -5Q2 -7 0 1Z', C.T, 1.5); },
   (C) => { put('M-5 -8L5 -8Q5 -3 1 0Q5 3 5 8L-5 8Q-5 3 -1 0Q-5 -3 -5 -8Z', C.J, 1.7); put('M-3 7Q0 2 3 7Z', C.T, 0); stroke('M-6 -8L6 -8M-6 8L6 8', C.D, 2); },
-  (C) => { put('M0 6Q-10 6 -10 -3Q-5 -2 0 6Z', C.J, 1.5); put('M0 6Q10 6 10 -3Q5 -2 0 6Z', C.J, 1.5); put('M0 6Q-6 0 0 -8Q6 0 0 6Z', C.H, 1.5); },
+  (C) => { put('M3 -9A9.500 9.500 0 1 0 3 9A7 7 0 0 1 3 -9Z', C.J, 1.7); dot(5, 0, 2.4, C.T, 1.4); },
   (C) => { put('M0 -9L6 0L0 9L-6 0Z', C.T, 1.7); put('M0 -9L6 0L0 0Z', C.J, 0); },
   (C) => { put('M-6 8Q-7 -3 5 -9Q8 0 -2 5Z', C.J, 1.6); stroke('M-7 9Q-2 1 4 -7', C.D, 1.2); },
   (C) => { put('M-3 -8L4 -7L6 2L1 9L-5 4L-6 -3Z', C.J, 1.7); put('M-3 -8L4 -7L1 0L1 9L-5 4L-6 -3Z', C.G, 0); stroke('M-6 -3L1 0L4 -7M1 0L1 9', C.D, 1); },
@@ -78,7 +78,7 @@ const SHOULDER = [
   (C, t) => fan(3, 0.7, 1.7, (a, i) => at(12, -34, a, 1, () => put(`M-3.5 0Q-5 ${-10 - t} 0 ${-15 - t * 1.5}Q5 ${-8 - t} 3.5 0Z`, i % 2 ? C.H : C.L, 1.8))),
   (C, t) => fan(2 + (t >> 1), -0.4, 1.1, (a, i) => at(15, -32, a, 1, () => { put(`M-4 0L-3 ${-9 - t}L0 ${-14 - t * 1.4 - (i % 2) * 4}L4 ${-8 - t}L4 0Z`, C.G, 1.9); put(`M0 ${-14 - t * 1.4 - (i % 2) * 4}L4 ${-8 - t}L4 0L1 0Z`, C.J, 0); })),
 ];
-const BODY = { 14: [0, -1, 1.12, 1], 17: [-4, -14, 1.3, 0.95] }, HEADS = { 14: [0, -3, 1, 1], 17: [27, -3, 0.72, 0.72] };
+const BODY = { 17: [-4, -14, 1.3, 0.95] }, HEADS = { 17: [27, -3, 0.72, 0.72] };
 const fit = (m, cls, fn) => { const q = m[cls]; b.g.save(); if (q) { b.g.translate(q[0], q[1]); b.g.scale(q[2], q[3]); } fn(); b.g.restore(); };
 export const bootsOf = (id) => { const C = ITEMS[id] && COLORS[ITEMS[id].cls][ITEMS[id].set]; return C && [C.L, C.D, C.T]; };
 export function plate(id, v, cls) {
@@ -91,7 +91,7 @@ export function plate(id, v, cls) {
 }
 
 // ---------- headgear. 0,0 is the top of the fighter's hat or hair; temples are found with side() ----------
-const TOPS = [[0, -67], [0, -74], [-6, -74], [2, -78], [-10, -84], [0, -71], [0, -70], [0, -66], [0, -70], [0, -72], [2, -76], [0, -68], [0, -74], [0, -76], [0, -62], [0, -72], [0, -68], [0, -60]];
+const TOPS = [[0, -67], [0, -74], [-6, -74], [2, -78], [-10, -84], [0, -71], [0, -70], [0, -66], [0, -70], [0, -72], [2, -76], [0, -68], [0, -74], [0, -76], [0, -66], [0, -72], [0, -68], [0, -60]];
 const side = (y, fn) => both(() => { b.g.translate(0.5, -53 - y); fn(); }, 1);
 const ring = (rx, ry, w, c, hi) => { for (const [col, l] of [[INK, w + 3.2], [c, w], [hi, w * 0.35]]) { b.g.beginPath(); b.g.ellipse(0, 0, rx, ry, 0, 0, TAU); b.g.strokeStyle = col; b.g.lineWidth = l; b.g.stroke(); } };
 const jag = (x1, y1, x2, y2, t, c) => { const n = 5; let d = `M${f1(x1)} ${f1(y1)}`; for (let i = 1; i < n; i++) d += `L${f1(x1 + (x2 - x1) * i / n + sin(t * 23 + i * 9) * 4)} ${f1(y1 + (y2 - y1) * i / n + cos(t * 19 + i * 7) * 4)}`; d += `L${f1(x2)} ${f1(y2)}`; live(d, null, 5, c + '70'); live(d, null, 2, '#ffffff'); };

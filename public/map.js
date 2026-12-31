@@ -1,6 +1,7 @@
 // The arenas, and moving around in them.
 export const CELL = 60;
 // Every terrain: the top half is drawn here, the bottom half is the same thing rotated.
+// In story mode also: V a gap that stops feet but not shots, = a bridge over one, C a cliff between a high and a low part, ^ stairs up it (edges.js).
 // # wall, H health, I slippery ice, L burning lava, S slow quicksand, P portal to its twin on the far side, B speed moss.
 // Keep the corners, the middle of each edge, the centre block and the objective spots (SPOTS in modes.js) as they are: every mode uses them.
 export const MAPS = {
@@ -80,7 +81,9 @@ export const MAPS = {
 // They are left out of every list of terrains. The left and right ends must stay open: quests run from one to the other.
 const hidden = (o, more) => { for (const [k, value] of Object.entries(more)) Object.defineProperty(o, k, { value, enumerable: false }); return Object.values(more); };
 const strip = (name, look, ...rows) => ({ name, look, side: true, rows: [...Array(6).fill('#'.repeat(30)), ...rows] });
-const OPEN = '.'.repeat(30);
+const OPEN = '.'.repeat(30), SHUT = Array(6).fill('#'.repeat(30));
+const land = (name, look, ...rows) => ({ name, look, side: true, all: true, rows: [...SHUT, ...rows, ...SHUT] }); // with its own shape from front to back
+const hill = (name, look, more, ...rows) => ({ name, look, side: true, all: true, tall: true, ...more, rows: ['#'.repeat(30), ...rows, '#'.repeat(30)] }); // more than twice as deep: the way leads up or down, and the view follows
 const PLACES = hidden(MAPS, {
   town: strip('Rabble Town', 'town', OPEN, OPEN, OPEN, OPEN),
   road: strip('The Old Road', 'lane', '......#...............H.......', OPEN, '.............#................', OPEN),
@@ -99,6 +102,86 @@ const PLACES = hidden(MAPS, {
   keep: strip('Grubnik’s Throne', 'fort', '.....#..................#.....', '...........H..................', OPEN, OPEN),
   stair: strip('The Long Way Down', 'deep', '........#........#............', '......................H.......', OPEN, '............#.................'),
   bones: strip('The Bone Hall', 'deep', '......#..............#........', '..............LLL.............', '.........H.....LL.............', OPEN),
+  dunes: land('The Whispering Dunes', 'sands', '........VVVV..................', '.........VVVV.................', '...#.....VVVVV......VVVV......', '..........VVVVV..H..VVVVV.....', '..........VVVV.......VVVVV....', '...........VV.......VVVVVV....', '......#........SS....VVVVVV...', '..............SSS...VVVVVVV...'),
+  oasis: land('Saffron Oasis', 'sands', '..............................', '...........VVVVVVV............', '.........VVVVVVVVVVVV.........', '........=====....=====........', '........=====.H..=====........', '.........VVVV....VVVV.........', '.....#....VVVVVVVVVV....#.....', '..............................'),
+  floes: land('The Frozen Lake', 'frost', '......VV..............VV......', '.....VVV......VV......VVV.....', '......VV.III..VVV..II.VV......', '.....VV.IIII..VV..III.VV......', '.....==.IIII.VVV..III.==......', '.....==..III.===..III.==...#..', '....VVV......===....IVVV......', '....VV..#...VVV......VV.......'),
+  pass: hill('Icefall Pass', 'frost', { start: [90, 1000], gate: [1690, 170], way: 'at the top' },
+    '..............................',
+    '..............................',
+    '......#.........H.......#.....',
+    'CCCCC.........................',
+    'CCCCCCC^^CCCCCCCCCC...........',
+    '...CCCC^^CCCCCCCCCCCCCCCCCCCCC',
+    '................CCCCCCCCCCCCCC',
+    '.................VVV..........',
+    '...........#.....===..........',
+    '.................===.....#....',
+    '........H........VVV..........',
+    'CCCCCC..........VVVV..........',
+    'CCCCCCCCCCCCCCCCCCCCCCC^^CCCCC',
+    '......CCCCCCCCCCCCCCCCC^^CCCCC',
+    '.....................CC..CCC..',
+    '..........IIIIIIIII...........',
+    '.......#.IIIIIIIIIIII.....#...',
+    '...........IIIIIIII...........'),
+  graves: hill('Hollowbell Graveyard', 'crypt', { start: [90, 980], gate: [1690, 180], way: 'at the top of the hill' },
+    '..............................',
+    '..............................',
+    '.......#.............#........',
+    '..............................',
+    '.....CCCCCCCCCCCC^^CCCCCC.....',
+    '..CCCCCCCCCCCCCCC^^CCCCCCCCC..',
+    'CCCC......................CCCC',
+    'CC.....VV...............#...CC',
+    '.......VV.....VV..............',
+    '..#...........VV......VV......',
+    '......................VV......',
+    'CCCCC^^CCCCCCCC.......CCCCCCCC',
+    'CCCCC^^CCCCCCCCCCC^^CCCCCCCCCC',
+    '..........CCCCCCCC^^CCCC......',
+    '..........VV..................',
+    '......#...VV...........H..#...',
+    '..............................',
+    '..............................'),
+  caps: land('Toadstool Hollow', 'spore', '..............................', '......VVVV..........VVVV......', '.....VVVVVV....H...VVVVVV.....', '.......VVVVV......VVVVV.......', '.........VVVV....VVVV.........', '...#.......VVV==VVV......#....', '.............V==V.............', '......#.............#.........'),
+  forge: hill('The Ember Forge', 'ember', { start: [90, 200], gate: [1690, 1060], way: 'at the bottom' },
+    '..............................',
+    '..............................',
+    '..........#...........#.......',
+    '...............CCCCCCC........',
+    '......CCCCCC^^CCCCCCCCCCCCCCCC',
+    'CCCCCCCCCCCC^^CCCCCCCCCC..CCCC',
+    'CCCC..........................',
+    '......VVVVVV....VVVVVVVVVV....',
+    '....VVVVVVVV....VVVVVVVVVVVV..',
+    '....VVV....VV..VV.......VVV...',
+    '....===..H.==..==...#...===...',
+    '....===....==..==.......===...',
+    '....VVVVVVVVV..VVVVVVVVVVVV...',
+    '......VVVVVV....VVVVVVVVV.....',
+    '..............................',
+    'CCCCC^^CCCCCCCCCCCCCC^^CCCCCCC',
+    'CCCCC^^CCCC......CCCC^^CCC....',
+    '..............................'),
+  isles: hill('The Drifting Isles', 'skies', { start: [90, 1000], gate: [900, 215], way: 'at the top' },
+    'VVVVVVVVV............VVVVVVVVV',
+    'VVVVVVV................VVVVVVV',
+    'VVVVVVV...H............VVVVVVV',
+    'VVVVVVVV..............VVVVVVVV',
+    'VVVVVVVVVV==VVVVVVVVVVVVVVVVVV',
+    'VVVVVVVVVV==VVVVVVVVVVVVVVVVVV',
+    'VVVV...........VVVVVVV...VVVVV',
+    'VVV.............VVV........VVV',
+    'VV......#.......===.........VV',
+    'VVV.............===....#....VV',
+    'VVVV..........VVVVVV.......VVV',
+    'VVVVVVVVVVVVVVVVVVVVVV==VVVVVV',
+    '......VVVVVVVVVVVVVVVV==VVVVVV',
+    '.......VVVVV.............VVVVV',
+    '.........===......#........VVV',
+    '.........===...............VVV',
+    '.......VVVVVV.......H....VVVVV',
+    '......VVVVVVVVV.......VVVVVVVV'),
   lair: { ...strip('Morrakh’s Hoard', 'deep'), all: true, rows: [...Array(6).fill('#'.repeat(30)), '....H.........................', '............#.................', OPEN, '......#.......................', OPEN, '...............#..............', '..........#...................', '...H..........................', ...Array(6).fill('#'.repeat(30))] }, // pillars to hide behind; she lies at the right
 });
 export const COLS = 30, ROWS = 20, W = COLS * CELL, H = ROWS * CELL;
@@ -111,10 +194,12 @@ for (const m of [...Object.values(MAPS), ...PLACES]) {
 export let MAP = 'meadow', GRID = MAPS.meadow.grid, HEALS = MAPS.meadow.heals, PORTALS = [];
 let fields = MAPS.meadow.fields;
 export function useMap(id) { if (id === MAP) return; const m = MAPS[id] ?? MAPS.meadow; MAP = id; GRID = m.grid; HEALS = m.heals; PORTALS = m.portals; fields = m.fields; }
-export const wall = (c, r) => c < 0 || r < 0 || c >= COLS || r >= ROWS || GRID[r][c] === '#';
+export const wall = (c, r) => c < 0 || r < 0 || c >= COLS || r >= ROWS || '#VC'.includes(GRID[r][c]);
 export const tileAt = (x, y) => GRID[Math.floor(y / CELL)]?.[Math.floor(x / CELL)] ?? '.';
 export const avoid = (x, y) => 'LP'.includes(tileAt(x, y)); // walkers go around these
 const at = (x, y) => wall(Math.floor(x / CELL), Math.floor(y / CELL));
+
+const tall = (x, y) => { const c = Math.floor(x / CELL), r = Math.floor(y / CELL); return c < 0 || r < 0 || c >= COLS || r >= ROWS || GRID[r][c] === '#'; }; // what stops a shot or a glance
 
 // Pushes a circle out of walls. Returns true if it touched one.
 export function collide(o, r) {
@@ -144,10 +229,10 @@ export function collide(o, r) {
 }
 export function clear(a, b) {
   const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / 12);
-  for (let i = 1; i < n; i++) if (at(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false;
+  for (let i = 1; i < n; i++) if (tall(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false;
   return true;
 }
-export const solid = at;
+export const solid = tall;
 // Where to walk next to get from a to b: straight there if nothing is in the way, otherwise around.
 export function walk(a, b) {
   const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / 12);

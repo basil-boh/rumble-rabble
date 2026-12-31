@@ -35,7 +35,7 @@ const LINES = [
   ['Fledgling, Velvet, Masquerade, Blood Count, Nightlord, Eternal', 'Claws, Tailcoat, Bat Crown, Bat Wings', 'Freshly sharpened|Tailored three hundred years ago|The bats came with it|Dinner by air'],
   ['Seedling, Bramble, Spring Bloom, Harvest, Mooncap, World Tree', 'Staff, Barkskin, Flower Crown, Living Branches', 'Still growing|Grown, not made|Water twice a week|Birds have moved in'],
   ['Apprentice, Hourglass, Pendulum, Golden Age, Eclipse, Infinity', 'Sceptre, Robe, Orbit Ring, Great Clock', 'Ticks when you tick|Older than its maker|Always knows the hour|Never late, never early'],
-  ['Novice, River Stone, Lotus, Golden Temple, Thunder Palm, Enlightened', 'Fists, Gi, Prayer Beads, Mandala', 'Ten thousand mornings of practice|Simple, and stronger than steel|One bead for every lesson|It turns when your mind is still'],
+  ['Dusk, Moontide, Harvest Moon, Moonpearl, Crimson Moon, Total Eclipse', 'Scythe, Nightplate, Moon Crown, Moondisc', 'It only cuts what the moon can see|Dark enough to hide the stars in|Waxes, but never wanes|It follows her home every night'],
   ['Street Fool, Candy, Masked Ball, Royal Flush, Nightmare, Wild Card', 'Juggling Balls, Motley, Bell Horns, War Mallet', 'Do not catch them|No two patches match|You will be heard|This is the punchline'],
   ['Shieldmaiden, Swan, Skyrider, Golden Eagle, Stormwing, Valhalla', 'Spear, Mail, Winged Helm, Great Wings', 'Falls like lightning|Light enough to fly in|Points at the sky|Every feather earned in battle'],
   ['Cobblestone, Mossy, Geode, Gold Vein, Obsidian, Volcano Heart', 'Fists, Shoulders, Crown, Spines', 'The ground remembers each one|A mountain in front of a mountain|Grew there overnight|Something new grows up there every time'],
@@ -47,13 +47,18 @@ export const ITEMS = LINES.flatMap((l, cls) => SETS.flatMap((s, t) => SLOTS.map(
 export const gearOf = (cls, set) => SLOTS.map((_, k) => cls * PER + set * 4 + k); // a whole set
 
 // ---------- quests ----------
-// `mobs` are the monsters that live in each place. Letters are monsters: g goblin, a archer, s sapper, w wolf, h shaman, o ogre, K the Goblin King, D the dragon.
-export const FOES = { g: 'goblin', a: 'archer', s: 'sapper', w: 'wolf', h: 'shaman', o: 'ogre', K: 'king', D: 'morrakh' };
+// `mobs` are the monsters that live in each place. Letters are monsters: g goblin, a archer, s sapper, w wolf, h shaman, o ogre, K the Goblin King, D the dragon. In the far lands: c scarab, j tomb guard, y yeti, i ice spirit, n bone knight, l lantern ghost, m Grumpcap, v fire serpent, r sky warden.
+export const FOES = { g: 'goblin', a: 'archer', s: 'sapper', w: 'wolf', h: 'shaman', o: 'ogre', K: 'king', D: 'morrakh', c: 'scarab', j: 'jackal', y: 'yeti', i: 'shard', n: 'knight', l: 'ghost', m: 'myco', v: 'magma', r: 'warden' };
 // Who can speak: a hero's class number, a monster, and the colour of their name.
-export const CAST = { Bram: { cls: 10, color: '#8fd1c9' }, Wren: { cls: 5, color: '#a8ec86' }, Pim: { cls: 8, color: '#ffd98a' }, Goblin: { k: 'goblin', color: '#ffb38a' }, Shaman: { k: 'shaman', color: '#ffb38a' }, Grubnik: { k: 'king', color: '#ff8a5c' }, Morrakh: { k: 'morrakh', color: '#ff7a4a' } };
+export const CAST = { Bram: { cls: 10, color: '#8fd1c9' }, Wren: { cls: 5, color: '#a8ec86' }, Pim: { cls: 8, color: '#ffd98a' }, Goblin: { k: 'goblin', color: '#ffb38a' }, Shaman: { k: 'shaman', color: '#ffb38a' }, Grubnik: { k: 'king', color: '#ff8a5c' }, Morrakh: { k: 'morrakh', color: '#ff7a4a' }, Guard: { k: 'jackal', color: '#8fe0d4' }, Hoarfang: { k: 'yeti', color: '#a9dcff' }, Wick: { k: 'ghost', color: '#9af0cc' }, Grumpcap: { k: 'myco', color: '#ffa9a0' } };
 export const CHAPTERS = [
   { name: 'The Goblin Crown', land: 'Old Meadow', text: 'Every year the lands met for the Rumble, a friendly brawl for a golden crown. This year the crown shattered, and whoever picked up a piece went bad.' },
-  { name: 'Teeth in the Sand', land: 'Sunken Desert' }, { name: 'The Cold King', land: 'Frozen Lake' }, { name: 'Bones and Bells', land: 'Haunted Graveyard' }, { name: 'The Rotten Heart', land: 'Mushroom Grove' }, { name: 'The Last Rumble', land: 'Ember Volcano' },
+  { name: 'Teeth in the Sand', land: 'Saffron Desert', text: 'When the goblin crown was put back together it rang like a bell, and every old thing in the far lands heard it. The first to wake were under the sand.' },
+  { name: 'The Cold King', land: 'Frozen North', text: 'North of the desert it has been winter for as long as anyone remembers. This year the winter has started walking south.' },
+  { name: 'Bones and Bells', land: 'Hollowbell', text: 'The bell in the old graveyard has not had a rope for a hundred years. It rings every night now.' },
+  { name: 'The Rotten Heart', land: 'Toadstool Hollow', text: 'The mushrooms in the hollow have always been big. They have not always been angry.' },
+  { name: 'The Quiet Sky', land: 'Drifting Isles', text: 'The gryphons kept the old sky roads safe, and let nobody through who had no business there. Today that is everybody.' },
+  { name: 'The Last Rumble', land: 'Ember Forge', text: 'The crown was made here, long ago, in a fire that was meant to be put out. Nobody put it out.' },
 ];
 export const QUESTS = [
   { id: '1-1', ch: 0, name: 'The Broken Road', lv: [1, 8], coins: 50, at: [14, 70], scene: 'road',
@@ -86,6 +91,36 @@ export const QUESTS = [
     after: 'Her head comes down like a falling tree, and the last shard rolls to your feet. Morrakh sighs, curls around her gold, and sleeps. The goblin crown is whole again. Far off in the desert, the sand begins to move.',
     stages: [{ map: 'stair', mobs: 'gahgsosgg' }, { map: 'bones', mobs: 'wwhgwoahgo' }, { map: 'lair', mobs: 'D' }],
     says: { s0: ['Wren', 'It is warm down here. Why is it warm down here?'], s1: ['Goblin', 'Shhh! You will wake HER! Then she eats US!'], s2: ['Morrakh', 'Little lights. You come to my dark, and you bring me nothing?'], half: ['Morrakh', 'You sting. Goblins! Earn your keep.'], rage: ['Morrakh', 'ENOUGH. Let the whole mountain BURN!'] } },
+  { id: '2-1', ch: 1, name: 'What the Sand Kept', lv: [11, 24], coins: 185, at: [15, 74], scene: 'sands',
+    brief: ['Pim', 'I built a sand-boat! It sank. On the bright side, I have found a road nobody has used in a thousand years, and something with a shell the size of a cow.'],
+    after: 'The last of the guards lowers his blade, turns to stone, and is sand by evening. In the water of the oasis, where the sky should be, there is snow.',
+    stages: [{ map: 'dunes', mobs: 'ccccjcc' }, { map: 'oasis', mobs: 'cjcjccjj' }],
+    says: { s0: ['Pim', 'The beetles are fine until you hit one. Then get out of the way, sideways!'], s1: ['Guard', 'You are standing on a king. Kindly stop.'] } },
+  { id: '3-1', ch: 2, name: 'Winter on Foot', lv: [14, 27], coins: 205, at: [31, 25], scene: 'frost',
+    brief: ['Wren', 'Those are hoof prints, and the snow in them is still freezing. Whatever made them brought its own weather. Keep moving, and do not stand still on the lake.'],
+    after: 'Hoarfang puts down his hammer and sits on it. He was not leading the winter south. He was running from it.',
+    stages: [{ map: 'floes', mobs: 'iiwiiwi' }, { map: 'pass', mobs: 'iyiwiiyi' }],
+    says: { s0: ['Wren', 'Leave the stags be and they leave you be. The wolves will not.'], s1: ['Hoarfang', 'MY mountain. MY fur. You cannot have either!'] } },
+  { id: '4-1', ch: 3, name: 'The Bell with No Rope', lv: [17, 30], coins: 225, at: [49, 57], scene: 'crypt',
+    brief: ['Bram', 'I had an uncle buried here. I saw him on Tuesday. He did not say hello. If you see a light among the graves, do not follow it.'],
+    after: 'The bell stops in the middle of a note. Old Wick blows out her lantern, for the first time in a hundred years, and says good night.',
+    stages: [{ map: 'graves', mobs: 'nnlnnlnnlnl' }],
+    says: { s0: ['Wick', 'This way, dears. Mind the step. There is no step.'] } },
+  { id: '5-1', ch: 4, name: 'Do Not Step on the Mushrooms', lv: [20, 33], coins: 250, at: [67, 80], scene: 'spore',
+    brief: ['Pim', 'I stepped on a mushroom and it called me something I had to look up. Then it stood up. Careful, there are shamans down there, singing to them.'],
+    after: 'The singing stops, and one by one the big ones shut their eyes, fold their arms and grumble themselves back to sleep.',
+    stages: [{ map: 'caps', mobs: 'mmmhmmhmmm' }],
+    says: { s0: ['Grumpcap', 'Asleep! I was ASLEEP! Four hundred YEARS!'] } },
+  { id: '6-1', ch: 5, name: 'No Business Here', lv: [23, 36], coins: 275, at: [61, 17], scene: 'skies',
+    brief: ['Wren', 'Gryphons. I have wanted to see one since I was six. I did not think it would be trying to push me off an island. When the wings go back, get to the side.'],
+    after: 'The oldest of them looks at you for a long time, and steps off the road. From up here you can see all of it, and the one place that is burning.',
+    stages: [{ map: 'isles', mobs: 'iririrrr' }],
+    says: { s0: ['Wren', 'They are only guarding it! Go gently. Well. Gently for us.'] } },
+  { id: '7-1', ch: 6, name: 'The Fire Nobody Put Out', lv: [26, 40], coins: 300, at: [84, 45], scene: 'ember',
+    brief: ['Bram', 'So this is where they made it. My grandmother said the smiths ran and left the fire burning, and that something moved in. Several somethings, by the look of it.'],
+    after: 'The serpents sink back into the glow. The forge is quiet. On the anvil, still warm, is the mould of a crown, and it is much too big for any goblin.',
+    stages: [{ map: 'forge', mobs: 'vsvgvsvo' }],
+    says: { s0: ['Bram', 'When one of them rears up, do not be in front of it.'] } },
 ];
 export const questOf = (id) => QUESTS.find((q) => q.id === id);
 export const keyOf = (id, hard) => id + (hard ? 'h' : '');
@@ -99,7 +134,7 @@ export function prize(q, hard, lv, first) {
   return { exp: Math.round(exp * (first ? 2 : 1)), coins: Math.round(q.coins * (hard ? 3 : 1) * (first ? 2 : 1)) };
 }
 // What one monster drops, for everyone on the quest. A rich one carries a purse. Hunting pays about as well as running quests.
-const WORTH = { goblin: 1, archer: 1, wolf: 1.1, sapper: 1.1, shaman: 1.6, ogre: 4 };
+const WORTH = { goblin: 1, archer: 1, wolf: 1.1, sapper: 1.1, shaman: 1.6, ogre: 4, scarab: 1.2, jackal: 1.4, shard: 1.4, knight: 1.5, ghost: 1.5, myco: 1.5, yeti: 3.5, magma: 3, warden: 3 };
 export const drop = (q, hard, lv, k, rich) => ({ exp: Math.max(1, Math.round(learn(q, hard, lv) * 0.05 * (WORTH[k] ?? 1))), coins: Math.max(1, Math.round(q.coins * (hard ? 3 : 1) * 0.04 * (WORTH[k] ?? 1) * (rich ? 4 : 1))) });
 
 // ---------- a player's save ----------

@@ -8,7 +8,7 @@ import { setup } from './account.js';
 import { flag } from './countries.js';
 import { questOf, levelOf, strength, drop, progress } from './story.js';
 import { hero, setupTale, animate, lobbyTale, setPrize, clearPrize, paintPrize, bust } from './tale.js';
-import { setupTown, enter as enterTown, exit as exitTown, inTown, townFrame, line as sideLine, say as townSay, numbered } from './town.js';
+import { setupTown, enter as enterTown, exit as exitTown, inTown, townFrame, townStill, line as sideLine, say as townSay, numbered } from './town.js';
 import { setupPals, addButton, refreshPals } from './pals.js';
 import { CAST } from './story.js';
 import { GATE } from './saga.js';
@@ -56,7 +56,7 @@ addEventListener('resize', grow); grow();
 $('quick').onclick = () => connect({ t: 'quick', mode: want });
 async function countPlayers() {
   if ($('home').hidden || document.hidden) return;
-  try { const { players: n, town } = await (await fetch('/status')).json(); $('tale-open').querySelector('small').dataset.town = town ? `${town} in town now` : ''; $('count').textContent = (n ? `${n} ${n === 1 ? 'player' : 'players'} online now.` : 'Nobody else is online right now.') + (LOCAL ? ' This copy runs on a home network, so only people on the same Wi-Fi can be matched.' : ''); } catch { $('count').textContent = ''; }
+  try { const { players: n, town, story } = await (await fetch('/status')).json(); $('tale-open').hidden = !story; $('tale-open').querySelector('small').dataset.town = town ? `${town} in town now` : ''; $('count').textContent = (n ? `${n} ${n === 1 ? 'player' : 'players'} online now.` : 'Nobody else is online right now.') + (LOCAL ? ' This copy runs on a home network, so only people on the same Wi-Fi can be matched.' : ''); } catch { $('count').textContent = ''; }
 }
 countPlayers(); setInterval(countPlayers, 5000);
 $('code').value = (new URLSearchParams(location.search).get('lobby') || '').toUpperCase().slice(0, 4);
@@ -338,7 +338,7 @@ function noise(dur, vol, freq) {
 }
 
 // ---------- game ----------
-const VERB = { ice: 'froze', lance: 'impaled', arrow: 'shot', hunter: 'hunted', knife: 'carved', hammer: 'hammered', holy: 'smote', trap: 'trapped', bullet: 'gunned down', rocket: 'blew up', blade: 'sliced', soul: 'reaped', minion: 'mobbed', fire: 'roasted', burn: 'burned', scrap: 'scrapped', thorn: 'tangled up', time: 'outlasted', cog: 'ground down', fist: 'knocked out', palm: 'blasted', ball: 'bonked', spear: 'speared', stone: 'flattened', boulder: 'rolled over', zap: 'electrocuted', shot: 'gunned down', hook: 'hooked', bat: 'bit', blood: 'drained', claw: 'clawed', dragon: 'devoured', lava: 'melted', king: 'flattened', bull: 'trampled', queen: 'bit', frost: 'froze', siege: 'flattened', lich: 'cursed', venom: 'poisoned' };
+const VERB = { ice: 'froze', lance: 'impaled', arrow: 'shot', hunter: 'hunted', knife: 'carved', hammer: 'hammered', holy: 'smote', trap: 'trapped', bullet: 'gunned down', rocket: 'blew up', blade: 'sliced', soul: 'reaped', minion: 'mobbed', fire: 'roasted', burn: 'burned', scrap: 'scrapped', thorn: 'tangled up', time: 'outlasted', cog: 'ground down', moon: 'eclipsed', ball: 'bonked', spear: 'speared', stone: 'flattened', boulder: 'rolled over', zap: 'electrocuted', shot: 'gunned down', hook: 'hooked', bat: 'bit', blood: 'drained', claw: 'clawed', dragon: 'devoured', lava: 'melted', king: 'flattened', bull: 'trampled', queen: 'bit', frost: 'froze', siege: 'flattened', lich: 'cursed', venom: 'poisoned' };
 const MULTI = ['', '', 'Double kill', 'Triple kill', 'Quadra kill', 'Penta kill'];
 const SPREE = { 3: 'is on a killing spree', 4: 'is on a rampage', 5: 'is unstoppable', 6: 'is dominating', 7: 'is godlike', 8: 'is legendary' };
 const faces = {};
@@ -402,12 +402,12 @@ function onEvents(ev) {
     if (e.t === 'felled') { announce(`${MINI[e.k].split(' ')[0] === 'Old' ? 'Hoarfrost' : MINI[e.k].split(' ')[0]} is beaten!`, 1.8); effect({ k: 'boom', x: e.x, y: e.y, r: 190, life: 0.6 }); sparks(e.x, e.y - 50, 60, '#ffd35c', 480, 9); [392, 523, 659].forEach((f, k) => setTimeout(() => tone(f, f, 0.25, 'triangle', 0.16), k * 110)); kick(16 * far); }
     if (e.t === 'block') { sparks(e.x, e.y - 26, 2, '#ffe9b0', 200, 4); if (performance.now() - clanged > 90) { clanged = performance.now(); tone(1700, 900, 0.07, 'triangle', 0.09 * far); } }
     if (e.t === 'splat') { sparks(e.x, e.y, 14, '#a7e04a', 200, 7); noise(0.18, 0.35 * far, 700); }
-    if (e.t === 'lash') { const c = { chill: '#d5f7ff', web: '#fff', curse: '#c77dff' }[e.n] ?? '#ffb13b'; for (let d = 40; d < e.r; d += 34) { const w = e.n === 'curse' ? 0 : (Math.random() - 0.5) * d * 0.8; sparks(e.x + Math.cos(e.a) * d - Math.sin(e.a) * w, e.y + Math.sin(e.a) * d + Math.cos(e.a) * w, 2, c, 170, 8); } noise(0.25, 0.35 * far, 1500); kick(4 * far); }
+    if (e.t === 'lash') { const c = { chill: '#d5f7ff', web: '#fff', curse: '#c77dff', gust: '#ffffff', cut: '#ffe9c0' }[e.n] ?? '#ffb13b'; for (let d = 40; d < e.r; d += 34) { const w = e.n === 'curse' ? 0 : (Math.random() - 0.5) * d * 0.8; sparks(e.x + Math.cos(e.a) * d - Math.sin(e.a) * w, e.y + Math.sin(e.a) * d + Math.cos(e.a) * w, 2, c, 170, 8); } noise(0.25, 0.35 * far, 1500); kick(4 * far); }
     if (e.t === 'line') speak(questOf(S.story.id).says[e.n]);
     if (e.t === 'stage') { const q = questOf(S.story.id), end = e.n === q.stages.length - 1; announce(end && q.boss ? q.name : MAPS[q.stages[e.n].map].name, 1.8); if (end && q.boss) announceVoice(q.id === '1-6' ? 'dragon' : 'danger', 3); }
     if (e.t === 'wake' || e.t === 'fury') { effect({ k: 'ring', x: e.x - 200, y: e.y, r: 620, color: '#ff8a5c', life: 1.1 }); setTimeout(() => { tone(150, 38, 1.5, 'sawtooth', 0.3); tone(97, 30, 1.7, 'sawtooth', 0.2); noise(1.3, 0.5, 520); kick(e.t === 'wake' ? 26 : 20); }, e.t === 'wake' ? 900 : 0); }
     if (e.t === 'loot') {
-      const got = drop(questOf(S.story.id), S.story.hard, S.f[me]?.lv ?? 1, e.k, e.rich); spill(e.x, e.y, Math.min(9, (e.rich ? 5 : 2) + (e.k === 'ogre' ? 3 : 0)), e.rich, () => { if (me < 0) return; tone(1050, 1050, 0.06, 'triangle', 0.09); setTimeout(() => tone(1570, 1570, 0.12, 'triangle', 0.09), 55); });
+      const got = drop(questOf(S.story.id), S.story.hard, S.f[me]?.lv ?? 1, e.k, e.rich); spill(e.x, e.y, Math.min(9, (e.rich ? 5 : 2) + (['ogre', 'yeti', 'magma', 'warden'].includes(e.k) ? 3 : 0)), e.rich, () => { if (me < 0) return; tone(1050, 1050, 0.06, 'triangle', 0.09); setTimeout(() => tone(1570, 1570, 0.12, 'triangle', 0.09), 55); });
       if (me >= 0) { say(`+${got.exp} EXP`, e.x, e.y + 12, '#a9e4ff', 21); setTimeout(() => S && say(`+${got.coins} gold${e.rich ? '!' : ''}`, e.x, e.y + 34, '#ffd35c', e.rich ? 28 : 21), 220); }
     }
     if (e.t === 'alert') { say('!', e.x, e.y - 46, '#ff6b57', 34); tone(330, 520, 0.09, 'square', 0.05 * far); }
@@ -425,7 +425,7 @@ function onEvents(ev) {
     if (e.t === 'raid') raidShow(e, me, far, { announce, voice: announceVoice, effect, sparks, say, kick, tone, noise });
     if (e.t === 'roar') { tone(120, 45, 0.7, 'sawtooth', 0.2 * far); noise(0.5, 0.35 * far, 500); }
     if (e.t === 'breath') { for (let d = 60; d < e.r; d += 22) sparks(e.x + Math.cos(e.a) * d + (Math.random() - 0.5) * d * 0.8, e.y + Math.sin(e.a) * d + (Math.random() - 0.5) * d * 0.8, 6, d % 3 ? '#ff9a2a' : '#ffe27a', 200, 14); noise(0.7, 0.8 * far, 900); kick(12 * far); }
-    if (e.t === 'go') { announce('Fight!'); announceVoice('fight', 2); }
+    if (e.t === 'go') { if (!S.crystal) announce('Fight!'); announceVoice('fight', 2); }
     if (e.t === 'gun') { sparks(e.x + Math.cos(e.a) * 56, e.y - 20 + Math.sin(e.a) * 56, 2, '#ffe27a', 90, 6); noise(0.07, 0.22 * far, 2200); if (mine) kick(2); }
     if (e.t === 'thrust') { effect({ k: 'thrust', cls: S.f[e.i]?.cls, x: e.x, y: e.y, a: e.a, r: e.r, life: tall() ? 0.18 : 0.26 }); noise(0.09, 0.2 * far, 4600); }
     if (e.t === 'gust') { effect({ k: 'gust', x: e.x, y: e.y, a: e.a, life: tall() ? 0.4 : 0.55 }); noise(0.45, 0.4 * far, 1300); kick(6 * far); }
@@ -438,7 +438,9 @@ function onEvents(ev) {
     if (e.t === 'pop') { effect({ k: 'jackpop', x: e.x, y: e.y, life: 0.9 }); for (const c of ['#f2578c', '#ffd35c', '#28b0a8']) sparks(e.x, e.y - 40, 9, c, 300, 6, 60); say('Boo!', e.x, e.y - 60, '#ffd35c', 26); tone(300, 1300, 0.18, 'square', 0.1 * far); }
     if (e.t === 'grow') { sparks(e.x, e.y - 15, 20, '#a8ec86', 170, 7, 90); effect({ k: 'ring', x: e.x, y: e.y, r: 55, color: '#a8ec86', life: 0.4 }); tone(420, 760, 0.3, 'triangle', 0.13 * far); }
     if (e.t === 'bear') { sparks(e.x, e.y - 25, 40, '#7fb84a', 330, 9); effect({ k: 'ring', x: e.x, y: e.y, r: 125, color: '#c8f58a', life: 0.45 }); tone(140, 55, 0.7, 'sawtooth', 0.22 * far); noise(0.5, 0.35 * far, 500); kick(10 * far); }
-    if (e.t === 'punch') { const a = e.a + (Math.random() - 0.5) * 0.9; effect({ k: 'thrust', cls: 14, x: e.x, y: e.y, a, r: 105, life: tall() ? 0.13 : 0.2 }); sparks(e.x + Math.cos(a) * 110, e.y - 20 + Math.sin(a) * 110, 3, '#ffd35c', 180, 6); noise(0.05, 0.25 * far, 1800); }
+    if (e.t === 'reap') { effect({ k: 'reap', x: e.x, y: e.y, a: e.a, r: e.r, life: tall() ? 0.42 : 0.5 }); noise(0.3, 0.32 * far, 3000); tone(700, 170, 0.32, 'sine', 0.14 * far); }
+    if (e.t === 'moonstep') { effect({ k: 'moonstep', x: e.x, y: e.y, a: e.a, life: 0.6 }); noise(0.16, 0.16 * far, 2600); tone(520, 1040, 0.22, 'sine', 0.1 * far); }
+    if (e.t === 'eclipse') { const last = e.c === 2; effect({ k: 'eclipse', x: e.x, y: e.y, r: e.r, c: e.c, life: last ? 0.7 : 0.45 }); sparks(e.x, e.y, last ? 34 : 12, '#d8c4ff', last ? 420 : 260, 7); noise(last ? 0.5 : 0.22, (last ? 0.6 : 0.35) * far, last ? 900 : 3600); tone(last ? 220 : 620, last ? 48 : 240, last ? 0.6 : 0.2, 'triangle', 0.22 * far); kick((last ? 16 : 6) * far); }
     if (e.t === 'zap') { effect({ k: 'zap', x: e.x, y: e.y, pts: e.pts, life: 0.22 }); const [x, y] = e.pts.at(-1); sparks(x, y, 7, '#bff4ff', 240, 5); if (e.r) { effect({ k: 'ring', x, y: y + 15, r: e.r, color: '#8fe9ff', life: 0.35 }); kick(10 * far); } noise(0.12, 0.28 * far, 6000); tone(1800, 160, 0.13, 'sawtooth', 0.07 * far); }
     if (e.t === 'build') { sparks(e.x, e.y - 12, 16, '#ffd35c', 200, 5, 60); effect({ k: 'ring', x: e.x, y: e.y, r: e.big ? 90 : 45, color: '#ffc93c', life: 0.35 }); noise(0.1, 0.4 * far, 2600); tone(420, 640, 0.12, 'square', 0.07 * far); }
     if (e.t === 'magnet') { effect({ k: 'ring', x: e.x, y: e.y + 15, r: e.r, color: '#d9a6ff', life: 0.35 }); sparks(e.x, e.y, 20, '#d9a6ff', 260, 6); tone(90, 380, 0.3, 'sawtooth', 0.12 * far); kick(7 * far); }
@@ -503,16 +505,18 @@ function result(p) {
   const got = { hill: plural(p.score, 'point') + ' and ' + plural(p.kills, 'kill'), souls: plural(p.score, 'soul') + ' and ' + plural(p.kills, 'kill'), giant: plural(p.score, 'point') + ' and ' + plural(p.kills, 'kill') }[S.mode] ?? plural(p.kills, 'kill');
   return how || `You got ${got}.`;
 }
+const team = () => S.mode === 'crystal' || S.mode === 'boss'; // on a phone these two keep the screen as empty as they can
 function status(p) {
   if (!p) return S.phase === 'over' ? 'Match over' : '';
   if (S.phase === 'over') return `${result(p)} ${counted}`.trim();
   if (p.dead > 0) return coop(S) && S.f.length > 1 ? `You are down. A friend can revive you by standing next to you. Back in ${Math.ceil(p.dead)}` : `Back in ${Math.ceil(p.dead)}`;
-  if (S.phase === 'intro') return MODES[S.mode].text + (touch ? '' : ` ${scheme === 'lol' ? 'Right click' : moveKeys(scheme) || 'Arrow keys'} to move, ${KEYS()[0].toLowerCase()} to attack. Hold an ability to aim it, let go to cast.`);
-  if (p.stun > 0) return 'Stunned'; if (S.story?.open) { const last = S.story.stage === questOf(S.story.id).stages.length - 1; return Math.hypot(p.x - GATE.x, p.y - GATE.y) < GATE.r ? (S.f.length > 1 ? 'Waiting for the others' : '') : last ? 'Quest done! Take the gate on the right to finish, or keep hunting' : 'The gate on the right is open. Go on, or keep hunting'; }
+  if (S.phase === 'intro') return touch && !S.story ? (coop(S) ? '' : MODES[S.mode].short) : MODES[S.mode].text + (touch ? '' : ` ${scheme === 'lol' ? 'Right click' : moveKeys(scheme) || 'Arrow keys'} to move, ${KEYS()[0].toLowerCase()} to attack. Hold an ability to aim it, let go to cast.`);
+  if (p.stun > 0) return 'Stunned'; if (S.story?.open) { const last = S.story.stage === questOf(S.story.id).stages.length - 1; return Math.hypot(p.x - GATE.x, p.y - GATE.y) < GATE.r ? (S.f.length > 1 ? 'Waiting for the others' : '') : last ? `Quest done! Take the gate ${MAPS[S.map]?.way ?? 'on the right'} to finish, or keep hunting` : `The gate ${MAPS[S.map]?.way ?? 'on the right'} is open. Go on, or keep hunting`; }
   if (S.hill && Math.hypot(p.x - S.hill.x, p.y - S.hill.y) < S.hill.r) return S.hill.by === me ? 'Holding the hill' : 'Contested! Clear everyone else out';
   if (S.altar && p.souls) return `Carrying ${plural(p.souls, 'soul')}. Take them to the altar`;
+  if (touch && S.crystal && S.phase === 'fight' && S.rest > 0) { const tips = freshOn(S.wave + 1); return tips.length ? INFO[tips[Math.floor(S.rest / 3.5) % tips.length]].join(' ') : ''; } // phones: one short tip at a time
   if (S.crystal && S.phase === 'fight' && S.rest > 0) return `Next: ${nameOf(S.wave + 1)}. ` + freshOn(S.wave + 1).map((k) => INFO[k].join(' ') + '.').join(' ');
-  if (p.cd[4] <= 0) return `${CLASSES[p.cls].skills[4][0]} is ready` + (touch || KEYS()[4] === 'None' ? '' : `, press ${KEYS()[4]}`);
+  if (p.cd[4] <= 0 && !(touch && team())) return `${CLASSES[p.cls].skills[4][0]} is ready` + (touch || KEYS()[4] === 'None' ? '' : `, press ${KEYS()[4]}`);
   return p.big ? 'You are the giant. Everyone is hunting you' : '';
 }
 // Story mode: your portrait, level and health in the corner, with your friends below.
@@ -535,7 +539,7 @@ function hud() {
     scoreKey = key;
     $('scores').replaceChildren(...S.f.map((f, i) => ({ f, i })).sort((a, b) => (S.mode === 'boss' ? b.f.dealt - a.f.dealt : b.f.score - a.f.score)).map(({ f, i }) => { const li = document.createElement('li'), d = document.createElement('i'), b = document.createElement('b'); d.style.background = TEAM[i]; b.textContent = S.mode === 'souls' ? f.score + (f.souls ? ` +${f.souls}` : '') : S.mode === 'hill' || S.mode === 'giant' ? f.score : S.mode === 'boss' ? Math.round(f.dealt / 50) * 50 : S.story ? f.score : `${f.score} / ${f.deaths}`; if (i === me) li.className = 'me'; li.append(d, f.name + (f.big ? ' (giant)' : ''), ...(f.lv ? [el('small', '', `Lv ${f.lv}`)] : []), b); return li; }));
   }
-  $('watch').hidden = !!p; $('bar').hidden = !p; $('pad').hidden = !touch || !p; $('hud').classList.toggle('touch', touch);
+  $('watch').hidden = !!p; $('bar').hidden = !p; $('pad').hidden = !touch || !p; $('hud').classList.toggle('touch', touch); $('hud').classList.toggle('team', team()); $('hud').classList.toggle('intro', S.phase === 'intro');
   if (!p) { if (!S.f[cam.follow]) cam.follow = Math.max(0, S.f.findIndex((f) => f.level < 0)); const f = S.f[cam.follow]; $('watched').textContent = `Watching ${f.name}, ${CLASSES[f.cls].name}`; $('watched').style.color = TEAM[cam.follow]; $('watchtip').textContent = touch ? 'You play in the next match' : 'You play in the next match. Click or press A and D to switch.'; }
   $('note').textContent = status(p);
   const ok = p && S.phase === 'fight' ? p.offer.join() : '';
@@ -549,7 +553,7 @@ function hud() {
     const em = tiles[3].children[4], two = c.skills[3][3]; em.hidden = !two; if (two) [p.cd[3], p.cd2].forEach((left, k) => { const u = em.children[k], full = left <= 0; u.className = full ? 'full' : ''; u.style.setProperty('--n', full ? '100%' : `${Math.max(0, 1 - left / c.skills[3][2]) * 100}%`); });
   }
   if (!touch && tilesFor !== p.cls) { tilesFor = p.cls; tiles.forEach((d, i) => icon(d.children[5], p.cls, i)); }
-  tiles.forEach((d, i) => { const left = i ? p.cd[i] : 0, v = Math.min(1, left / c.skills[i][2]); d.children[3].textContent = left <= 0 ? '' : left < 1 ? left.toFixed(1) : Math.ceil(left); d.children[0].style.transform = `scaleY(${v})`; d.children[1].textContent = c.skills[i][0]; d.children[2].textContent = KEYS()[i]; d.children[2].className = KEYS()[i].length > 1 ? 'word' : ''; d.className = casting === BITS[i] ? 'on' : left > 0 ? 'cool' : i === 4 ? 'ready' : ''; }); if (touch) paintKeys(p, S.phase === 'intro');
+  tiles.forEach((d, i) => { const left = i ? p.cd[i] : 0, v = Math.min(1, left / c.skills[i][2]); d.children[3].textContent = left <= 0 ? '' : left < 1 ? left.toFixed(1) : Math.ceil(left); d.children[0].style.transform = `scaleY(${v})`; d.children[1].textContent = c.skills[i][0]; d.children[2].textContent = KEYS()[i]; d.children[2].className = KEYS()[i].length > 1 ? 'word' : ''; d.className = casting === BITS[i] ? 'on' : left > 0 ? 'cool' : i === 4 ? 'ready' : ''; }); if (touch) paintKeys(p, S.phase === 'intro' && !team());
 }
 function tick() {
   if (!S) return;
@@ -557,12 +561,16 @@ function tick() {
   step(S); // sounds and effects come from the server's events
 }
 let then = performance.now(), acc = 0;
+let frames = 0, quiet = 0, lastSize = 0, townDt = 0, awake = null; // awake: our own app lets the phone go to sleep in the menus, never in a match
 requestAnimationFrame(function frame(now) {
+  if (touch && now - then < 12) { requestAnimationFrame(frame); return; } // 60 pictures a second are plenty, also on phones that could do 120
   const dt = Math.min(0.1, (now - then) / 1000); then = now; acc += dt;
   while (acc >= 1 / 60) { acc -= 1 / 60; tick(); }
-  paintScene(now); animate(now);
+  const n = ++frames; if (!touch || n % 4 === 0) paintScene(now); if (!touch || n % 3 === 0) animate(now); // pictures in the menus move at a calmer pace on phones, which keeps them cool
   const e = Math.exp(-14 * dt); for (const o of off) { o.x *= e; o.y *= e; }
-  if (inTown() && !S && !lob) { townFrame(dt, now / 1000); $('c').style.cursor = 'default'; requestAnimationFrame(frame); return; }
+  if (awake !== !!S) { awake = !!S; try { window.webkit?.messageHandlers?.buzz?.postMessage(awake ? 'stay' : 'rest'); } catch {} }
+  if (S || inTown() && !lob) quiet = 0; else if (touch && innerWidth + innerHeight === lastSize && (quiet += dt) > 1.5) { if (quiet < 8) { requestAnimationFrame(frame); return; } quiet = 1.4; } lastSize = innerWidth + innerHeight; // behind a phone's menus the arena stands still
+  if (inTown() && !S && !lob) { townDt += dt; if (touch && townStill() && n % 3) { requestAnimationFrame(frame); return; } townFrame(townDt, now / 1000); townDt = 0; $('c').style.cursor = 'default'; requestAnimationFrame(frame); return; }
   draw(S && { ...S, f: S.f.map((f, i) => ({ ...f, x: f.x + off[i].x, y: f.y + off[i].y })) }, me, dt, now / 1000, aim, touch, touch ? aiming() : casting ? BITS.indexOf(casting) : 0, touch && look3 ? look3 : last);
   $('c').style.cursor = S && S.f[me] && !touch ? 'none' : 'default';
   requestAnimationFrame(frame);

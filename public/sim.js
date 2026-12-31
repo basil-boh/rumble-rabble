@@ -3,6 +3,7 @@ import { MODES, KINDS, coop, side, setup, rules, onDeath, monster, pick, reachOf
 import { anger } from './saga.js';
 import { land } from './raid.js';
 import { ground, shielded } from './horde.js';
+import { BULKY } from './feral.js';
 import { W, H, HEALS, PORTALS, useMap, tileAt, collide, clear, solid, walk } from './map.js';
 export const DT = 1 / 60, R = 20, MAX = 5;
 export const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, FIRE = 16, Q = 32, E = 64, ULT = 128, SK_W = 256, GO = 512;
@@ -54,9 +55,9 @@ export const CLASSES = [
   { name: 'Time Mage', hp: 117, speed: 218, size: 0.95, power: 1.1, armor: 0, role: 'Slows, stops and rewinds time.', skills: [
     ['Returning cog', 'Cuts through people, then flies back.', 0.55], ['Slow time', 'A bubble that slows people and their shots.', 8], ['Rewind', 'Return to where, and how healthy, you were.', 12],
     ['Skip ahead', 'Teleport toward your cursor.', 6], ['Time stop', 'Everyone near you freezes completely.', 32]] },
-  { name: 'Monk', hp: 150, speed: 250, size: 0.95, power: 1.12, armor: 0.08, role: 'Fast fists and faster feet.', skills: [
-    ['Fists', 'Rapid punches. Every third sends them flying.', 0.27], ['Palm wave', 'A wave of force that knocks people back.', 5], ['Leg sweep', 'Trip everyone around you.', 8],
-    ['Flying kick', 'Kick through people. Ready again quickly.', 3], ['Hundred fists', 'Pummel everyone in front of you.', 32]] },
+  { name: 'Moon Reaper', hp: 136, speed: 238, size: 1, power: 1.08, armor: 0.05, role: 'A giant scythe, and the moon to swing it by.', skills: [
+    ['Moon scythe', 'Long, wide cuts. Every third spins all the way round.', 0.5], ['Crescent', 'A flying moon blade that cuts through everyone.', 5], ['Reap', 'Hook everyone in front of you and drag them in.', 8],
+    ['Moonstep', 'Cut through people. Nothing hurts you on the way.', 4], ['Eclipse', 'The moon goes dark, and three great scythes fall.', 32]] },
   { name: 'Jester', hp: 114, speed: 240, size: 0.9, power: 1.1, armor: 0, role: 'Tricks, decoys and bouncing bombs.', skills: [
     ['Juggling balls', 'Bounce off walls, around corners.', 0.42], ['Jack-in-the-box', 'Hidden box that pops and stuns.', 7], ['Decoy', 'Vanish and leave a copy that explodes.', 9],
     ['Switcheroo', 'Swap places with the enemy near your cursor.', 7], ['Grand finale', 'Bouncing bombs in every direction.', 32]] },
@@ -84,7 +85,7 @@ export const PREVIEW = [
   { 1: { k: 'fan', len: 520, a: 0.5 } },
   { 1: { k: 'spot', far: 430, r: 85 } },
   { 1: { k: 'spot', far: 420, r: 130 } },
-  { 1: { k: 'line', len: 350, w: 52 } },
+  { 1: { k: 'line', len: 470, w: 56 }, 2: { k: 'fan', len: 215, a: 0.85 }, 4: { k: 'spot', far: 420, r: 190 } },
   { 1: { k: 'spot', far: 220, r: 24 } },
   { 1: { k: 'line', len: 690, w: 24 }, 2: { k: 'fan', len: 230, a: 0.8 }, 4: { k: 'spot', far: 650, r: 190 } },
   { 1: { k: 'line', len: 585, w: 46 }, 2: { k: 'line', len: 410, w: 96 } },
@@ -98,7 +99,7 @@ export function makeFighter(name, cls, level = -1) {
 }
 const fresh = (cls) => ({
   vx: 0, vy: 0, kx: 0, ky: 0, hp: CLASSES[cls].hp, cd: [0, 0, 0, 0, 14], cd2: 0, slow: 0, stun: 0, tough: 0, veil: 0, shield: 0, shT: 0, want: 0, wantT: 0, heat: 0, combo: 0, swing: 0, flame: 0,
-  burn: 0, burnBy: -1, guard: 0, storm: 0, pool: 0, form: 0, regen: 0, flurry: 0, air: 0, airT: 1, ax: 0, ay: 0, sky: 0, hist: [], dash: 0, dx: 0, dy: 0, trail: 0, hits: [], inv: 1.5, hurt: 9, foe: -1, foeT: 0, warp: 0,
+  burn: 0, burnBy: -1, guard: 0, storm: 0, pool: 0, form: 0, regen: 0, air: 0, airT: 1, ax: 0, ay: 0, sky: 0, hist: [], dash: 0, dx: 0, dy: 0, trail: 0, hits: [], inv: 1.5, hurt: 9, foe: -1, foeT: 0, warp: 0,
 });
 export function makeState(f, seed = 1, mode = 'ffa', hard = 1, map = 'meadow', more = {}) {
   useMap(map); const s = { ...more, tick: 0, phase: 'intro', t: 3, map, mode, hard, seed, id: 1, first: false, f, shots: [], zones: [], minions: [], heals: HEALS.map(() => 0), winner: -1, ev: [] };
@@ -154,7 +155,7 @@ function player(s, p, i) {
   }
   const c = CLASSES[p.cls], q = p.in, tap = q.b & ~p.pb; p.pb = q.b;
   for (let k = 0; k < 4; k++) p.cd[k] = down(p.cd[k]); p.cd2 = down(p.cd2);
-  for (const k of ['swing', 'guard', 'inv', 'flame', 'slow', 'stun', 'tough', 'veil', 'shT', 'pool', 'form', 'regen', 'flurry', 'foeT', 'warp']) p[k] = down(p[k]);
+  for (const k of ['swing', 'guard', 'inv', 'flame', 'slow', 'stun', 'tough', 'veil', 'shT', 'pool', 'form', 'regen', 'foeT', 'warp']) p[k] = down(p[k]);
   // Remember ability presses briefly, so one made just before the cooldown ends still counts.
   if (tap & SKILLS) { p.want = p.wantT > 0 ? p.want | (tap & SKILLS) : tap & SKILLS; p.wantT = 0.3; } else if ((p.wantT = down(p.wantT)) <= 0) p.want = 0;
   if (p.up[5]) p.hp = Math.min(p.max, p.hp + p.up[5] * 2 * DT);
@@ -187,7 +188,7 @@ function player(s, p, i) {
       if (dist(o, p) > 62 || p.hits.includes(o.key)) return;
       p.hits.push(o.key); s.ev.push({ t: 'cut', x: o.e.x, y: o.e.y, a: Math.atan2(p.dy, p.dx) });
       if (p.cls === 6) { damage(s, o.e, 22, i, 'holy'); afflict(o.e, 0.7, 0); push(o.e, Math.atan2(p.dy, p.dx), 420); }
-      else if (p.cls === 14) { damage(s, o.e, 20, i, 'fist'); push(o.e, Math.atan2(p.dy, p.dx), 520); }
+      else if (p.cls === 14) { damage(s, o.e, 20, i, 'moon'); afflict(o.e, 0, 0.8); }
       else if (p.cls === 17) { damage(s, o.e, 22, i, 'stone'); push(o.e, Math.atan2(p.dy, p.dx), 560); afflict(o.e, 0.4, 0); }
       else if (p.cls === 9) { damage(s, o.e, 18, i, 'zap'); afflict(o.e, 0, 1.2); }
       else if (damage(s, o.e, 19, i, 'blade') && o.p) { if (p.cd[3] > 0) p.cd[3] = 0; else p.cd2 = 0; }
@@ -197,15 +198,14 @@ function player(s, p, i) {
     if (p.dash <= 0) { p.vx = p.dx * 0.2; p.vy = p.dy * 0.2; }
     return;
   }
-  const speed = c.speed * (p.sp ?? 1) * (1 + p.up[3] * 0.08) * (p.big ? 0.88 : 1) * (p.flame > 0 ? 0.82 : p.guard > 0 ? 0.6 : p.cls === 0 && q.b & FIRE ? 0.85 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.veil > 0 || p.pool > 0 ? 1.2 : p.form > 0 ? 1.15 : p.flurry > 0 ? 0.7 : 1) * (under === 'S' ? 0.6 : under === 'B' ? 1.4 : 1), grip = under === 'I' ? 0.045 : 0.22;
-  if (p.flurry > 0 && s.tick % 6 === 0) { const last = p.flurry < 0.11; p.swing = 0.1; p.combo = (p.combo + 1) % 3; s.ev.push({ t: 'punch', i, x: p.x, y: p.y, a: q.a }); for (const o of foes(s, i)) if (dist(o, p) < 135 + o.r && Math.abs(turn(Math.atan2(o.y - p.y, o.x - p.x) - q.a)) < 0.8 && clear(p, o)) { damage(s, o.e, 7, i, 'fist'); afflict(o.e, 0, 0.4); if (last) push(o.e, q.a, 800); } }
+  const speed = c.speed * (p.sp ?? 1) * (1 + p.up[3] * 0.08) * (p.big ? 0.88 : 1) * (p.flame > 0 ? 0.82 : p.guard > 0 ? 0.6 : p.cls === 0 && q.b & FIRE ? 0.85 : 1) * (p.slow > 0 ? 0.55 : 1) * (p.veil > 0 || p.pool > 0 ? 1.2 : p.form > 0 ? 1.15 : 1) * (under === 'S' ? 0.6 : under === 'B' ? 1.4 : 1), grip = under === 'I' ? 0.045 : 0.22;
   if (p.pool > 0) { p.inv = Math.max(p.inv, 0.1); if (s.tick % 15 === 0) burst(s, p.x, p.y, 95, i, (o) => { damage(s, o.e, 5, i, 'blood'); afflict(o.e, 0, 0.6); }); }
   p.vx += (mx * speed - p.vx) * grip; p.vy += (my * speed - p.vy) * grip;
   p.kx *= 0.9; p.ky *= 0.9;
   p.x += (p.vx + p.kx) * DT; p.y += (p.vy + p.ky) * DT;
   collide(p, R);
 
-  const use = (n) => p.pool <= 0 && p.flurry <= 0 && (n ? p.want : q.b) & BITS[n] && p.cd[n] <= 0 && ((p.want &= ~BITS[n]), true);
+  const use = (n) => p.pool <= 0 && (n ? p.want : q.b) & BITS[n] && p.cd[n] <= 0 && ((p.want &= ~BITS[n]), true);
   const keyed = (mx || my) && !(q.b & GO); // dodges follow movement keys, otherwise the cursor
   if (use(0) && p.guard <= 0) { p.cd[0] = c.skills[0][2]; p.inv = 0; PRIMARY[p.cls](s, p, i, q.a); p.veil = 0; }
   if (use(1)) { p.cd[1] = cool(p, 1); p.inv = 0; SKILL_Q[p.cls](s, p, i, q.a); p.veil = 0; }
@@ -264,7 +264,10 @@ const PRIMARY = [
   (s, p, i, a) => swing(s, p, i, a, 98, 19, 'claw', 60, false),
   (s, p, i, a) => { if (p.form > 0) { swing(s, p, i, a, 112, 27, 'claw', 260, true); return; } shoot(s, p, i, 'thorn', a, 740, 0.78, 25, 10); s.ev.push({ t: 'soul', i, x: p.x, y: p.y }); },
   (s, p, i, a) => { shoot(s, p, i, 'cog', a, 640, 1.2, 14, 13, { hits: [] }); s.ev.push({ t: 'soul', i, x: p.x, y: p.y }); },
-  (s, p, i, a) => { const big = p.combo === 2; swing(s, p, i, a, 92, big ? 24 : 13.5, 'fist', big ? 480 : 40, big); },
+  (s, p, i, a) => {
+    if (p.combo !== 2) { swing(s, p, i, a, 108, 19, 'blade', 90, false); return; }
+    p.combo = 0; p.swing = 0.22; s.ev.push({ t: 'spin', i, x: p.x, y: p.y, r: 122 }); burst(s, p.x, p.y, 116, i, (o, b) => { if (clear(p, o)) { damage(s, o.e, 25, i, 'blade'); push(o.e, b, 260); } });
+  },
   (s, p, i, a) => { shoot(s, p, i, 'ball', a, 640, 1.3, 19.5, 10, { bounce: 3 }); s.ev.push({ t: 'soul', i, x: p.x, y: p.y }); },
   (s, p, i, a) => { // a long thrust: far reach, but you have to line it up
     p.swing = 0.22; p.combo = (p.combo + 1) % 3; p.kx += Math.cos(a) * 120; p.ky += Math.sin(a) * 120; s.ev.push({ t: 'thrust', i, x: p.x, y: p.y, a, r: 158 });
@@ -287,7 +290,7 @@ const SKILL_Q = [
   (s, p, i, a) => { for (const d of [-0.45, 0, 0.45]) shoot(s, p, i, 'bat', a + d, 450, 1.4, 16, 11); s.ev.push({ t: 'cast', i, x: p.x, y: p.y }); },
   (s, p, i) => { const q = spot(p, 430); zone(s, 'roots', q.x, q.y, 85, 0.5, i); s.ev.push({ t: 'cast', i, x: p.x, y: p.y }); },
   (s, p, i) => { const q = spot(p, 420); zone(s, 'bubble', q.x, q.y, 130, 4, i); s.ev.push({ t: 'cast', i, x: p.x, y: p.y }); },
-  (s, p, i, a) => { shoot(s, p, i, 'palm', a, 640, 0.5, 25, 26, { hits: [], push: 560 }); s.ev.push({ t: 'cast', i, x: p.x, y: p.y }); },
+  (s, p, i, a) => { shoot(s, p, i, 'moon', a, 620, 0.75, 26, 28, { hits: [] }); s.ev.push({ t: 'cast', i, x: p.x, y: p.y }); },
   (s, p, i) => { const q = spot(p, 220), old = s.zones.filter((z) => z.k === 'jack' && z.o === i); if (old.length > 1) s.zones.splice(s.zones.indexOf(old[0]), 1); collide(q, 20); zone(s, 'jack', q.x, q.y, 24, 25, i); s.ev.push({ t: 'guard', i, x: q.x, y: q.y }); },
   (s, p, i, a) => { shoot(s, p, i, 'spear', a, 960, 0.7, 29, 11, { hits: [], slow: 1.5 }); s.ev.push({ t: 'bow', i, x: p.x, y: p.y }); },
   (s, p, i, a) => { shoot(s, p, i, 'boulder', a, 440, 1.3, 27, 23, { hits: [], push: 620 }); s.ev.push({ t: 'rocket', i, x: p.x, y: p.y }); },
@@ -307,7 +310,10 @@ const SKILL_W = [
   (s, p, i) => { p.pool = 1.4; p.burn = 0; s.ev.push({ t: 'melt', i, x: p.x, y: p.y }); },
   (s, p, i) => { p.burn = 0; s.f.forEach((f, j) => { if (f.dead <= 0 && side(s, j) === side(s, i) && dist(f, p) < 180) { f.regen = 4; s.ev.push({ t: 'grow', x: f.x, y: f.y }); } }); },
   (s, p, i) => { const h = p.hist[0]; s.ev.push({ t: 'rewind', i, x: p.x, y: p.y, tx: h?.[0] ?? p.x, ty: h?.[1] ?? p.y }); if (!h) return; p.x = h[0]; p.y = h[1]; p.hp = Math.max(p.hp, Math.min(p.max, h[2])); p.hist = []; p.burn = p.slow = 0; p.inv = Math.max(p.inv, 0.25); collide(p, R); },
-  (s, p, i) => { s.ev.push({ t: 'spin', i, x: p.x, y: p.y, r: 112 }); burst(s, p.x, p.y, 110, i, (o) => { damage(s, o.e, 19, i, 'fist'); afflict(o.e, 0.8, 1); }); },
+  (s, p, i, a) => {
+    p.swing = 0.22; s.ev.push({ t: 'reap', i, x: p.x, y: p.y, a, r: 215 });
+    for (const o of foes(s, i)) { const d = dist(o, p); if (d < 215 + o.r && Math.abs(turn(Math.atan2(o.y - p.y, o.x - p.x) - a)) < 0.85 && clear(p, o)) { damage(s, o.e, 19, i, 'blade'); push(o.e, Math.atan2(p.y - o.y, p.x - o.x), Math.max(0, d - 62) * 6); afflict(o.e, 0.35, 1.2); } }
+  },
   (s, p, i, a) => { raise(s, i, 'decoy', p.x, p.y); s.minions.at(-1).a = a; p.veil = 1.6; s.ev.push({ t: 'blink', i, x: p.x, y: p.y }); },
   (s, p, i, a) => {
     const inCone = (o) => dist(o, p) < 230 + (o.r ?? 0) && Math.abs(turn(Math.atan2(o.y - p.y, o.x - p.x) - a)) < 0.85; s.ev.push({ t: 'gust', i, x: p.x, y: p.y, a });
@@ -337,7 +343,7 @@ const SKILL_E = [
   (s, p, i, a) => { lunge(p, a, 880, 0.3); p.inv = Math.max(p.inv, 0.32); p.burn = 0; s.ev.push({ t: 'melt', i, x: p.x, y: p.y }); },
   (s, p, i, a) => { lunge(p, a, 880, 0.29); p.inv = Math.max(p.inv, 0.2); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
   (s, p, i) => SKILL_E[2](s, p, i),
-  (s, p, i, a) => { lunge(p, a, 1050, 0.24); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
+  (s, p, i, a) => { lunge(p, a, 1050, 0.24); p.inv = Math.max(p.inv, 0.26); s.ev.push({ t: 'moonstep', i, x: p.x, y: p.y, a }); },
   (s, p, i) => {
     const o = target(s, p, i, 430); if (!o || o.e.k === 'dragon' || o.e.k === 'morrakh') { SKILL_E[2](s, p, i); return; }
     s.ev.push({ t: 'blink', i, x: p.x, y: p.y }, { t: 'blink', i, x: o.x, y: o.y }); [p.x, p.y, o.e.x, o.e.y] = [o.x, o.y, p.x, p.y]; p.inv = Math.max(p.inv, 0.35); damage(s, o.e, 12, i, 'ball'); afflict(o.e, 0.35, 1.2);
@@ -365,7 +371,7 @@ const ULTS = [
   (s, p, i) => zone(s, 'feast', p.x, p.y, 230, 4, i),
   (s, p, i) => { p.form = 9; p.shield = 60; p.shT = 9; s.ev.push({ t: 'bear', i, x: p.x, y: p.y }); burst(s, p.x, p.y, 125, i, (o, a) => { damage(s, o.e, 20, i, 'claw'); push(o.e, a, 450); }); },
   (s, p, i) => zone(s, 'stop', p.x, p.y, 290, 0.35, i),
-  (s, p) => { p.flurry = 1.7; },
+  (s, p, i) => { const q = spot(p, 420); zone(s, 'eclipse', q.x, q.y, 190, 1.6, i); Object.assign(s.zones.at(-1), { n: 0.65, c: 0 }); },
   (s, p, i) => { for (let n = 0; n < 14; n++) shoot(s, p, i, 'bomb', n / 14 * 6.283, n % 2 ? 420 : 270, 1.1 + (n % 3) * 0.3, 27, 10, { bounce: 4 }); s.ev.push({ t: 'rocket', i, x: p.x, y: p.y }); },
   (s, p, i) => fly(s, p, i, 650, 1.05, 1),
   (s, p, i) => { for (let n = 0; n < 3; n++) zone(s, 'quake', p.x, p.y, 140 + n * 85, 0.35 + n * 0.5, i); },
@@ -406,10 +412,10 @@ export const visible = (s, i) => foes(s, i).filter((o) => !(o.p && o.e.veil > 0 
 export function afflict(e, stun, slow) {
   if (e.inv > 0 || e.dead > 0) return;
   if (slow) e.slow = Math.max(e.slow, slow);
-  if (e.big || e.k === 'ogre') stun *= 0.5;
+  if (e.big || e.k === 'ogre' || BULKY.includes(e.k)) stun *= 0.5;
   if (stun && e.tough <= 0) { e.stun = stun; e.tough = stun + 1.6; e.flame = 0; }
 }
-export const push = (e, a, v) => { const k = { giant: 0.2, ogre: 0.25, dragon: 0, king: 0, morrakh: 0, crystal: 0, bull: 0, queen: 0, frost: 0, siege: 0, lich: 0, egg: 0, guard: 0.4 }[e.k] ?? (e.big ? 0.3 : e.cls === 17 ? 0.4 : 1); e.kx += Math.cos(a) * v * k; e.ky += Math.sin(a) * v * k; };
+export const push = (e, a, v) => { const k = { giant: 0.2, ogre: 0.25, dragon: 0, king: 0, morrakh: 0, crystal: 0, bull: 0, queen: 0, frost: 0, siege: 0, lich: 0, egg: 0, guard: 0.4, yeti: 0.25, magma: 0.15, warden: 0.35, knight: 0.6 }[e.k] ?? (e.big ? 0.3 : e.cls === 17 ? 0.4 : 1); e.kx += Math.cos(a) * v * k; e.ky += Math.sin(a) * v * k; };
 
 // Aim assist: nudges a basic attack toward an enemy you are already nearly aiming at, leading their movement.
 const SHOT = { 0: 880, 2: 470, 4: 660, 5: 1020, 8: 800, 9: 1e5, 10: 900, 12: 720, 13: 640, 15: 640 };
@@ -434,7 +440,7 @@ export function damage(s, e, n, by, kind) {
   if (e.o !== undefined) { // minion
     if (e.hp <= 0) return false;
     if (e.k === 'crystal') { e.hurt = 0; e.hp -= n; return false; }
-    if (e.k === 'guard' && from && kind !== 'burn') n *= shielded(s, e, from);
+    if ((e.k === 'guard' || e.k === 'knight') && from && kind !== 'burn') n *= shielded(s, e, from);
     if (s.guess && n >= e.hp) n = Math.max(0, e.hp - 0.01); // a browser playing ahead never decides a death: the server may see it differently, and the monster would blink out and back
     e.hp -= n; sip(from, n, kind); if (from && e.home) anger(s, e, by);
     if (from && e.o === -1) {
@@ -475,7 +481,7 @@ export function boom(s, x, y, r, dmg, by, kind, force = 520) {
 }
 
 // Distance from a shot to a target's whole drawn body, feet to head, not just the spot they stand on.
-const bodyDist = (o, q) => { const tall = o.p ? (o.e.big ? 85 : 50 * CLASSES[o.e.cls].size) : { giant: 50, ogre: 45, dragon: 50, king: 75, morrakh: 60, crystal: 0, decoy: 50, bull: 75, queen: 45, frost: 90, siege: 95, lich: 70 }[o.e.k] ?? 12, y = Math.max(o.y - tall, Math.min(o.y, q.y)); return Math.hypot(o.x - q.x, y - q.y); };
+const bodyDist = (o, q) => { const tall = o.p ? (o.e.big ? 85 : 50 * CLASSES[o.e.cls].size) : { giant: 50, ogre: 45, dragon: 50, king: 75, morrakh: 60, crystal: 0, decoy: 50, bull: 75, queen: 45, frost: 90, siege: 95, lich: 70, scarab: 30, jackal: 50, yeti: 85, shard: 60, knight: 55, ghost: 60, myco: 55, magma: 75, warden: 65 }[o.e.k] ?? 12, y = Math.max(o.y - tall, Math.min(o.y, q.y)); return Math.hypot(o.x - q.x, y - q.y); };
 const SPLASH = { rocket: 100, fireball: 85, bomb: 85 };
 function shots(s) {
   const bubbles = s.zones.filter((z) => z.k === 'bubble');
@@ -544,6 +550,9 @@ function zones(s) {
         else { z.n = 0.36; const o = near[Math.floor(rand(s) * near.length)]; if (o) { damage(s, o.e, 13, z.o, 'zap'); s.ev.push({ t: 'zap', x: o.x, y: o.y, pts: [[o.x + 40, o.y - 420], [o.x, o.y - 10]] }); } }
       }
       if (z.t > 0) s.zones.push(z);
+    } else if (z.k === 'eclipse') { // three cuts, the last one hardest
+      if ((z.n -= DT) <= 0) { const last = z.c === 2; z.n = 0.4; s.ev.push({ t: 'eclipse', x: z.x, y: z.y, r: z.r, c: z.c++ }); burst(s, z.x, z.y, z.r, z.o, (o, a) => { damage(s, o.e, last ? 34 : 19, z.o, 'moon'); if (last) { push(o.e, a, 420); afflict(o.e, 0.5, 1); } else { push(o.e, a + Math.PI, Math.hypot(o.x - z.x, o.y - z.y) * 2); afflict(o.e, 0, 0.7); } }); }
+      if (z.t > 0) s.zones.push(z);
     } else if (z.k === 'trap') {
       const o = z.t < 29.3 && foes(s, z.o).find((q) => dist(q, z) < z.r + q.r - 6 && !(q.e.inv > 0));
       if (o) { damage(s, o.e, 22, z.o, 'trap'); o.e.tough = 0; afflict(o.e, 1.3, 2); s.ev.push({ t: 'snap', x: z.x, y: z.y }); } else if (z.t > 0) s.zones.push(z);
@@ -599,5 +608,5 @@ function minions(s) {
     collide(m, smash ? 28 : 14);
   }
   const gone = s.minions.filter((m) => m.k === 'decoy' && (m.hp <= 0 || m.t <= 0)); for (const m of gone) { m.hp = 0; boom(s, m.x, m.y, 105, 32, m.o, 'rocket', 480); }
-  s.minions = s.minions.filter((m) => { if (m.hp > 0 && m.t > 0) return true; if (m.k === 'decoy') return false; s.ev.push({ t: 'bones', x: m.x, y: m.y, big: m.k === 'giant' || m.k === 'ogre' || m.k === 'dragon' || m.k === 'king' || m.k === 'mega', k: m.k, id: m.id }); return false; });
+  s.minions = s.minions.filter((m) => { if (m.hp > 0 && m.t > 0) return true; if (m.k === 'decoy') return false; s.ev.push({ t: 'bones', x: m.x, y: m.y, big: m.k === 'giant' || m.k === 'ogre' || BULKY.includes(m.k) || m.k === 'dragon' || m.k === 'king' || m.k === 'mega', k: m.k, id: m.id }); return false; });
 }

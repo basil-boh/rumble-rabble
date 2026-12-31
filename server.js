@@ -14,6 +14,8 @@ import { MODES } from './public/modes.js';
 import { MAPS } from './public/map.js';
 import { questOf, keyOf, isOpen, outfit, prize, drop, blank, heroOf, levelAt, MAX_EXP } from './public/story.js';
 
+// Story mode and its town are put away for now. Start the server with STORY=on to have them back: everything they need is still here.
+const STORY = process.env.STORY === 'on';
 const rooms = new Map(), towns = new Set();
 function whereIs(pid) { // for friends lists: only private lobbies with room can be joined
   for (const r of rooms.values()) if (r.members.some((m) => m.pid === pid)) return { doing: r.story ? 'In story mode' : r.open ? 'In an online match' : r.s ? 'In a match' : 'In a lobby', code: r.open || r.members.length >= MAX ? undefined : r.code };
@@ -24,21 +26,21 @@ const PORT = process.env.PORT || 3000;
 const PUBLIC_WAIT = +(process.env.PUBLIC_WAIT || 15), MAX_ROOMS = 300; // seconds an online match waits for more players
 if (process.env.TEST_SECONDS) for (const m of Object.values(MODES)) m.time = +process.env.TEST_SECONDS; // short matches for the tests
 const accounts = makeAccounts(await openDb().catch((e) => { console.error('No accounts, the database did not open:', e.message); return null; }), whereIs);
-const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', mp3: 'audio/mpeg' };
-const FILES = new Set(['index.html', 'style.css', 'sim.js', 'map.js', 'bots.js', 'draw.js', 'heroes.js', 'beasts.js', 'scenes.js', 'modes.js', 'horde.js', 'brood.js', 'client.js', 'binds.js', 'account.js', 'countries.js', 'music.js', 'story.js', 'saga.js', 'raid.js', 'dragon.js', 'wyrm.js', 'gear.js', 'tale.js', 'pals.js', 'world.js', 'brush.js', 'landmarks.js', 'town.js', 'mobs.js', 'mobkit.js', 'wolf.js', 'heromoves.js', 'easel.js', 'hero-gunner.js', 'hero-samurai.js', 'hero-necromancer.js', 'hero-pyromancer.js', 'hero-frost-witch.js', 'hero-ranger.js', 'hero-paladin.js', 'hero-assassin.js', 'hero-engineer.js', 'hero-shaman.js', 'hero-pirate.js', 'hero-vampire.js', 'hero-druid.js', 'hero-time-mage.js', 'hero-monk.js', 'hero-jester.js', 'hero-valkyrie.js', 'hero-golem.js', 'hero-bear.js', 'summons.js', 'spells.js', 'toon.js', 'touch.js', 'icons.js', 'regalia.js', 'bedrock.js', 'forge.js', 'aura.js', 'mobmoves.js']);
+const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', mp3: 'audio/mpeg', jpg: 'image/jpeg' };
+const FILES = new Set(['index.html', 'style.css', 'sim.js', 'map.js', 'bots.js', 'draw.js', 'heroes.js', 'beasts.js', 'scenes.js', 'modes.js', 'horde.js', 'brood.js', 'client.js', 'binds.js', 'account.js', 'countries.js', 'music.js', 'story.js', 'lands.js', 'edges.js', 'sights.js', 'wonders.js', 'wilds.js', 'feral.js', 'saga.js', 'raid.js', 'dragon.js', 'wyrm.js', 'gear.js', 'tale.js', 'pals.js', 'world.js', 'brush.js', 'landmarks.js', 'town.js', 'mobs.js', 'mobkit.js', 'wolf.js', 'heromoves.js', 'easel.js', 'hero-gunner.js', 'hero-samurai.js', 'hero-necromancer.js', 'hero-pyromancer.js', 'hero-frost-witch.js', 'hero-ranger.js', 'hero-paladin.js', 'hero-assassin.js', 'hero-engineer.js', 'hero-shaman.js', 'hero-pirate.js', 'hero-vampire.js', 'hero-druid.js', 'hero-time-mage.js', 'hero-moon-reaper.js', 'hero-jester.js', 'hero-valkyrie.js', 'hero-golem.js', 'hero-bear.js', 'summons.js', 'spells.js', 'toon.js', 'touch.js', 'icons.js', 'regalia.js', 'bedrock.js', 'forge.js', 'aura.js', 'mobmoves.js']);
 const lan = () => Object.values(os.networkInterfaces()).flat().filter((a) => a.family === 'IPv4' && !a.internal).map((a) => `http://${a.address}:${PORT}`);
 const server = http.createServer(async (req, res) => {
   const f = req.url.split('?')[0].slice(1) || 'index.html';
   if (f.startsWith('api/')) { await accounts.handle(req, res); return; }
   if (f === 'status') { // how many people are in online matches, for the menu
     let players = 0; for (const r of rooms.values()) if (r.open) players += r.members.length;
-    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ players, town: [...towns].reduce((n, t) => n + t.folk.size, 0) })); return;
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ players, story: STORY, town: [...towns].reduce((n, t) => n + t.folk.size, 0) })); return;
   }
-  if (!FILES.has(f) && !/^(voice\/[a-z]+-[a-z]+|music\/(lobby|battle))\.mp3$/.test(f)) { res.writeHead(404).end('Not found'); return; }
+  if (!FILES.has(f) && !/^(voice\/[a-z]+-[a-z]+|music\/(lobby|battle))\.mp3$/.test(f) && !/^quest-[a-z]+\.jpg$/.test(f)) { res.writeHead(404).end('Not found'); return; }
   const body = await readFile(new URL('./public/' + f, import.meta.url)).catch(() => null);
   if (!body) { res.writeHead(404).end('Not found'); return; }
-  const head = { 'content-type': TYPES[f.split('.')[1]] + '; charset=utf-8', 'cache-control': f.endsWith('.mp3') ? 'public, max-age=604800' : 'no-cache', 'x-content-type-options': 'nosniff', vary: 'accept-encoding' };
-  if (f.endsWith('.mp3') || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { res.writeHead(200, head).end(body); return; }
+  const head = { 'content-type': TYPES[f.split('.')[1]] + '; charset=utf-8', 'cache-control': /\.(mp3|jpg)$/.test(f) ? 'public, max-age=604800' : 'no-cache', 'x-content-type-options': 'nosniff', vary: 'accept-encoding' };
+  if (/\.(mp3|jpg)$/.test(f) || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { res.writeHead(200, head).end(body); return; }
   res.writeHead(200, { ...head, 'content-encoding': 'gzip' }).end(await promisify(gzip)(body));
 });
 
@@ -230,6 +232,7 @@ wss.on('connection', (ws, req) => {
     if (local) { await Town.hear(local, m); return; }
     if (!room) {
       if (busy || !['create', 'join', 'quick', 'town'].includes(m.t)) return;
+      if (!STORY && (m.t === 'town' || m.quest !== undefined)) { send(ws, { err: 'Story mode is closed for now.' }); return; }
       busy = true; const account = sameSite(req) ? await accounts.who(req).catch(() => null) : null; if (m.t === 'town') { local = await Town.join(ws, m, account); if (local && ws.readyState !== 1) Town.leave(local); busy = false; return; }
       busy = false; if (ws.readyState !== 1) return;
       const r = m.t === 'quick' ? matchmake(String(m.mode), account?.id) : m.t === 'join' ? rooms.get(String(m.code || '').toUpperCase().trim()) : rooms.size < MAX_ROOMS ? new Room() : null;

@@ -383,7 +383,40 @@ const HEROES = [
       put('M-12 -12L-8 -12L-8 12L-12 12ZM12 -12L8 -12L8 12L12 12Z', '#e8b93f', 2.2); put('M-8 -9Q0 -7 0 0Q0 7 -8 9ZM8 -9Q0 -7 0 0Q0 7 8 9Z', '#d8f4ff', 1.8); put('M-8 -5Q-3 -4 -1 0Q-3 4 -8 5Z', '#ffb84a', 0); const u = (t * 1.5) % 1; dot(-1 + u * 7, 0, 1.2, '#ffb84a'); put('M8 -3L5 0L8 3Z', '#ffb84a', 0); g.restore(); g.save(); g.translate(52, 5); g.rotate(t * 1.3); for (const a of [0, 2.09, 4.19]) { g.save(); g.rotate(a); put('M0 -22l2 3l3 1l-3 1l-2 3l-2 -3l-3 -1l3 -1Z', '#ffe9a8', 1.2); g.restore(); } g.restore();
     },
   },
-  { whole: monk }, // the Monk has a stance of his own, so he is drawn all at once
+  { // Moon Reaper: raven braid with a silver streak, midnight plate, one bare arm and a scythe like a crescent moon
+    back({ t, fl }) {
+      const w = Math.sin(t * 5) * 1.6; live(`M-12 -30L12 -30L${17 + fl} 0L${6 + fl} -5L${-3 + fl} 3L${-12 + fl} -4L${-25 + fl * 1.4} 4Q-17 -12 -12 -30Z`, '#6a3cb0', 2.6); live(`M-13 -32L2 -32L${-3 + fl} -2L${-11 + fl * 1.2} -9L${-19 + fl * 1.3} -1L${-23 + fl * 1.4} -9L${-33 + fl * 1.5} -5Q-19 -16 -13 -32Z`, '#3b4896', 2.8);
+      live(`M${-4 + fl} -4L${-11 + fl * 1.2} -11L${-19 + fl * 1.3} -3.500L${-23 + fl * 1.4} -11L${-31 + fl * 1.5} -7.500`, null, 1.9, '#e08a55'); live(`M-9 -29Q-12 -18 ${-20 + fl} -9`, null, 1.7, '#1c2450');
+      for (let i = 7; i >= 0; i--) { const u = i / 7, x = -12 - u * 21 + fl * u * 1.3 - Math.sin(u * 3.1) * 5, y = -57 + u * u * 33 + w * u; dot(x, y, 5.6 - u * 2.2, i % 3 === 1 ? '#d5daf0' : '#2a2344', 2.2); live(`M${x - 2.4} ${y - 2}Q${x} ${y + 1.4} ${x + 2.2} ${y - 1.6}`, null, 1.2, i % 3 === 1 ? '#8f97bd' : '#5c5088'); }
+      const x = -33 + fl * 1.3, y = -24 + w; live(`M${x - 1} ${y - 3}L${x + 4} ${y + 1}L${x - 1} ${y + 6}L${x - 9} ${y + 9}L${x - 5} ${y + 2}Z`, '#2a2344', 2); live(`M${x - 2.500} ${y - 3}L${x + 3} ${y + 2.500}`, null, 5.4, INK); live(`M${x - 2.500} ${y - 3}L${x + 3} ${y + 2.500}`, null, 3, '#e08a55');
+    },
+    body({ fl }) {
+      tone(TORSO, '#4150a6', '#2a3472'); live(`M-5 -9L6 -9L${7 + fl} 3L${3 + fl} 0L${fl} 6L${-3 + fl} 0L${-7 + fl} 2Z`, '#7443bd', 2.2); live(`M0 -7L${fl} 2`, null, 1.6, '#4d2788');
+      for (const s of [-1, 1]) { g.save(); g.scale(s, 1); put('M5 -11L15 -11L17 -2Q12 2 7 -2Z', '#3b4896', 2.2); stroke('M7 -3.500Q12 0 16 -3.500', '#e08a55', 1.6); g.restore(); }
+      put('M-11 -34L0 -28L11 -34L13 -38L6 -39L0 -34L-6 -39L-13 -38Z', '#5d6a9a', 2.2); stroke('M-10 -34L0 -28.500L10 -34', '#e08a55', 1.6);
+      put('M-5.600 -26A6.200 6.200 0 1 0 5.600 -26A5.200 5.200 0 1 1 -5.600 -26Z', '#ffb27e', 1.7); dot(0, -24.500, 2.7, '#f6f0ff', 1.2);
+      put('M-15 -13L15 -13L15.500 -8L-15.500 -8Z', '#2a2344', 2.2); dot(0, -10.500, 4, '#e08a55', 1.9); dot(0.8, -10.800, 2.4, '#f6f0ff'); for (const x of [-10, 10]) dot(x, -10.500, 1.2, '#e08a55');
+    },
+    head({ back, fl, t }) {
+      const hair = '#2a2344', low = '#191430', shine = '#6a5da0', skin = '#9c5f3f', silver = '#d5daf0';
+      tone(HEAD, back ? hair : skin, back ? low : '#74402a');
+      if (back) { live(`M4 -60Q-3 -50 ${-9 + fl * 0.3} -45`, null, 4.500, silver); stroke('M9 -57Q3 -45 -4 -38M12 -50Q8 -40 0 -34', shine, 1.7); dot(-9, -50, 4.4, '#e08a55', 2); return; }
+      put('M-14 -47Q-12 -44 -11 -38L-14 -36Q-16 -42 -14 -47Z', low, 1.5); dot(-10.500, -40.500, 3.2, skin, 1.8); live(`M${-12.600 + fl * 0.2} -36.500A2.600 2.600 0 1 0 ${-8.600 + fl * 0.2} -36.500`, null, 1.9, '#ffb27e');
+      eyes('#a678ff', 1.7); stroke('M-1.500 -47.500L-4 -49.500M14.500 -47.500L17 -49.600', INK, 1.7); stroke('M7.600 -42.500L9 -40.200L7.200 -39.700', '#5a2e1c', 1.4);
+      stroke('M4.6 -35.4Q8 -34.2 11.4 -36.4', '#5c1c2a', 1.9); stroke('M5.500 -34Q8 -33 10.500 -34.600', '#c9606a', 1.4); for (const [x, y] of [[-3, -39.500], [0, -38.300], [-5.500, -41.500]]) dot(x, y, 0.95, '#f6f0ff');
+      tone('M-15 -43Q-19 -62 -3 -66Q13 -69 17 -52Q16 -48 14.500 -49Q12 -56 5 -56Q-4 -55 -10 -49Q-12 -46 -15 -43Z', hair, low, 2.8); stroke('M-9 -61Q0 -65.500 9 -61M-13 -55Q-9 -59 -3 -60.500', shine, 1.7);
+      put('M13.500 -51Q12 -63 1 -64.500Q-8 -64 -13 -55Q-5 -60.500 3 -59Q10 -57 13.500 -51Z', silver, 1.8); stroke('M9 -57.500Q2 -62 -6 -60', '#9aa3c8', 1.3); live(`M13 -54Q18 -50 ${16.500 + fl * 0.3} -39Q14 -45 12 -50Z`, hair, 1.8);
+      put('M3.600 -55.500A3 3 0 1 0 8.400 -55.500A2.500 2.500 0 1 1 3.600 -55.500Z', '#f6f0ff', 0); g.save(); g.translate(-13, -56); g.rotate(-0.6 + Math.sin(t) * 0.01); put('M-3 -4.500L3 -4.500L3 4.500L-3 4.500Z', '#e08a55', 2); dot(0, 0, 1.4, '#a678ff'); g.restore();
+    },
+    weapon({ p, t }) {
+      const u = p.swing > 0 ? 1 - p.swing / 0.22 : 1, turn = u < 0.2 ? -1.0 * u / 0.2 : u < 0.6 ? -1.0 + 2.3 * (u - 0.2) / 0.4 : 1.3 * (1 - (u - 0.6) / 0.4); g.translate(17, 3); g.rotate(-0.72 + (p.swing > 0 ? turn : 0));
+      limb(9, 0, '#8a5236', '#5d6a9a', true); // the bare arm
+      stroke('M-25 0L36 0', INK, 7.6); stroke('M-25 0L36 0', '#4a3f70', 4); stroke('M-24 -1L34 -1', '#8577b8', 1.2); put('M-24 -3L-33 0L-24 3Z', '#c3cdf0', 1.9); for (const x of [-20, -12, 17, 25]) stroke(`M${x} -2.600L${x} 2.600`, '#e08a55', 2.6);
+      live(`M29 3Q${25 + Math.sin(t * 6) * 2} 12 ${20 + Math.sin(t * 5) * 2} 17L27 14L${29 + Math.sin(t * 5) * 2} 21Q34 12 33 3Z`, '#7443bd', 1.8);
+      put('M33 -4Q33 -13 44 -17Q40 -10 43 -4Z', '#8b98cc', 2.2); put('M32 -5Q55 -9 60 10Q62 29 35 39Q49 26 47 15Q45 6 32 5Z', '#4150a6', 2.8); put('M36 37.500Q51 26 49.500 14.500Q46.500 4 36 4L32.500 5Q45 6 47 15Q49 26 36 37.500Z', '#f4eeff', 0); stroke('M39 1Q51 2 53.500 14Q54 25 45 32', '#a678ff', 2); stroke('M38 -4Q55 -5 57.500 11Q58 19 54 25', '#7f8fe0', 1.5);
+      dot(36, 0, 6, '#e08a55', 2.4); dot(36, 0, 3.6, '#f6f0ff'); dot(35, -1, 0.9, '#c9c3ea'); hand(9, 0, '#4a3f70'); limb(-8, 0, '#3b4896', '#e08a55'); hand(-8, 0, '#4a3f70', 'plate');
+    },
+  },
   { // Jester: two-tone motley, belled cap, white-painted grin
     back({ fl }) { live(`M-14 -34L0 -34L${-2 + fl} -4L${-11 + fl} 3L${-14 + fl} -5L${-22 + fl} 0Z`, '#5b2a86'); live(`M0 -34L14 -34L${22 + fl} 0L${14 + fl} -5L${9 + fl} 3L${-2 + fl} -4Z`, '#1f8f8a'); },
     body() {
@@ -419,7 +452,7 @@ const HEROES = [
   },
   { whole: golem }, // the Golem crawls, so it is drawn all at once
 ];
-const BOOTS = [['#6b4626', '#43290f', '#b8863b'], ['#33385e', '#20243f', '#f3ead6'], ['#3d2d68', '#281c48', '#efe9d8'], ['#5a2f22', '#38191f', '#ff8a2a'], ['#dfeefa', '#9ab6cc', '#7fe0ff'], ['#7a4d28', '#4f2f14', '#4c8a57'], ['#dde5ea', '#97a6b1', '#e8b93f'], ['#332e4e', '#1d1930', '#c92f58'], ['#7a4d28', '#4f2f14', '#ffc93c'], ['#8a5a33', '#543320', '#d9d4df'], ['#3a2a30', '#21161b', '#e8b93f'], ['#33283d', '#17111d', '#c22643'], ['#7a5230', '#523318', '#7fb84a'], ['#232d63', '#151b40', '#e8b93f'], ['#e0a06c', '#b67443', '#c2412d'], ['#8a3fc4', '#5b2a86', '#ffd35c'], ['#e8eef3', '#a4b4c1', '#f3c54b'], ['#868c95', '#5d636c', '#6fa045']];
+const BOOTS = [['#6b4626', '#43290f', '#b8863b'], ['#33385e', '#20243f', '#f3ead6'], ['#3d2d68', '#281c48', '#efe9d8'], ['#5a2f22', '#38191f', '#ff8a2a'], ['#dfeefa', '#9ab6cc', '#7fe0ff'], ['#7a4d28', '#4f2f14', '#4c8a57'], ['#dde5ea', '#97a6b1', '#e8b93f'], ['#332e4e', '#1d1930', '#c92f58'], ['#7a4d28', '#4f2f14', '#ffc93c'], ['#8a5a33', '#543320', '#d9d4df'], ['#3a2a30', '#21161b', '#e8b93f'], ['#33283d', '#17111d', '#c22643'], ['#7a5230', '#523318', '#7fb84a'], ['#232d63', '#151b40', '#e8b93f'], ['#3b4896', '#232c60', '#e08a55'], ['#8a3fc4', '#5b2a86', '#ffd35c'], ['#e8eef3', '#a4b4c1', '#f3c54b'], ['#868c95', '#5d636c', '#6fa045']];
 
 // The burning mane behind the Pyromancer's head.
 function mane(t, k, c, w) {
@@ -435,55 +468,6 @@ function bear(p, t, st) {
   g.save(); g.translate(30, -46 + w); g.rotate(q * 0.25); for (const x of [-11, 9]) { dot(x, -17, 6.5, f, 2.8); dot(x, -17, 3, '#d99a72'); } tone('M-20 -4Q-20 -21 0 -21Q19 -20 20 -4Q19 13 1 13Q-18 13 -20 -4Z', f, d, 3.2); tone('M2 -4Q14 -9 24 -2Q27 7 17 10Q5 12 1 5Z', '#d9b083', '#b0855a', 2.6); put('M16 -7Q24 -8 25 -2Q21 2 16 -1Z', INK, 1.5);
   put(`M4 6L20 5L${17} ${9 + q * 7}L7 ${9 + q * 6}Z`, '#6e1f16', 2); put('M7 6L10 6L8.5 11ZM15 6L18 5.6L17 10.5Z', '#fff', 1); for (const x of [-4, 9]) { dot(x, -8, 3, '#c8f58a', 1.8); dot(x + 0.8, -8, 1.3, INK); } stroke('M-9 -14L-1 -11.5M13 -13.5L6 -11.5', INK, 2.8); g.restore();
   if (q > 0) { g.save(); g.translate(34 + q * 22, -26 - q * 8); tone('M-14 -8L4 -9Q13 -4 11 5Q4 11 -14 8Z', f, d, 3); for (const y of [-6, 0, 6]) put(`M9 ${y - 2}L20 ${y}L9 ${y + 2}Z`, '#f3ead6', 1.6); g.restore(); }
-}
-
-function monkHead(back, sway) {
-  const skin = '#d99a66', shade = '#ad6d3f';
-  dot(-14, -45, 4, shade, 2.4); tone(HEAD, skin, shade, 3.2);
-  if (back) { stroke('M-9 -56Q-3 -59 3 -58', '#f0c08f', 2.6); live(`M-12 -34Q${-1} -28 13 -34L10 -30L${sway} -26L-9 -30Z`, '#f3f1ea', 2); }
-  else {
-    stroke('M-9 -54Q-4 -58 2 -58', '#f0c08f', 2.6); for (const x of [0, 4.2, 8.4]) for (const y of [-56.5, -53.5]) dot(x, y, 0.95, '#8f4a2b');
-    eyes('#5b3a1e', 0.6); live(`M-12 -41Q-6 -36 2 -38Q9 -40 15 -38Q17 -30 ${12 + sway * 0.5} -22L${7 + sway} -9L${2 + sway * 0.7} -20Q-10 -26 -12 -41Z`, '#f7f5ee', 2.6); live(`M1 -31Q${3 + sway * 0.4} -24 ${6 + sway * 0.8} -17M9 -31Q${10 + sway * 0.4} -25 ${8 + sway * 0.8} -18`, null, 1.8, '#c9c6b8');
-    put('M7 -39Q1 -40 -5 -33Q2 -33 7.5 -36Q13 -33 18 -34Q14 -40 7 -39Z', '#ffffff', 2); put('M-5 -50Q0 -54 7 -49L6 -46.5Q0 -49 -8 -45ZM9 -49Q14 -53 21 -47Q15 -49 9.5 -46.5Z', '#ffffff', 1.8);
-  }
-}
-// What the Monk looks like on the tall frame.
-const MONK = {
-  body({ fl, back }) {
-    live(`M-12 -12Q${-24 + fl * 2} -14 ${-32 + fl * 2} -3L${-26 + fl * 2} 4Q-18 -5 -10 -6Z`, '#d9483b', 2.4); tone('M-15 -33Q0 -39 15 -33L15 -8Q0 -2 -15 -8Z', '#f2a02e', '#c8741a'); if (!back) put('M-8 -36L4 -14L9 -14L13 -33L8 -35L5 -22L-2 -37Z', '#f4ead2', 2);
-    put('M-15 -14L15 -14L15 -7L-15 -7Z', '#d9483b', 2.4); live(`M5 -9L11 -9L${14 + fl} 5L${7 + fl} 4Z`, '#d9483b', 2); for (let k = 0; k < 9; k++) { const q = 0.05 + k * 0.38; dot(Math.cos(q) * 13.5, -33 + Math.sin(q) * 11, 3, k === 4 ? '#f0c75a' : '#6d3a22', 1.7); }
-  },
-  head({ back, fl }) { monkHead(back, fl); },
-  weapon({ p, t }) {
-    const q = p.swing > 0 ? Math.sin((1 - p.swing / 0.22) * Math.PI) : 0, near = p.combo % 2 === 1;
-    for (const [y, hx, hy, on] of [[-6, 24, -13, !near], [3, 17, 5, near]]) { const r = on ? q : 0, x = hx + r * 26, yy = hy * (1 - r); dot(x, yy, 10 + r * 5, r ? '#ffd35c90' : '#ffd35c48'); live(`M-6 ${y}L${(x - 6) / 2} ${(y + yy) / 2 + 6 * (1 - r)}L${x} ${yy}`, null, 12, INK); live(`M${(x - 6) / 2} ${(y + yy) / 2 + 6 * (1 - r)}L${x} ${yy}`, null, 7, '#d99a66'); live(`M-6 ${y}L${(x - 6) / 2} ${(y + yy) / 2 + 6 * (1 - r)}`, null, 8.5, '#f2a02e'); dot(x, yy, 6.4, '#f7ecd2', 2.5); live(`M${x - 3} ${yy - 5}L${x - 1} ${yy + 5}M${x + 1.5} ${yy - 5}L${x + 3} ${yy + 5}`, null, 1.5, '#cbb588'); }
-  },
-};
-Object.assign(HEROES[14], MONK);
-// The Monk: an old kung fu master with a long white beard, wide trousers, heavy prayer beads and glowing wrapped fists.
-function monk({ p, t, st, fl, back }, a) {
-  const q = p.swing > 0 ? Math.sin((1 - p.swing / 0.22) * Math.PI) : 0, near = p.combo % 2 === 1, way = Math.atan2(Math.sin(a), Math.abs(Math.cos(a))), kick = p.dash > 0, sway = Math.sin(t * 3) * 1.2 + fl * 0.8;
-  const skin = '#d99a66', shade = '#ad6d3f', robe = '#f2a02e', fold = '#c8741a', red = '#a8322a', dark = '#741f1c';
-  if (kick) { g.translate(0, -10); g.rotate(-0.42); }
-  const leg = (x, k) => { // puffed trousers tied at the ankle, cloth shoes
-    g.save(); g.translate(x + (kick ? -4 : st * k * 0.5), kick ? -4 : -Math.max(0, st * k) * 0.6);
-    tone('M-6 -6L6 -6L7 -1Q13 0 12 4L-6 4Z', '#2f3440', '#1c2029', 2.6, 2, -2); stroke('M-5 -5L6 -5', '#f4ead2', 3);
-    tone('M-9 -21L9 -21Q17 -11 8 -6L-7 -6Q-16 -11 -9 -21Z', red, dark, 3); stroke('M-3 -17Q-6 -12 -3 -8M4 -17Q7 -12 4 -8', dark, 1.8); g.restore();
-  };
-  const fist = (x, y, hx, hy, on) => { // shoulder, resting hand, whether this one is punching
-    const r = on ? q : 0, ex = hx + (x + Math.cos(way) * 46 - hx) * r, ey = hy + (y + 2 + Math.sin(way) * 44 - hy) * r, mx = (x + ex) / 2 + 1, my = (y + ey) / 2 + 6 * (1 - r), d = Math.atan2(ey - my, ex - mx);
-    dot(ex, ey, 10 + Math.sin(t * 6 + x) * 0.8 + r * 5, r ? '#ffd35c90' : '#ffd35c48'); g.lineCap = 'round';
-    live(`M${x} ${y}L${mx} ${my}L${ex} ${ey}`, null, 12, INK); live(`M${mx} ${my}L${ex} ${ey}`, null, 7, skin); live(`M${x} ${y}L${mx} ${my}`, null, 14, INK); live(`M${x} ${y}L${mx} ${my}`, null, 9, robe); live(`M${x - 1} ${y + 3}L${mx - 1} ${my + 3}`, null, 2.6, fold); live(`M${x + 1} ${y - 2.6}L${mx} ${my - 2.6}`, null, 1.5, '#ffd08a'); live(`M${mx} ${my + 2.4}L${ex} ${ey + 2.4}`, null, 2, shade);
-    g.save(); g.translate(ex, ey); g.rotate(d); put('M-9 -5L-4 -5L-4 5L-9 5Z', red, 2); dot(0, 0, 6.6, '#f7ecd2', 2.6); stroke('M-3 -5L-1 5M1.5 -5.5L3.5 5', '#cbb588', 1.6); stroke('M3 -3.4L6 -3.8M3.6 0L6.4 0M3.2 3.4L6 3.8', '#8a7448', 1.5); stroke('M-7.5 -4L-7.5 4', '#f0c75a', 1.4); g.restore();
-  };
-  live(`M-12 -18Q${-25 + fl * 2} ${-20 + Math.sin(t * 6) * 3} ${-35 + fl * 2} ${-10 + Math.sin(t * 6 + 1) * 4}L${-30 + fl * 2} ${-3 + Math.sin(t * 6 + 1) * 4}Q-20 -10 -10 -11Z`, '#d9483b', 2.6);
-  if (back) fist(12, -30, 22, -36, !near); leg(-10, -1); if (!back) fist(12, -30, 28, -33, !near);
-  if (kick) { dot(45, -12, 15, '#ffd35c70'); live('M6 -14L30 -12', null, 19, INK); live('M6 -14L30 -12', null, 13.5, red); put('M34 -19L39 -19L39 -5L34 -5Z', '#f4ead2', 2.2); tone('M39 -29Q47 -30 48 -22L48 -4L39 -4Z', '#3c4352', '#1c2029', 2.6); } else leg(10, 1);
-  tone('M-19 -33Q0 -41 19 -33L15 -13L-15 -13Z', robe, fold, 3.2); stroke('M-12 -21L-9 -15M-7 -20L-6 -15M14 -22L12 -15', fold, 1.6); if (!back) { put('M-9 -37L4 -18L9 -18L16 -34L9 -36L5 -25L-3 -38Z', '#f4ead2', 2); stroke('M-14 -27L-6 -17M13 -26L11 -18', fold, 2); } else stroke('M-8 -32L-5 -17M8 -32L5 -17', fold, 2);
-  put('M-17 -18L17 -18L17 -11L-17 -11Z', '#d9483b', 2.6); live(`M6 -14L12 -14L${15 + fl} 0L${8 + fl} -1Z`, '#d9483b', 2.2); put('M4 -19L12 -19L12 -10L4 -10Z', '#f0c75a', 2); dot(8, -14.5, 2.2, '#c23b2e', 1.2); stroke('M-14 -15.5L1 -15.5M-14 -13L1 -13', '#a8322a', 1.3);
-  for (let k = 0; k < 9; k++) { const b = back ? -0.2 - k * 0.345 : 0.05 + k * 0.38; dot(Math.cos(b) * 15.5, (back ? -33 : -35) + Math.sin(b) * (back ? 5 : 13), 3.7, k === 4 && !back ? '#f0c75a' : '#6d3a22', 1.9); }
-  g.save(); g.translate(0, -3); monkHead(back, sway); g.restore();
-  fist(-13, -27, 17, -19, near);
 }
 
 // The Golem: a mossy boulder that crawls on its huge fists, with short back legs.
@@ -575,7 +559,10 @@ const DETAIL = [
     body({ fl, t }) { stroke('M-9 -22L-9.5 -10L-13 -5', '#8fa4ee', 1.1); live(`M-1 -30l3 0M-1 -26l3 0M${-1 + fl * 0.3} -20l3.4 0M${-1 + fl * 0.6} -6l4 0`, null, 1.5, '#b98a2a'); stroke('M9 -8Q4 -15 -1 -14', '#e8b93f', 1.4); g.save(); g.translate(0.6, -23); g.rotate(t); for (let k = 0; k < 6; k++) { g.rotate(TAU / 6); put('M-1.2 -5L1.2 -5L1.2 -3L-1.2 -3Z', '#e8b93f', 1); } dot(0, 0, 3.3, '#e8b93f', 1.4); dot(0, 0, 1.2, '#232d63'); g.restore(); },
     head() { stroke('M8 -47.4L11 -49', '#fff', 1.8); stroke('M7.4 -41L8.8 -39L7 -38.6', '#4a2415', 1.4); put('M-6 -36Q-2 -30 4 -30.4Q0 -27 -5 -30Q-8 -33 -6 -36Z', '#e3e9f5', 1.6); stroke('M-7 -63.4l2 3M-1 -64.4l2 3M5 -65.4l2 3', '#8a5a14', 1.4); stroke('M-13 -45Q-15 -40 -13 -37', '#a9b5d0', 1.5); stroke('M4 -69Q9 -67 12 -63', '#fff', 1.6); },
   },
-  null, // Monk: in his own drawing
+  { // Moon Reaper
+    body() { stroke('M-13 -29Q-11 -33 -7 -34', '#93a5f2', 1.6); stroke('M-12 -19Q0 -13 12 -19', '#1c2352', 1.6); stroke('M-14 -17L-10 -16M10 -16L14 -17', '#e08a55', 1.4); },
+    top() { put('M-22 -40A9.500 9.500 0 0 0 -21 -24Q-13 -20 -7 -27Q-8 -35 -15 -35Q-19 -36 -22 -40Z', '#4150a6', 2.4); stroke('M-19.500 -27Q-13 -24 -8.500 -28.500', '#e08a55', 1.8); dot(-14, -30, 2.2, '#f6f0ff', 1.3); }, // the great crescent on one shoulder
+  },
   { // Jester
     body() { each([[0, -14, '#fff6e4'], [0, -5, '#f2578c']], (x, y, c) => dot(x, y, 1.6, c, 1.2)); stroke('M0 -21L0 -10', INK, 1.4); stroke('M-14 -31L-12 -27M-7 -33L-7 -30M0 -37L0 -27M7 -33L7 -30M14 -31L12 -27', '#d8c8a8', 1.6); stroke('M-14 -19l3 2M-14 -10l3 -1M14 -19l-3 2', '#5b2a86', 1.5); stroke('M-13 -7.6L13 -7.6', '#fff3b8', 1.3); },
     head({ t }) { const w = Math.sin(t * 7) * 2.5; dot(-3, -39, 2.6, '#ffb0c0'); dot(14, -40, 1.6, '#ffb0c0'); put('M3 -51L4.6 -47L1.4 -47Z', '#8a3fc4', 0); put('M12.4 -39.4q1.8 3 0 4q-1.8 -1 0 -4Z', '#5ac8f0', 0.9); each([[-34 + w, -47.5], [35 + w, -50], [5 + w, -86]], (x, y) => { live(`M${x - 2.6} ${y + 0.6}L${x + 2.6} ${y + 0.6}`, null, 1.3, '#8a5a14'); dot(x - 1.2, y - 1.6, 1, '#fff'); }); live(`M-18 -61Q${-26 + w} -64 ${-31 + w} -58`, null, 2, '#c48af0'); live(`M20 -65Q${28 + w} -66 ${32 + w} -61`, null, 2, '#8ae8e0'); live(`M3 -78Q${6 + w} -78 ${7 + w} -74`, null, 2, '#ffb0cc'); stroke('M-10 -54.6L12 -55.6', '#fff3b8', 1.5); },

@@ -6,7 +6,7 @@ import { drawFire } from './summons.js';
 import { feather, crystal, petal, cog, leaf } from './regalia.js';
 const { sin, cos, PI } = Math, TAU = PI * 2, tint = (c) => ramp(mix(c, '#06040c', 0.7), c, mix(c, '#ffffff', 0.7));
 // what each of the six sets is made of, fighter by fighter: c cogs, z lightning, g gold, f fire, l leaves, p petals, d shadow, s soul fire, i ice, k stars, h light, b bats, w water, r stone, m mist, v glory (rays of light and falling feathers), u wisteria (blossoming vines wound round the fighter), x deep frost (a snowflake frozen into the ground, cold mist and circling snow)
-const OF = ['cczgzf', 'lpggdf', 'ssssss', 'ffffff', 'iiiiix', 'lllklu', 'hhphhh', 'dlpbmd', 'cccczz', 'rwszzz', 'wwwgww', 'bbdbdb', 'llplkl', 'cgckkk', 'lwpgzh', 'ppkgdk', 'hhhgzv', 'rlkgdg'];
+const OF = ['cczgzf', 'lpggdf', 'ssssss', 'ffffff', 'iiiiix', 'lllklu', 'hhphhh', 'dlpbmd', 'cccczz', 'rwszzz', 'wwwgww', 'bbdbdb', 'llplkl', 'cgckkk', 'dwlhsk', 'ppkgdk', 'hhhgzv', 'rlkgdg'];
 const RISE = { f: 1, g: 0.6, h: 0.6, k: 0.4, d: 0.7, w: 0.6, z: 0.9, r: 0.5, c: 0.4, b: 0.5, v: -0.35, x: -0.32, u: -0.34, i: -0.4, l: -0.5, p: -0.5 }; // up, or falling
 const flake = (r) => { let d = ''; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, P = (q) => `${(cos(a) * q * r).toFixed(1)} ${(sin(a) * q * r).toFixed(1)}`; d += `M0 0L${P(1)}`; for (const [q, l] of [[0.42, 0.26], [0.68, 0.3]]) for (const m of [-1, 1]) d += `M${P(q)}l${(cos(a + m) * l * r).toFixed(1)} ${(sin(a + m) * l * r).toFixed(1)}`; } return d; };
 const kept = new Map();

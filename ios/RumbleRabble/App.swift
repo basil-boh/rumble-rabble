@@ -8,7 +8,6 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ app: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         try? AVAudioSession.sharedInstance().setCategory(.ambient) // the silent switch works, and your own music keeps playing
-        app.isIdleTimerDisabled = true // watching a match must not put the screen to sleep
         window = UIWindow(frame: UIScreen.main.bounds)
         window?.rootViewController = GameViewController()
         window?.makeKeyAndVisible()
@@ -44,7 +43,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
         setup.allowsInlineMediaPlayback = true
         setup.mediaTypesRequiringUserActionForPlayback = []
         setup.userContentController.add(Weak(self), name: "buzz")
-        web = WKWebView(frame: view.bounds, configuration: setup)
+        web = GameWebView(frame: view.bounds, configuration: setup)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         web.isOpaque = false
         web.backgroundColor = ink
@@ -137,7 +136,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-        guard let url = action.request.url, url.scheme?.hasPrefix("http") == true, url.host != server.host else { return .allow }
+        guard let url = action.request.url, url.scheme?.hasPrefix("http") == true, url.host?.lowercased() != server.host?.lowercased() else { return .allow }
         await UIApplication.shared.open(url) // anything outside the game opens in the browser
         return .cancel
     }
@@ -145,10 +144,16 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     // MARK: taps you can feel
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        if let word = message.body as? String, word == "stay" || word == "rest" { UIApplication.shared.isIdleTimerDisabled = word == "stay"; return } // watching a match must not put the screen to sleep, a menu may
         guard let tap = taps[message.body as? String ?? ""] else { return }
         tap.impactOccurred()
         tap.prepare()
     }
+}
+
+/// Without the bar of arrows iPhones float above the keyboard. Held sideways it lands on top of the box you are typing in, and the game has its own Done button.
+private final class GameWebView: WKWebView {
+    override var inputAccessoryView: UIView? { nil }
 }
 
 /// The web view keeps its message handler forever, so it gets this instead of the screen itself.

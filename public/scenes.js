@@ -15,6 +15,8 @@ function back(top, low, hills, ground) {
   const d = g.createLinearGradient(0, 0, 0, 110); d.addColorStop(0, top); d.addColorStop(1, low); g.fillStyle = d; g.fillRect(0, 0, 360, 150);
   for (const [x, a, b] of [[30, 90, 42], [150, 110, 30], [285, 120, 48]]) blob(x, 108, a, b, hills); g.fillStyle = ground; g.fillRect(0, 100, 360, 50); for (let i = 0; i < 9; i++) blob((i * 83) % 360, 112 + (i * 17) % 36, 34, 4, '#0000001c');
 }
+const views = {}; // a piece of the real land, baked by tools/quest-pictures.mjs. Plain hills until it has loaded
+function painted(n, ...colors) { const v = views[n]; if (v?.naturalWidth) g.drawImage(v, 0, 0, 360, 150); else back(...colors); }
 const star = (x, y, r, c, n = 8) => { g.beginPath(); for (let i = 0; i < n * 2; i++) { const q = i / n * Math.PI + 0.2, k = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(q) * k, y + Math.sin(q) * k); } g.closePath(); g.fillStyle = c; g.fill(); g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke(); };
 const motes = (n, c, rise) => { for (let i = 0; i < n; i++) { const u = (t * 0.12 * (1 + i % 3) + i * 0.37) % 1; g.globalAlpha = Math.sin(u * Math.PI); blob((i * 67 + Math.sin(t + i) * 8) % 360, rise ? 140 - u * 130 : 10 + (i * 41) % 90, 1.6 + i % 2, 1.6 + i % 2, c); } g.globalAlpha = 1; };
 
@@ -64,12 +66,22 @@ const SCENES = {
   woods() { back('#10231f', '#2f5a48', '#173a30', '#2c4f3c'); for (let i = 0; i < 9; i++) { const x = i * 45 + 4; g.beginPath(); g.moveTo(x - 24, 112); g.lineTo(x, 14 + (i * 37) % 34); g.lineTo(x + 24, 112); g.fillStyle = i % 2 ? '#1b4034' : '#15342b'; g.fill(); } glow(190, 90, 120, '#ff7ad970'); motes(16, '#ff9be4', true); beast('shaman', 190, 138, 1.25, false, { sw: 0.3 }); beast('goblin', 116, 145, 1, false); beast('goblin', 268, 145, 1, true); beast('shaman', 320, 124, 0.85, true); },
   king() { back('#2a1020', '#a83a2a', '#35323f', '#4c4a55'); for (const x of [40, 320]) { g.fillStyle = '#4a3a40'; g.fillRect(x - 16, 20, 32, 92); flame(g, x, 22, 11, t + x); glow(x, 14, 50, '#ffb35c90'); } glow(180, 60, 120, '#ffd35c70'); motes(12, '#ffb35c', true); beast('king', 180, 146, 0.92, false); beast('goblin', 84, 145, 1, false); beast('goblin', 284, 145, 1, true); },
   morrakh() { back('#1a0d18', '#a03c22', '#2c1a24', '#4a2e30'); for (const x of [60, 196]) { g.fillStyle = '#ff9a2a'; g.fillRect(x - 5, 0, 10, 106); g.fillStyle = '#ffe08a'; g.fillRect(x - 2, 0, 4, 106); glow(x, 90, 60, '#ff8a2a90'); } motes(18, '#ffb35c', true); g.save(); g.translate(-62, -22); g.scale(0.33, 0.27 + 0.06); portrait(g, t); g.restore(); hero(6, 74, 144, 0.62, 0.1, { gear: gearOf(6, 5) }); hero(4, 40, 147, 0.62, 0.1, { gear: gearOf(4, 5) }); },
+  sands() { painted('sands', '#3f86b8', '#ffdf9c', '#dba65a', '#e8c078'); motes(8, '#fff3c0', true); hero(8, 78, 143, 1.2); beast('jackal', 196, 128, 0.62, true); beast('scarab', 280, 146, 0.95, true); },
+  frost() { painted('frost', '#23406f', '#bfe2f2', '#7fa6c8', '#dcebf5'); motes(22, '#ffffff'); hero(5, 70, 143, 1.2); beast('shard', 178, 130, 0.66, true); beast('yeti', 284, 147, 0.7, true); },
+  crypt() { painted('crypt', '#121a30', '#4a6a72', '#22303a', '#3a4a44'); motes(12, '#9af0cc', true); hero(10, 80, 143, 1.2); beast('ghost', 208, 134, 0.8, true); beast('knight', 294, 146, 0.92, true); },
+  spore() { painted('spore', '#1c1440', '#6a4aa0', '#2f2a5c', '#3d5a5c'); motes(16, '#ffe89a', true); hero(8, 84, 143, 1.2); beast('shaman', 184, 128, 0.72, true); beast('myco', 272, 146, 0.98, true); },
+  skies() { painted('skies', '#2f6cc0', '#e6f2f8', '#a9d2ee', '#dcecf6'); motes(10, '#fff', true); hero(5, 72, 143, 1.2); beast('shard', 176, 128, 0.6, true); beast('warden', 278, 146, 0.82, true); },
+  ember() { painted('ember', '#1c0c1c', '#c8482a', '#3a1c26', '#4a3034'); motes(18, '#ffb35c', true); hero(10, 74, 143, 1.2); beast('sapper', 180, 128, 0.75, true); beast('magma', 270, 145, 0.88, true); },
   giant() {
     back('#1f4350', '#e0a24a', '#456a5c', '#66804f'); glow(180, 60, 140, '#fff0b080'); motes(8, '#fff3c4', true); hero(6, 176, 143, 2.05, 0.45 + Math.sin(t * 2) * 0.1);
     hero(8, 36, 142, 0.78, -0.35); hero(12, 82, 147, 0.7, -0.45); hero(10, 330, 142, 0.78, Math.PI + 0.35); hero(15, 290, 147, 0.7, Math.PI + 0.45);
   },
 };
-export function scene(c, mode, time) { settle(c, () => paintScene(c, mode, time)); }
+const VIEWS = ['sands', 'frost', 'crypt', 'spore', 'skies', 'ember'];
+export function scene(c, mode, time) {
+  c.dataset.scene = mode; if (VIEWS.includes(mode) && !views[mode]?.naturalWidth) { const v = (views[mode] ??= Object.assign(new Image(), { src: `quest-${mode}.jpg` })); v.addEventListener('load', () => { if (c.dataset.scene === mode) scene(c, mode, time); }, { once: true }); }
+  settle(c, () => paintScene(c, mode, time));
+}
 function paintScene(c, mode, time) {
-  g = c.getContext('2d'); t = time; g.setTransform(1, 0, 0, 1, 0, 0); const k = Math.max(c.width / 360, c.height / 150); g.translate((c.width - 360 * k) / 2, c.height - 150 * k); g.scale(k, k); g.lineJoin = g.lineCap = 'round'; const was = style.tall; style.tall = ['tale', 'road', 'farm', 'morrakh'].includes(mode); saga = ['tale', 'road', 'farm', 'camp', 'woods', 'king', 'morrakh'].includes(mode); SCENES[mode](); style.tall = was;
+  g = c.getContext('2d'); t = time; g.setTransform(1, 0, 0, 1, 0, 0); const k = Math.max(c.width / 360, c.height / 150); g.translate((c.width - 360 * k) / 2, c.height - 150 * k); g.scale(k, k); g.lineJoin = g.lineCap = 'round'; const was = style.tall; style.tall = ['tale', 'road', 'farm', 'morrakh', 'sands', 'frost', 'crypt', 'spore', 'skies', 'ember'].includes(mode); saga = ['tale', 'road', 'farm', 'camp', 'woods', 'king', 'morrakh', 'sands', 'frost', 'crypt', 'spore', 'skies', 'ember'].includes(mode); SCENES[mode](); style.tall = was;
 }

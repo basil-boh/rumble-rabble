@@ -21,7 +21,7 @@ const TIPS = ['Monsters with red names go for anyone who comes close. The others
 const talk = (who, text, ...buttons) => { const c = document.createElement('canvas'); c.width = c.height = 120; bust(c, who); const b = el('b', '', who); $('w-talk').replaceChildren(c, el('div', '', el('p', '', b, text), el('div', 'row', ...buttons, btn('Bye', '', hush)))); $('w-talk').hidden = false; $('w-card').hidden = true; bubbles.delete(who); x.chime(330, 392); $('w-talk').querySelector('button').focus(); };
 const hush = () => { $('w-talk').hidden = $('w-card').hidden = true; document.activeElement?.blur?.(); };
 const NPCS = [
-  { name: 'Bram', x: 1068, y: 545, label: 'Talk to Bram', act() { const h = hero(), q = QUESTS.find((o) => !h.cleared.includes(o.id)); talk('Bram', q ? q.brief[0] === 'Bram' ? q.brief[1] : `${q.name} is next. It is meant for level ${levelOf(q, false)} and up. Ready?` : 'You did it, the goblin crown is ours! The road into the desert is not open yet. Try the quests on Hard while we wait.', btn('See the quests', 'gold', () => go('map'))); } },
+  { name: 'Bram', x: 1068, y: 545, label: 'Talk to Bram', act() { const h = hero(), q = QUESTS.find((o) => !h.cleared.includes(o.id)); talk('Bram', q ? q.brief[0] === 'Bram' ? q.brief[1] : `${q.name} is next. It is meant for level ${levelOf(q, false)} and up. Ready?` : 'You have been down every road I know. Try them again on Hard, and I will ask around about that mould.', btn('See the quests', 'gold', () => go('map'))); } },
   { name: 'Pim', x: 560, y: 470, label: 'Talk to Pim', act() { talk('Pim', `Welcome to the armoury! I have six sets made just for the ${CLASSES[hero().cls].name}. Trying things on is free.`, btn('Look at the shop', 'gold', () => go('gear'))); } },
   { name: 'Wren', x: 1385, y: 480, label: 'Talk to Wren', act() { talk('Wren', TIPS[tip++ % TIPS.length], btn('Another tip', 'gold', () => NPCS[2].act())); } },
 ];
@@ -101,8 +101,9 @@ function person(g, text, p, time, top) {
     const say = bubbles.get(p.npc ? p.name : p.id); if (say) { if (performance.now() > say.until) bubbles.delete(p.npc ? p.name : p.id); else balloon(g, px, y - 14, say.text); } });
 }
 const CHAT = [['Pim', 'Swords, staffs, silly hats!'], ['Wren', 'Need a tip? Come over here.'], ['Bram', 'Goblins have the old road. Anyone brave?'], ['Pim', 'Try before you buy!'], ['Wren', 'I counted nine wolves last night.'], ['Bram', 'A piece of the crown is out there somewhere.']]; let chat = 0, chatAt = 4;
+let still = 0; export const townStill = () => still > 0.6; // nobody has moved for a moment
 export function townFrame(dt, time) {
-  walk(dt, time); const h = hero(); Object.assign(me, { cls: h.cls, gear: h.gear, lv: h.lv, name: me.name ?? $('w-name').textContent }); camX += (me.x - camX) * (1 - Math.exp(-dt * 6));
+  walk(dt, time); const h = hero(); Object.assign(me, { cls: h.cls, gear: h.gear, lv: h.lv, name: me.name ?? $('w-name').textContent }); camX += (me.x - camX) * (1 - Math.exp(-dt * 6)); still = Math.abs(me.x - camX) > 1.5 || Math.hypot(me.vx ?? 0, me.vy ?? 0) > 5 || [...folk.values()].some((p) => Math.hypot(p.tx - p.x, p.ty - p.y) > 1.5) ? 0 : still + dt;
   if (time > chatAt) { if (chatAt > 4) { const [who, text] = CHAT[chat++ % CHAT.length]; bubble(who, text); } chatAt = time + 7; }
   for (const p of folk.values()) { const e = 1 - Math.exp(-dt * 9), dx = (p.tx - p.x) * e, dy = (p.ty - p.y) * e; p.x += dx; p.y += dy; p.vx = dx / Math.max(dt, 0.001); p.vy = dy / Math.max(dt, 0.001); }
   camX = townView(camX, time, (g, text, halfWidth) => {

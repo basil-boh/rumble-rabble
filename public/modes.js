@@ -3,16 +3,18 @@ import { W, H, clear, walk, collide } from './map.js';
 import { DT, foes, visible, damage, push, boom, burst, zone, shoot, afflict } from './sim.js';
 import { begin, quest, shaman, king, idle, GATE } from './saga.js';
 import { muster, waves, horde, inMark } from './horde.js';
+import { feral } from './feral.js';
 import { morrakh } from './dragon.js';
 import { lair, raid, fallen, after, inRaid } from './raid.js';
 
+// short: the one line phones get at the start of a match. goal: the score that ends a match early; Free for all always plays to the end.
 export const MODES = {
-  ffa: { name: 'Free for all', text: 'Everyone for themselves. First to 12 kills wins.', goal: 12, time: 240 },
-  crystal: { name: 'Defend the Crystal', coop: true, text: 'Team up. Hold off 10 big waves, five mini-bosses and a dragon. Get out of the shapes on the floor, choose an upgrade after each wave, and stand next to fallen friends to revive them.', time: 9999 },
-  hill: { name: 'King of the Hill', text: 'Hold the glowing circle alone to score. It moves every 30 seconds. First to 35 points wins.', goal: 35, time: 240 },
-  souls: { name: 'Soul Harvest', text: 'Collect souls and carry them to the altar. Die and you drop them all. First to 20 wins.', goal: 20, time: 240 },
-  boss: { name: 'Boss Raid', coop: true, text: 'Slay a dragon that grows fiercer in three phases. Get out of the shapes on the ground, keep moving, and hide behind a wall when the whole arena burns. Stand next to fallen friends to revive them.', time: 360 },
-  giant: { name: 'One Against All', text: 'One player is a giant. Land the final blow to become the next giant. Killing the giant is worth 3, kills as the giant 1. First to 12 wins.', goal: 12, time: 240 },
+  ffa: { name: 'Free for all', text: 'Everyone for themselves. Most kills when the time runs out wins.', short: 'Most kills when time runs out wins', time: 240 },
+  crystal: { name: 'Defend the Crystal', coop: true, text: 'Team up. Hold off 10 big waves, five mini-bosses and a dragon. Get out of the shapes on the floor, choose an upgrade after each wave, and stand next to fallen friends to revive them.', short: 'Keep the crystal safe', time: 9999 },
+  hill: { name: 'King of the Hill', text: 'Hold the glowing circle alone to score. It moves every 30 seconds. First to 35 points wins.', short: 'Hold the glowing circle alone', goal: 35, time: 240 },
+  souls: { name: 'Soul Harvest', text: 'Collect souls and carry them to the altar. Die and you drop them all. First to 20 wins.', short: 'Carry souls to the altar', goal: 20, time: 240 },
+  boss: { name: 'Boss Raid', coop: true, text: 'Slay a dragon that grows fiercer in three phases. Get out of the shapes on the ground, keep moving, and hide behind a wall when the whole arena burns. Stand next to fallen friends to revive them.', short: 'Slay the dragon together', time: 360 },
+  giant: { name: 'One Against All', text: 'One player is a giant. Land the final blow to become the next giant. Killing the giant is worth 3, kills as the giant 1. First to 12 wins.', short: 'Bring down the giant', goal: 12, time: 240 },
 };
 // Story mode has its own page, so it is kept out of the lists that lobbies, matchmaking and the leaderboard make from MODES.
 Object.defineProperty(MODES, 'story', { enumerable: false, value: { name: 'Story', coop: true, text: 'Beat enough monsters to open the gate. Those with red names attack anyone who comes close, the others only fight back.', time: 9999 } });
@@ -29,6 +31,7 @@ export const KINDS = { // health, speed, reach, damage, seconds between attacks,
   skel: [30, 178, 42, 7.5, 0.85, 15], giant: [260, 150, 78, 27, 1.1, 34], turret: [60, 0, 350, 3.3, 0.3, 16], mega: [220, 0, 450, 21, 0.85, 30], decoy: [42, 95, 0, 0, 1, 18],
   goblin: [34, 118, 44, 8, 1, 16], archer: [26, 105, 380, 9, 1.9, 15], sapper: [22, 150, 46, 26, 1, 15], ogre: [200, 82, 74, 24, 1.6, 32], dragon: [6000, 130, 0, 0, 0, 62],
   wolf: [27, 186, 42, 7, 0.95, 15], shaman: [44, 88, 330, 8, 2.1, 15], king: [2100, 118, 0, 0, 0, 44], morrakh: [2700, 0, 0, 0, 0, 150], // only in story mode
+  scarab: [46, 96, 56, 9, 1.2, 22], jackal: [46, 122, 60, 10, 1.1, 17], yeti: [165, 86, 0, 0, 0, 32], shard: [48, 138, 0, 0, 0, 21], knight: [54, 94, 0, 0, 0, 17], ghost: [40, 92, 0, 9, 0, 16], myco: [66, 72, 0, 0, 0, 22], magma: [150, 62, 0, 0, 0, 32], warden: [135, 128, 76, 13, 1.4, 28], // the far lands, also story only. How they behave is in feral.js
   whelp: [38, 185, 44, 9, 1, 16], // only in Boss Raid
   // Only in Defend the Crystal. How they behave is in horde.js.
   guard: [72, 86, 46, 11, 1.3, 19], slime: [78, 62, 44, 10, 1, 21], slimelet: [18, 105, 36, 4, 0.9, 11], bat: [20, 178, 34, 6, 0.6, 13], boar: [58, 104, 46, 9, 1.1, 20], mole: [40, 128, 44, 10, 0.9, 16], lobber: [48, 80, 0, 0, 0, 17], imp: [22, 205, 40, 6, 0.75, 13],
@@ -103,6 +106,7 @@ export function rules(s, rand) {
 export function monster(s, m, rand) {
   if (s.crystal && horde(s, m, rand)) return true;
   if (m.home && idle(s, m)) return true;
+  if (feral(s, m)) return true;
   if (m.k === 'morrakh') { morrakh(s, m, rand); return true; } if (m.k === 'king') { king(s, m, rand); return true; } if (m.k === 'shaman') return shaman(s, m);
   if (m.k === 'dragon') { if (s.raid) raid(s, m, rand); else dragon(s, m); return true; }
   if (m.k === 'archer') {

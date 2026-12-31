@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
-const port = 3980, srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: port, PUBLIC_WAIT: 9, DB: 'off' } });
+const port = 3980, srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: port, PUBLIC_WAIT: 9, DB: 'off', STORY: 'on' } });
 const wait = (n) => new Promise((r) => setTimeout(r, n));
 const conn = (msg) => new Promise((res) => {
   const ws = new WebSocket(`ws://localhost:${port}`), c = { ws, send: (o) => ws.send(JSON.stringify(o)) };
@@ -61,5 +61,12 @@ try {
   assert.equal((await (await fetch(`http://localhost:${port}/status`)).json()).town, 2); t2.ws.close(); await wait(60); assert.equal(last(t1, 'gone'), id(t2)); t1.ws.close(); await wait(60); assert.equal((await (await fetch(`http://localhost:${port}/status`)).json()).town, 0);
   // Friends can talk during a quest.
   const s1 = await conn({ t: 'create', name: 'S1', quest: '1-1' }), s2 = await conn({ t: 'join', code: s1.lobby.code, name: 'S2' }); s1.send({ t: 'start' }); await wait(150); assert(s1.lobby.playing); s2.send({ t: 'say', text: 'left side' }); await wait(60); assert.equal(s1.chat.at(-1).text, 'left side');
+  // Put away, as it is unless the server is told otherwise, story mode and its town cannot be reached. Everything else can.
+  const shut = spawn('node', ['server.js'], { env: { ...process.env, PORT: 3985, DB: 'off', STORY: '' } });
+  try {
+    await new Promise((r) => shut.stdout.once('data', r)); const ask = (msg) => new Promise((res) => { const ws = new WebSocket('ws://localhost:3985'); ws.on('message', (d) => { res(JSON.parse(d)); ws.close(); }); ws.on('open', () => ws.send(JSON.stringify(msg))); });
+    assert.equal((await (await fetch('http://localhost:3985/status')).json()).story, false);
+    assert((await ask({ t: 'town', name: 'A', cls: 0 })).err); assert((await ask({ t: 'create', name: 'A', quest: '1-1' })).err); assert((await ask({ t: 'create', name: 'A' })).lobby);
+  } finally { shut.kill(); }
   console.log('net ok');
 } finally { srv.kill(); process.exitCode ||= 0; setTimeout(() => process.exit(), 50); }
