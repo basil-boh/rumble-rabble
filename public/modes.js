@@ -1,7 +1,7 @@
 // Game modes: setup, objectives, monsters and how each mode ends. Runs inside the shared simulation.
 import { W, H, clear, walk, collide } from './map.js';
 import { DT, foes, visible, damage, push, boom, burst, zone, shoot, afflict } from './sim.js';
-import { begin, quest, shaman, king, GATE } from './saga.js';
+import { begin, quest, shaman, king, idle, GATE } from './saga.js';
 import { muster, waves, horde, inMark } from './horde.js';
 import { morrakh } from './dragon.js';
 import { lair, raid, fallen, after, inRaid } from './raid.js';
@@ -15,7 +15,7 @@ export const MODES = {
   giant: { name: 'One Against All', text: 'One player is a giant. Land the final blow to become the next giant. Killing the giant is worth 3, kills as the giant 1. First to 12 wins.', goal: 12, time: 240 },
 };
 // Story mode has its own page, so it is kept out of the lists that lobbies, matchmaking and the leaderboard make from MODES.
-Object.defineProperty(MODES, 'story', { enumerable: false, value: { name: 'Story', coop: true, text: 'Clear every wave, then go through the gate together. Stand next to fallen friends to revive them.', time: 9999 } });
+Object.defineProperty(MODES, 'story', { enumerable: false, value: { name: 'Story', coop: true, text: 'Beat enough monsters to open the gate. Those with red names attack anyone who comes close, the others only fight back.', time: 9999 } });
 export const coop = (s) => !!MODES[s.mode].coop;
 export const UPGRADES = [
   ['Power', '15% more damage'], ['Vitality', '30 more health'], ['Haste', 'Abilities recharge 12% faster'], ['Swift feet', 'Move 8% faster'],
@@ -42,7 +42,7 @@ const spotAt = (n) => ({ x: SPOTS[n % SPOTS.length][0], y: SPOTS[n % SPOTS.lengt
 export const side = (s, o) => (coop(s) ? (o === -1 ? 1 : 0) : s.mode === 'giant' ? (o === s.big ? 1 : 0) : o);
 
 export function setup(s, rand) {
-  if (s.mode === 'story') { begin(s); return; }
+  if (s.mode === 'story') { begin(s, rand); return; }
   s.t = 3; s.mdmg = DMG[s.hard]; s.mhp = HP[s.hard];
   if (s.mode === 'crystal') { s.crystal = { k: 'crystal', o: -5, x: W / 2, y: H / 2, hp: 1200, max: 1200, kx: 0, ky: 0, tough: 9, slow: 0, stun: 0, hurt: 9 }; muster(s); s.f.forEach((p, i) => { const a = 1.57 + i / s.f.length * 6.283; p.x = W / 2 + Math.cos(a) * 165; p.y = H / 2 + Math.sin(a) * 165; collide(p, 22); }); }
   if (s.mode === 'hill') s.hill = { ...spotAt(0), r: 130, t: 30, n: 0, by: -1 };
@@ -102,6 +102,7 @@ export function rules(s, rand) {
 // One monster's turn. Returns false if the ordinary walk-and-hit behaviour should run instead.
 export function monster(s, m, rand) {
   if (s.crystal && horde(s, m, rand)) return true;
+  if (m.home && idle(s, m)) return true;
   if (m.k === 'morrakh') { morrakh(s, m, rand); return true; } if (m.k === 'king') { king(s, m, rand); return true; } if (m.k === 'shaman') return shaman(s, m);
   if (m.k === 'dragon') { if (s.raid) raid(s, m, rand); else dragon(s, m); return true; }
   if (m.k === 'archer') {
@@ -114,10 +115,12 @@ export function monster(s, m, rand) {
   }
   return false;
 }
+// Story monsters who are not in a fight. Skeletons and turrets leave them alone, so only their owner starts one.
+export const asleep = (o) => !!o.e.home && !o.e.foe.length;
 // Monsters head for the crystal but turn on players who come close.
 export function pick(s, m, range) {
   let best = null, bd = Infinity;
-  for (const o of visible(s, m.o)) { if (o.key !== 'c' && o.p && o.e.inv > 0) continue; const d = near(o, m) + (o.p || o.key === 'c' ? 0 : o.e.k === 'decoy' ? -200 : 90); if (o.key !== 'c' && s.crystal && d > range) continue; if (d < bd - (o.key === 'c' && bd < range ? 1e4 : 0)) { bd = d; best = o; } }
+  for (const o of visible(s, m.o)) { if (m.home && !m.foe.includes(o.p ? o.j : o.e.o)) continue; if (m.o >= 0 && asleep(o)) continue; if (o.key !== 'c' && o.p && o.e.inv > 0) continue; const d = near(o, m) + (o.p || o.key === 'c' ? 0 : o.e.k === 'decoy' ? -200 : 90); if (o.key !== 'c' && s.crystal && d > range) continue; if (d < bd - (o.key === 'c' && bd < range ? 1e4 : 0)) { bd = d; best = o; } }
   return best;
 }
 export const reachOf = (m, o) => KINDS[m.k][2] + (o.key === 'c' ? 78 : m.k === 'skel' || m.k === 'giant' ? 0 : o.r - 20);

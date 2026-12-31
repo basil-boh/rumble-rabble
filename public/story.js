@@ -47,7 +47,7 @@ export const ITEMS = LINES.flatMap((l, cls) => SETS.flatMap((s, t) => SLOTS.map(
 export const gearOf = (cls, set) => SLOTS.map((_, k) => cls * PER + set * 4 + k); // a whole set
 
 // ---------- quests ----------
-// Letters are monsters: g goblin, a archer, s sapper, w wolf, h shaman, o ogre, K the Goblin King, D the dragon.
+// `mobs` are the monsters that live in each place. Letters are monsters: g goblin, a archer, s sapper, w wolf, h shaman, o ogre, K the Goblin King, D the dragon.
 export const FOES = { g: 'goblin', a: 'archer', s: 'sapper', w: 'wolf', h: 'shaman', o: 'ogre', K: 'king', D: 'morrakh' };
 // Who can speak: a hero's class number, a monster, and the colour of their name.
 export const CAST = { Bram: { cls: 10, color: '#8fd1c9' }, Wren: { cls: 5, color: '#a8ec86' }, Pim: { cls: 8, color: '#ffd98a' }, Goblin: { k: 'goblin', color: '#ffb38a' }, Shaman: { k: 'shaman', color: '#ffb38a' }, Grubnik: { k: 'king', color: '#ff8a5c' }, Morrakh: { k: 'morrakh', color: '#ff7a4a' } };
@@ -59,32 +59,32 @@ export const QUESTS = [
   { id: '1-1', ch: 0, name: 'The Broken Road', lv: [1, 8], coins: 50, at: [14, 70], scene: 'road',
     brief: ['Bram', 'You came for the Rumble too? Bad year for it. The crown is in pieces and the goblins have the road. Clear it and I will explain on the way.'],
     after: 'The road is open again. In a goblin’s pocket is a splinter of gold, warm to the touch. Bram goes pale. “That is a piece of the crown.”',
-    stages: [{ map: 'road', waves: ['ggg', 'gggg'] }, { map: 'hedge', waves: ['ggw', 'gga'] }, { map: 'cross', waves: ['gaga', 'wwggg'] }],
+    stages: [{ map: 'road', mobs: 'ggggggg' }, { map: 'hedge', mobs: 'ggwgga' }, { map: 'cross', mobs: 'gagawwggg' }],
     says: { s0: ['Bram', 'Goblins on the road! Knock some sense into them.'], s1: ['Bram', 'They have wolves now? Since when do goblins like dogs?'], s2: ['Goblin', 'Shiny makes us strong! Shiny makes us MANY!'] } },
   { id: '1-2', ch: 0, name: 'Wolves at the Farm', lv: [2, 10], coins: 60, at: [31, 42], scene: 'farm',
     brief: ['Wren', 'My farm is just past the hill. The wolves used to run from me. Tonight their eyes glow gold. Please hurry.'],
     after: 'The gold fades from the wolves’ eyes, and the last one trots home. Wren picks up a bow. “I am coming with you.”',
-    stages: [{ map: 'farm', waves: ['www', 'wwwg'] }, { map: 'barn', waves: ['wwaa', 'gwwgw'] }, { map: 'wheat', waves: ['wwww', 'owww'] }],
+    stages: [{ map: 'farm', mobs: 'wwwwwwg' }, { map: 'barn', mobs: 'wwaagwwgw' }, { map: 'wheat', mobs: 'wwwwowww' }],
     says: { s0: ['Wren', 'They are after the sheep. Stay close together!'], s1: ['Wren', 'More of them in the yard! Watch for archers, and mind the mud.'], s2: ['Bram', 'What is THAT? That is no wolf!'] } },
   { id: '1-3', ch: 0, name: 'The Powder Thieves', lv: [3, 12], coins: 72, at: [50, 62], scene: 'camp',
     brief: ['Wren', 'They stole the powder meant for the Rumble fireworks. If they work out what it does, the whole valley will hear it.'],
     after: 'You save half the powder. The other half is now a very large hole. A map on the table shows an old fort, circled in red.',
-    stages: [{ map: 'quarry', waves: ['ggs', 'gsgsg'] }, { map: 'camp', waves: ['ssag', 'oggs'] }, { map: 'pit', waves: ['sasasg', 'oosgg'] }],
+    stages: [{ map: 'quarry', mobs: 'ggsgsgsg' }, { map: 'camp', mobs: 'ssagoggs' }, { map: 'pit', mobs: 'sasasgoosgg' }],
     says: { s0: ['Wren', 'See the ones with barrels? Shoot them before they reach you.'], s1: ['Goblin', 'Light it! LIGHT IT! No, not THAT one!'], s2: ['Bram', 'Two big ones guarding the last of it. Mind the clubs.'] } },
   { id: '1-4', ch: 0, name: 'Songs in the Dark', lv: [4, 14], coins: 84, at: [69, 36], scene: 'woods',
     brief: ['Bram', 'Hear the drums? Shamans. They are singing to a piece of the crown, and it is singing back. While they stand, the others will not stay down.'],
     after: 'The drums stop. So does the forest. Then, from the fort on the hill, something enormous laughs.',
-    stages: [{ map: 'woods', waves: ['hggg', 'hwwgg'] }, { map: 'glade', waves: ['hhgag', 'ohgg'] }, { map: 'hollow', waves: ['hsgsg', 'ohgha'] }],
+    stages: [{ map: 'woods', mobs: 'hggghwwgg' }, { map: 'glade', mobs: 'hhgagohgg' }, { map: 'hollow', mobs: 'hsgsgohgha' }],
     says: { s0: ['Wren', 'The one with the mask heals the rest. Take it down first!'], s1: ['Shaman', 'The crown remembers its king. The crown wants a HEAD.'], s2: ['Bram', 'Last of the drums. Finish it!'] } },
   { id: '1-5', ch: 0, name: 'The Goblin King', lv: [6, 18], coins: 120, boss: true, at: [88, 62], scene: 'king',
     brief: ['Bram', 'Grubnik was the worst fighter the Rumble ever had. Lost every year, and laughed every time. I liked him. Go easy, if you can.'],
     after: 'The shard falls from his crown, and Grubnik blinks. “Did I win one?” Bram sits down beside him. “Almost, friend.” Then the floor growls. Something under the fort has woken up, and it is hungry.',
-    stages: [{ map: 'yard', waves: ['ggaag', 'ohws'] }, { map: 'keep', waves: ['K'] }],
+    stages: [{ map: 'yard', mobs: 'ggaagohws' }, { map: 'keep', mobs: 'K' }],
     says: { s0: ['Wren', 'The fort is full of them. Clear a way to the throne.'], s1: ['Grubnik', 'NO MORE LOSING! The crown says it is MY turn!'], half: ['Grubnik', 'Stop! Hitting! The KING! Guards! GUARDS!'] } },
   { id: '1-6', ch: 0, name: 'The Dragon Below', lv: [8, 22], coins: 170, boss: true, at: [70, 86], scene: 'morrakh',
     brief: ['Bram', 'My grandmother told me about her. Morrakh. She slept under this hill before there was a fort, or a valley. The biggest piece of the crown is stuck in her brow. That is what woke her.'],
     after: 'Her head comes down like a falling tree, and the last shard rolls to your feet. Morrakh sighs, curls around her gold, and sleeps. The goblin crown is whole again. Far off in the desert, the sand begins to move.',
-    stages: [{ map: 'stair', waves: ['gahg', 'sosgg'] }, { map: 'bones', waves: ['wwhgw', 'oahgo'] }, { map: 'lair', waves: ['D'] }],
+    stages: [{ map: 'stair', mobs: 'gahgsosgg' }, { map: 'bones', mobs: 'wwhgwoahgo' }, { map: 'lair', mobs: 'D' }],
     says: { s0: ['Wren', 'It is warm down here. Why is it warm down here?'], s1: ['Goblin', 'Shhh! You will wake HER! Then she eats US!'], s2: ['Morrakh', 'Little lights. You come to my dark, and you bring me nothing?'], half: ['Morrakh', 'You sting. Goblins! Earn your keep.'], rage: ['Morrakh', 'ENOUGH. Let the whole mountain BURN!'] } },
 ];
 export const questOf = (id) => QUESTS.find((q) => q.id === id);
@@ -92,11 +92,15 @@ export const keyOf = (id, hard) => id + (hard ? 'h' : '');
 // A quest opens once the one before it is cleared. Hard opens once that quest is cleared on normal.
 export function isOpen(cleared, id, hard) { const n = QUESTS.findIndex((q) => q.id === id); return n >= 0 && (hard ? cleared.includes(id) : n === 0 || cleared.includes(QUESTS[n - 1].id) || cleared.includes(id)); }
 export const levelOf = (q, hard) => q.lv[hard ? 1 : 0];
-// What one player earns. Fighters far above a quest learn less from it, but always get the coins.
+const learn = (q, hard, lv) => { const at = levelOf(q, hard), over = lv - at; return 80 * at ** 1.1 * (hard ? 1.3 : 1) * (over > 12 ? 0.15 : over > 6 ? 0.5 : 1); };
+// What one player earns for the whole quest. Fighters far above a quest learn less from it, but always get the coins.
 export function prize(q, hard, lv, first) {
-  const at = levelOf(q, hard), over = lv - at, exp = 80 * at ** 1.1 * (hard ? 1.3 : 1) * (q.boss ? 1.25 : 1) * (over > 12 ? 0.15 : over > 6 ? 0.5 : 1);
+  const exp = learn(q, hard, lv) * (q.boss ? 1.25 : 1);
   return { exp: Math.round(exp * (first ? 2 : 1)), coins: Math.round(q.coins * (hard ? 3 : 1) * (first ? 2 : 1)) };
 }
+// What one monster drops, for everyone on the quest. A rich one carries a purse. Hunting pays about as well as running quests.
+const WORTH = { goblin: 1, archer: 1, wolf: 1.1, sapper: 1.1, shaman: 1.6, ogre: 4 };
+export const drop = (q, hard, lv, k, rich) => ({ exp: Math.max(1, Math.round(learn(q, hard, lv) * 0.05 * (WORTH[k] ?? 1))), coins: Math.max(1, Math.round(q.coins * (hard ? 3 : 1) * 0.04 * (WORTH[k] ?? 1) * (rich ? 4 : 1))) });
 
 // ---------- a player's save ----------
 export const blank = () => ({ coins: 0, cleared: [], items: [], heroes: {} });

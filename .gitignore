@@ -24,3 +24,5 @@ art/checks/
 art/older/
 art/champions/14
 art/slugs.txt
+# Xcode's own scraps
+xcuserdata

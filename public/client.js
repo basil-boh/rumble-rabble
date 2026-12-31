@@ -2,11 +2,11 @@ import { UP, DOWN, LEFT, RIGHT, FIRE, Q, E, ULT, SK_W, GO, BITS, PREVIEW, MAX, C
 import { MODES, UPGRADES, PICKS, coop } from './modes.js';
 import { scene } from './scenes.js';
 import { MAPS, clear, walk as steer, collide } from './map.js';
-import { draw, portrait, say, wound, fell, fellHero, sparks, kick, announce, effect, resetDraw, cam, mapPicture, toFloor, TEAM } from './draw.js';
+import { draw, portrait, say, wound, fell, fellHero, sparks, kick, announce, effect, spill, resetDraw, cam, mapPicture, toFloor, TEAM } from './draw.js';
 import { play, fetchSong, setVolume, dip, heat } from './music.js';
 import { setup } from './account.js';
 import { flag } from './countries.js';
-import { questOf, levelOf, strength } from './story.js';
+import { questOf, levelOf, strength, drop, progress } from './story.js';
 import { setupTale, animate, lobbyTale, setPrize, clearPrize, paintPrize, bust } from './tale.js';
 import { setupTown, enter as enterTown, exit as exitTown, inTown, townFrame, line as sideLine, say as townSay } from './town.js';
 import { setupPals, addButton, refreshPals } from './pals.js';
@@ -14,6 +14,8 @@ import { CAST } from './story.js';
 import { GATE } from './saga.js';
 import { MINI, INFO, WAVES, nameOf, freshOn } from './horde.js';
 import { raidShow } from './raid.js';
+import { setupTouch, thumbPad, aimFor, aiming, firing, paintKeys, reset as liftThumbs, pad } from './touch.js';
+import { icon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const load = (k, d) => { try { return localStorage.getItem('bb_' + k) ?? d; } catch { return d; } };
@@ -48,7 +50,7 @@ function wholeBody(v, cls) { // head to toe, weapon included, as large as the ca
   for (let y = 0; y < 420; y += 2) for (let x = 0; x < 700; x += 2) if (px[(y * 700 + x) * 4 + 3] > 60) { l = Math.min(l, x); r = Math.max(r, x + 2); t = Math.min(t, y); b = Math.max(b, y + 2); }
   v.width = 320; v.height = 240; const w = r - l, h = b - t, k = Math.min(304 / w, 224 / h, 1); v.getContext('2d').drawImage(big, l, t, w, h, (320 - w * k) / 2, 233 - h * k, w * k, h * k);
 }
-const grow = () => { const z = Math.max(1, Math.min(1.7, innerWidth / 1200, innerHeight / 850)); document.documentElement.style.setProperty('--z', z.toFixed(3)); document.documentElement.classList.toggle('wide', innerWidth / z >= 1330); }; // menus fill bigger screens
+const grow = () => { const z = Math.max(1, Math.min(1.7, innerWidth / 1200, innerHeight / 850)); document.documentElement.style.setProperty('--z', z.toFixed(3)); document.documentElement.style.setProperty('--u', Math.max(0.84, Math.min(1.4, innerHeight / 410, innerWidth / 700)).toFixed(3)); document.documentElement.classList.toggle('wide', innerWidth / z >= 1330); }; // menus fill bigger screens
 addEventListener('resize', grow); grow();
 $('quick').onclick = () => connect({ t: 'quick', mode: want });
 async function countPlayers() {
@@ -85,7 +87,7 @@ function connect(first) {
   w.onclose = () => { if (ws === w) leave('Lost connection to the lobby.'); };
   w.onmessage = (e) => {
     if (ws !== w) return;
-    const m = JSON.parse(e.data);
+    const m = JSON.parse(e.data); if (m.bag) { bag = m.bag; return; }
     if (m.err) leave(m.err); else if (m.chat) hear(m.chat); else if (m.lobby) onLobby(m.lobby); else if (m.prize) setPrize(m.prize); else if ('counted' in m) counted = m.counted ? 'Your win is on the leaderboard.' : 'This match counted for the leaderboard.'; else onState(m);
   };
 }
@@ -94,7 +96,7 @@ $('joinform').onsubmit = (e) => { e.preventDefault(); if ($('code').value.trim()
 $('start').onclick = () => send({ t: 'start' });
 $('leave').onclick = () => leave();
 $('fill').onchange = () => send({ t: 'opts', fill: $('fill').checked });
-$('controls').value = scheme; $('ctl').hidden = $('aid').hidden = touch; $('assist').checked = load('assist', '1') === '1'; $('assist').onchange = () => save('assist', $('assist').checked ? '1' : '0'); $('controls').onchange = () => { scheme = $('controls').value; save('controls', scheme); about(lob.members[lob.you].cls); };
+$('controls').value = scheme; $('ctl').hidden = touch; { const k = touch ? 'autoaim' : 'assist', set = (v) => { save(k, v ? '1' : '0'); $('assist').checked = $('auto').checked = v; }; if (touch) $('aid').lastChild.textContent = ' Auto aim'; $('autorow').hidden = !touch; set(load(k, '1') === '1'); for (const id of ['assist', 'auto']) $(id).onchange = () => set($(id).checked); } $('controls').onchange = () => { scheme = $('controls').value; save('controls', scheme); about(lob.members[lob.you].cls); };
 $('level').onchange = () => send({ t: 'opts', level: +$('level').value });
 
 
@@ -117,7 +119,7 @@ CLASSES.forEach((c, i) => {
 });
 function about(cls) {
   $('who').textContent = CLASSES[cls].name; const c = CLASSES[cls], p = document.createElement('p'), dl = document.createElement('dl'); p.textContent = c.role;
-  c.skills.forEach(([n, d], i) => { const k = document.createElement('dt'), v = document.createElement('dd'), b = document.createElement('b'); k.textContent = KEYS()[i]; b.textContent = n; v.append(b, d); dl.append(k, v); });
+  c.skills.forEach(([n, d], i) => { const k = document.createElement('dt'), v = document.createElement('dd'), b = document.createElement('b'); const pic = document.createElement('canvas'); pic.width = pic.height = 120; icon(pic, cls, i); k.append(pic); b.textContent = n; if (!touch) { const key = document.createElement('kbd'); key.textContent = KEYS()[i]; b.append(key); } v.append(b, d); dl.append(k, v); });
   const st = document.createElement('div'); st.className = 'stats'; // bars run from the lowest fighter to the highest
   for (const [n, k] of [['Health', 'hp'], ['Damage', 'power'], ['Armour', 'armor'], ['Speed', 'speed'], ['Size', 'size']]) {
     const all = CLASSES.map((o) => o[k]), lo = Math.min(...all), hi = Math.max(...all), d = document.createElement('div'), b = document.createElement('i'), f = document.createElement('u'); d.className = k; f.style.width = 12 + 88 * (c[k] - lo) / (hi - lo) + '%'; b.append(f); d.append(n, b); st.append(d);
@@ -177,7 +179,7 @@ $('copy').onclick = async () => {
 let paused = false;
 function menu(on) {
   if (on === paused) return; paused = on; $('pause').hidden = !on; if (!on) { document.activeElement?.blur?.(); return; }
-  keys.clear(); held.clear(); mouse = stick = casting = 0; walk = false; dest = null; const playing = me >= 0 && S?.phase !== 'over';
+  keys.clear(); liftThumbs(); mouse = casting = 0; walk = false; dest = null; const playing = me >= 0 && S?.phase !== 'over';
   $('pausetext').textContent = playing ? 'The fight goes on while this is open. If you go, a bot takes your place.' : 'You are only watching, so nobody will miss you.';
   $('towatch').hidden = !playing; $('resume').textContent = playing ? 'Keep playing' : 'Keep watching'; $('resume').focus();
 }
@@ -259,12 +261,12 @@ function onLobby(l) {
 const MOVES = { ArrowUp: UP, ArrowDown: DOWN, ArrowLeft: LEFT, ArrowRight: RIGHT };
 const LOL = { ...MOVES, KeyQ: Q, KeyW: SK_W, KeyE: E, KeyR: ULT }, WASD = { ...MOVES, KeyW: UP, KeyS: DOWN, KeyA: LEFT, KeyD: RIGHT, KeyQ: SK_W, KeyE: E, Space: E, KeyR: ULT };
 const map = () => (scheme === 'lol' ? LOL : WASD);
-const keys = new Set(), aim = { x: innerWidth / 2, y: innerHeight / 2 }, held = new Map();
+const keys = new Set(), aim = { x: innerWidth / 2, y: innerHeight / 2 };
 // Placed abilities show a preview while held and cast on release; the rest cast on press.
 let casting = 0; const pulse = new Map();
 const press = (bit) => { if (PREVIEW[S?.f[me]?.cls]?.[BITS.indexOf(bit)]) casting = bit; else pulse.set(bit, 3); };
 const release = (bit) => { if (casting === bit) { casting = 0; pulse.set(bit, 3); } };
-let mouse = 0, walk = false, dest = null, stick = 0, stickId = null, last = { a: 0, d: 200 };
+let mouse = 0, walk = false, dest = null, last = { a: 0, d: 200 }, shot = null, look3 = null; // shot: where an ability that is on its way goes. look3: where the one being aimed would go
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || !S || e.target === $('sidetext')) return;
   if (e.code === 'Escape') { if (casting) casting = 0; else if (!e.repeat) menu(!paused); return; } // the first press cancels an ability being aimed
@@ -279,7 +281,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && !e.repeat) { muted = !muted; setVolume(muted ? 0 : load('music', 50) / 100); if (muted && talking) talking.gain.gain.value = 0; }
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); release(map()[e.code] ?? -1); });
-addEventListener('blur', () => { keys.clear(); held.clear(); mouse = stick = casting = 0; walk = false; });
+addEventListener('blur', () => { keys.clear(); liftThumbs(); mouse = casting = 0; walk = false; });
 addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { aim.x = e.clientX; aim.y = e.clientY; } });
 addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') touch = true; });
 $('c').addEventListener('mousedown', (e) => {
@@ -291,26 +293,19 @@ $('c').addEventListener('mousedown', (e) => {
 addEventListener('mouseup', (e) => { if (e.button === 0) mouse &= ~FIRE; if (e.button === 2) { walk = false; if (scheme === 'wasd') release(Q); } });
 function setDest() { dest = toFloor(aim.x, aim.y); collide(dest, 22); }
 addEventListener('contextmenu', (e) => { if (S) e.preventDefault(); });
-const joy = (e) => {
-  const r = $('stick').getBoundingClientRect(), x = e.clientX - r.left - 65, y = e.clientY - r.top - 65, d = Math.hypot(x, y) || 1, k = Math.min(1, 48 / d);
-  $('stick').firstChild.style.transform = `translate(${x * k}px, ${y * k}px)`;
-  stick = d < 14 ? 0 : (x / d > 0.38 ? RIGHT : x / d < -0.38 ? LEFT : 0) | (y / d > 0.38 ? DOWN : y / d < -0.38 ? UP : 0);
-};
-$('stick').addEventListener('pointerdown', (e) => { stickId = e.pointerId; $('stick').setPointerCapture(e.pointerId); joy(e); });
-$('stick').addEventListener('pointermove', (e) => { if (e.pointerId === stickId) joy(e); });
-for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { held.delete(e.pointerId); if (e.pointerId === stickId) { stickId = null; stick = 0; $('stick').firstChild.style.transform = ''; } });
+let tilesFor = -1; // whose pictures are on the ability bar
 const tiles = BITS.map((bit) => {
-  const d = document.createElement('div'); d.append(document.createElement('i'), document.createElement('span'), document.createElement('small'), document.createElement('b'), document.createElement('em')); if (bit === E) d.children[4].append(document.createElement('u'), document.createElement('u'));
-  d.addEventListener('pointerdown', (e) => { held.set(e.pointerId, bit); }); $('skills').append(d); return d;
+  const d = document.createElement('div'); d.append(document.createElement('i'), document.createElement('span'), document.createElement('small'), document.createElement('b'), document.createElement('em')); if (bit === E) d.children[4].append(document.createElement('u'), document.createElement('u')); const pic = document.createElement('canvas'); pic.width = pic.height = 160; d.append(pic);
+  $('skills').append(d); return d;
 });
+setupTouch({ fighter: () => (paused ? null : S?.f[me]), cast: (n) => { shot = { ...aimFor(S, me, n, $('auto').checked, last), n, ticks: 0 }; pulse.set(BITS[n], 3); } }); thumbPad($('w-pad'));
 function read() {
-  let b = mouse | stick; for (const k of keys) b |= map()[k] ?? 0; for (const v of held.values()) b |= v;
+  let b = mouse; for (const k of keys) b |= map()[k] ?? 0; if (firing()) b |= FIRE;
   for (const [v, n] of pulse) { b |= v; if (n > 1) pulse.set(v, n - 1); else pulse.delete(v); }
   const p = S.f[me], DIRS = UP | DOWN | LEFT | RIGHT; let g = 0;
-  if (touch) { // phones aim for you: nearest visible enemy, otherwise the way you walk
-    const t = visible(S, me).filter((o) => clear(p, o)).map((o) => ({ o, d: Math.hypot(o.x - p.x, o.y - p.y) - (o.p ? 60 : 0) })).sort((x, y) => x.d - y.d)[0];
-    if (t && t.d < 560) last = { a: Math.atan2(t.o.y - p.y, t.o.x - p.x), d: Math.hypot(t.o.x - p.x, t.o.y - p.y) };
-    else if (stick) last = { a: heading(stick), d: 250 };
+  if (touch) {
+    const auto = $('auto').checked, n = aiming(); if (shot && ++shot.ticks > 3 && (shot.ticks > 18 || p.cd[shot.n] > 0.36)) shot = null; // an ability tapped a moment early keeps its aim until it goes off
+    last = shot ?? aimFor(S, me, 0, auto, last); look3 = n && p.dead <= 0 ? aimFor(S, me, n, auto, last) : null; if (pad.on) { b |= GO; g = pad.a; }
   } else { const placed = [casting, ...pulse.keys()].some((v) => PREVIEW[p.cls][BITS.indexOf(v)]?.k === 'spot'), o = toFloor(aim.x, aim.y, placed ? 0 : 20), x = o.x - p.x, y = o.y - p.y; // shots leave from chest height, placed abilities land on the ground
     last = { a: Math.atan2(y, x), d: Math.hypot(x, y) }; }
   if (p.dead > 0) { dest = null; casting = 0; }
@@ -325,7 +320,6 @@ function read() {
   const placing = casting || pulse.size; // never bends abilities, only basic attacks
   return { b, a: b & FIRE && !placing && !touch && $('assist').checked ? assist(S, me, last.a) : last.a, d: last.d, g };
 }
-const heading = (b) => Math.atan2((b & DOWN ? 1 : 0) - (b & UP ? 1 : 0), (b & RIGHT ? 1 : 0) - (b & LEFT ? 1 : 0));
 
 // ---------- sound ----------
 function tone(a, b, dur, type, vol) {
@@ -411,7 +405,14 @@ function onEvents(ev) {
     if (e.t === 'line') speak(questOf(S.story.id).says[e.n]);
     if (e.t === 'stage') { const q = questOf(S.story.id), end = e.n === q.stages.length - 1; announce(end && q.boss ? q.name : MAPS[q.stages[e.n].map].name, 1.8); if (end && q.boss) announceVoice(q.id === '1-6' ? 'dragon' : 'danger', 3); }
     if (e.t === 'wake' || e.t === 'fury') { effect({ k: 'ring', x: e.x - 200, y: e.y, r: 620, color: '#ff8a5c', life: 1.1 }); setTimeout(() => { tone(150, 38, 1.5, 'sawtooth', 0.3); tone(97, 30, 1.7, 'sawtooth', 0.2); noise(1.3, 0.5, 520); kick(e.t === 'wake' ? 26 : 20); }, e.t === 'wake' ? 900 : 0); }
-    if (e.t === 'gate') { announce('The way is open', 1.8); [523, 659, 784].forEach((f, k) => setTimeout(() => tone(f, f, 0.25, 'triangle', 0.16), k * 110)); }
+    if (e.t === 'loot') {
+      const got = drop(questOf(S.story.id), S.story.hard, S.f[me]?.lv ?? 1, e.k, e.rich); spill(e.x, e.y, Math.min(9, (e.rich ? 5 : 2) + (e.k === 'ogre' ? 3 : 0)), e.rich, () => { if (me < 0) return; tone(1050, 1050, 0.06, 'triangle', 0.09); setTimeout(() => tone(1570, 1570, 0.12, 'triangle', 0.09), 55); });
+      if (me >= 0) { say(`+${got.exp} EXP`, e.x, e.y + 12, '#a9e4ff', 21); setTimeout(() => S && say(`+${got.coins} gold${e.rich ? '!' : ''}`, e.x, e.y + 34, '#ffd35c', e.rich ? 28 : 21), 220); }
+    }
+    if (e.t === 'alert') { say('!', e.x, e.y - 46, '#ff6b57', 34); tone(330, 520, 0.09, 'square', 0.05 * far); }
+    if (e.t === 'pop') { effect({ k: 'ring', x: e.x, y: e.y, r: 46, color: '#ffe9a8', life: 0.45 }); sparks(e.x, e.y, 9, '#d8c79b', 110, 8, 40); }
+    if (e.t === 'level') { effect({ k: 'ring', x: e.x, y: e.y, r: 150, color: '#ffe27a', life: 0.8 }); sparks(e.x, e.y - 30, 46, '#ffd35c', 320, 8, 120); if (mine) { announce(`Level ${e.lv}!`, 1.9); [523, 659, 784, 1047].forEach((f, k) => setTimeout(() => tone(f, f, 0.24, 'triangle', 0.17), k * 95)); } }
+    if (e.t === 'gate') { announce(e.last ? 'Quest done!' : 'The way is open', 1.8); [523, 659, 784].forEach((f, k) => setTimeout(() => tone(f, f, 0.25, 'triangle', 0.16), k * 110)); }
     if (e.t === 'second') { announce('Second chance!', 1.8); [330, 494, 659].forEach((f, k) => setTimeout(() => tone(f, f, 0.25, 'triangle', 0.16), k * 110)); }
     if (e.t === 'mend') { for (let k = 0; k < 7; k++) sparks(e.tx + (e.x - e.tx) * k / 6, e.ty - 24 + (e.y - e.ty) * k / 6, 2, '#ff9be4', 60, 5); sparks(e.x, e.y - 24, 10, '#a8ec86', 130, 6, 70); tone(420, 760, 0.22, 'sine', 0.1 * far); }
     if (e.t === 'cleared') { announceVoice('cleared', 3); }
@@ -483,7 +484,7 @@ function onEvents(ev) {
 // Take the server's truth, then replay inputs it has not seen yet.
 function onState(m) {
   const old = S?.f.map((f, i) => ({ x: f.x + off[i].x, y: f.y + off[i].y })), ev = m.s.ev;
-  if (!S) { show(''); $('hud').hidden = false; $('hud').className = (touch ? 'touch ' : '') + (m.s.story ? 'quest' : ''); $('stick').hidden = !touch || m.you < 0; $('bar').hidden = m.you < 0; $('feed').replaceChildren(); $('slain').replaceChildren(); $('sidelog').replaceChildren(); squadKey = ''; dest = null; casting = 0; pulse.clear(); }
+  if (!S) { show(''); $('hud').hidden = false; $('hud').className = (touch ? 'touch ' : '') + (m.s.story ? 'quest' : ''); $('pad').hidden = !touch || m.you < 0; $('bar').hidden = m.you < 0; $('feed').replaceChildren(); $('slain').replaceChildren(); $('sidelog').replaceChildren(); squadKey = ''; dest = null; casting = 0; pulse.clear(); }
   const before = S?.phase === 'fight' ? S.t : 0;
   if (S) for (const e of ev) if (e.t === 'bones' && e.id !== undefined) { const o = S.minions.find((q) => q.id === e.id); if (o && !['dragon', 'morrakh', 'egg'].includes(o.k) && !ev.some((b) => b.t === 'boom' && Math.hypot(b.x - e.x, b.y - e.y) < 2)) fell({ ...o, x: e.x, y: e.y }); } else if (e.t === 'kill' && S.f[e.j] && !coop(S)) fellHero({ ...S.f[e.j], x: e.x, y: e.y }, e.j, S.f[e.i]);
   const first = !S; S = m.s; S.guess = true; me = m.you; if (first) placeSide(); song(); heat(S.t <= 60 && S.phase === 'fight'); if (before > 60 && S.t <= 60 && S.phase === 'fight') announceVoice('minute', 1);
@@ -504,9 +505,9 @@ function result(p) {
 function status(p) {
   if (!p) return S.phase === 'over' ? 'Match over' : '';
   if (S.phase === 'over') return `${result(p)} ${counted}`.trim();
-  if (p.dead > 0) return coop(S) ? `You are down. A friend can revive you by standing next to you. Back in ${Math.ceil(p.dead)}` : `Back in ${Math.ceil(p.dead)}`;
+  if (p.dead > 0) return coop(S) && S.f.length > 1 ? `You are down. A friend can revive you by standing next to you. Back in ${Math.ceil(p.dead)}` : `Back in ${Math.ceil(p.dead)}`;
   if (S.phase === 'intro') return MODES[S.mode].text + (touch ? '' : scheme === 'lol' ? ' Right-click to move, left click to attack, Q W E R for abilities.' : ' W A S D to move, left click to attack. Hold an ability to aim it, let go to cast.');
-  if (p.stun > 0) return 'Stunned'; if (S.story?.open) return Math.hypot(p.x - GATE.x, p.y - GATE.y) < GATE.r ? 'Waiting for the others' : 'Go through the gate on the right';
+  if (p.stun > 0) return 'Stunned'; if (S.story?.open) { const last = S.story.stage === questOf(S.story.id).stages.length - 1; return Math.hypot(p.x - GATE.x, p.y - GATE.y) < GATE.r ? (S.f.length > 1 ? 'Waiting for the others' : '') : last ? 'Quest done! Take the gate on the right to finish, or keep hunting' : 'The gate on the right is open. Go on, or keep hunting'; }
   if (S.hill && Math.hypot(p.x - S.hill.x, p.y - S.hill.y) < S.hill.r) return S.hill.by === me ? 'Holding the hill' : 'Contested! Clear everyone else out';
   if (S.altar && p.souls) return `Carrying ${plural(p.souls, 'soul')}. Take them to the altar`;
   if (S.crystal && S.phase === 'fight' && S.rest > 0) return `Next: ${nameOf(S.wave + 1)}. ` + freshOn(S.wave + 1).map((k) => INFO[k].join(' ') + '.').join(' ');
@@ -514,25 +515,26 @@ function status(p) {
   return p.big ? 'You are the giant. Everyone is hunting you' : '';
 }
 // Story mode: your portrait, level and health in the corner, with your friends below.
-let squadKey = '';
+let squadKey = '', bag = null; // bag: your EXP and coins, as the server counts them
 function squad() {
   const key = me + S.f.map((f) => f.name + f.lv + f.gear).join(), list = S.f.map((f, i) => ({ f, i })).sort((a, b) => (b.i === me) - (a.i === me));
-  if (key !== squadKey || $('scores').children.length !== S.f.length) { squadKey = key; $('scores').replaceChildren(...list.map(({ f, i }) => el('li', i === me ? 'me' : '', face(i), el('div', '', el('b', '', f.name), el('small', '', `Level ${f.lv ?? 1}`), el('p', '', el('u', ''), el('span', '')))))); }
-  list.forEach(({ f, i }, k) => { const li = $('scores').children[k], v = Math.max(0, f.hp / f.max); li.classList.toggle('down', f.dead > 0); li.querySelector('u').style.transform = `scaleX(${v})`; li.querySelector('p').className = v < 0.35 ? 'low' : ''; li.querySelector('span').textContent = i === me ? `${Math.ceil(Math.max(0, f.hp) * grown())} / ${Math.ceil(f.max * grown())}` : ''; });
+  if (key !== squadKey || $('scores').children.length !== S.f.length) { squadKey = key; $('scores').replaceChildren(...list.map(({ f, i }) => el('li', i === me ? 'me' : '', face(i), el('div', '', el('b', '', f.name), el('small', '', `Level ${f.lv ?? 1}`), el('p', '', el('u', ''), el('span', ''))), ...(i === me ? [el('footer', '', el('i', '', el('s', '')), el('span', 'coin', ''))] : [])))); }
+  const mine = $('scores').querySelector('footer'); if (mine && bag) { const g = progress(bag.exp); mine.querySelector('s').style.width = `${g.need ? g.have / g.need * 100 : 100}%`; mine.title = g.need ? `${g.have} of ${g.need} EXP` : 'Top level'; mine.lastChild.textContent = bag.coins.toLocaleString('en'); }
+  list.forEach(({ f, i }, k) => { const li = $('scores').children[k], v = Math.max(0, f.hp / f.max); li.classList.toggle('down', f.dead > 0); li.querySelector('u').style.setProperty('--v', v); li.querySelector('p').className = v < 0.35 ? 'low' : ''; li.querySelector('span').textContent = i === me ? `${Math.ceil(Math.max(0, f.hp) * grown())} / ${Math.ceil(f.max * grown())}` : ''; });
 }
 function hud() {
   const p = S.f[me], t = Math.max(0, Math.ceil(S.phase === 'intro' ? MODES[S.mode].time : S.t));
   const q = S.story && questOf(S.story.id), st = S.story; $('clock').classList.toggle('words', !!q);
-  $('clock').textContent = q ? `Stage ${st.stage + 1} of ${q.stages.length}, ${st.lives ? plural(st.lives, 'second chance') : 'last chance'}` : S.mode !== 'crystal' ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : S.phase === 'fight' && S.rest > 0 ? `Wave ${S.wave + 1} in ${Math.ceil(S.rest)}` : `Wave ${Math.max(1, S.wave)} of ${WAVES.length}`;
+  $('clock').textContent = q ? (st.goal ? `${MAPS[S.map].name}: ${Math.min(st.beaten, st.goal)} of ${st.goal} beaten` : st.lives ? plural(st.lives, 'second chance') : 'Last chance') : S.mode !== 'crystal' ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : S.phase === 'fight' && S.rest > 0 ? `Wave ${S.wave + 1} in ${Math.ceil(S.rest)}` : `Wave ${Math.max(1, S.wave)} of ${WAVES.length}`;
   const boss = S.minions.find((m) => m.k === 'dragon' || m.k === 'king' || m.k === 'morrakh' || MINI[m.k]), bar = boss ? [boss.hp / boss.max, MINI[boss.k] ? MINI[boss.k] : boss.k === 'king' ? 'Grubnik, the Goblin King' : boss.k === 'morrakh' ? ['Morrakh, the dragon below', 'Morrakh, awake and angry', 'Morrakh, burning'][(boss.phase ?? 1) - 1] : ['Dragon', 'Dragon, in the air', 'Dragon, enraged'][(S.raid?.phase ?? 1) - 1]] : S.crystal ? [S.crystal.hp / S.crystal.max, `Crystal ${Math.ceil(S.crystal.hp)}`] : null;
-  $('goal').hidden = !bar; if (bar) { $('goal').className = boss ? 'boss' : ''; const [lag, now, cuts, num, name] = $('goal').children; for (const u of [lag, now]) u.style.transform = `scaleX(${Math.max(0, bar[0])})`; name.textContent = bar[1] + (boss && S.crystal ? ` (crystal ${Math.ceil(S.crystal.hp)})` : '');
+  $('goal').hidden = !bar; if (bar) { $('goal').className = boss ? 'boss' : ''; const [lag, now, cuts, num, name] = $('goal').children; for (const u of [lag, now]) u.style.setProperty('--v', Math.max(0, bar[0])); name.textContent = bar[1] + (boss && S.crystal ? ` (crystal ${Math.ceil(S.crystal.hp)})` : '');
     num.textContent = boss ? `${Math.ceil(Math.max(0, boss.hp) * grown()).toLocaleString('en')} / ${Math.ceil(boss.max * grown()).toLocaleString('en')}` : ''; const at = !boss ? '' : boss.k === 'morrakh' ? '34 67' : boss.k === 'king' ? '50' : ''; if (cuts.dataset.at !== at) { cuts.dataset.at = at; cuts.replaceChildren(...at.split(' ').filter(Boolean).map((v) => { const c = el('s', ''); c.style.left = v + '%'; return c; })); } } // the notches are where the fight changes
   const key = me + S.mode + S.f.map((f) => f.name + f.score + '/' + (S.mode === 'boss' ? Math.round(f.dealt / 50) : '') + '/' + f.deaths + '/' + f.souls + f.big).join();
   if (S.story) squad(); else if (key !== scoreKey || !$('scores').children.length) {
     scoreKey = key;
     $('scores').replaceChildren(...S.f.map((f, i) => ({ f, i })).sort((a, b) => (S.mode === 'boss' ? b.f.dealt - a.f.dealt : b.f.score - a.f.score)).map(({ f, i }) => { const li = document.createElement('li'), d = document.createElement('i'), b = document.createElement('b'); d.style.background = TEAM[i]; b.textContent = S.mode === 'souls' ? f.score + (f.souls ? ` +${f.souls}` : '') : S.mode === 'hill' || S.mode === 'giant' ? f.score : S.mode === 'boss' ? Math.round(f.dealt / 50) * 50 : S.story ? f.score : `${f.score} / ${f.deaths}`; if (i === me) li.className = 'me'; li.append(d, f.name + (f.big ? ' (giant)' : ''), ...(f.lv ? [el('small', '', `Lv ${f.lv}`)] : []), b); return li; }));
   }
-  $('watch').hidden = !!p; $('bar').hidden = !p; $('stick').hidden = !touch || !p;
+  $('watch').hidden = !!p; $('bar').hidden = !p; $('pad').hidden = !touch || !p; $('hud').classList.toggle('touch', touch);
   if (!p) { if (!S.f[cam.follow]) cam.follow = Math.max(0, S.f.findIndex((f) => f.level < 0)); const f = S.f[cam.follow]; $('watched').textContent = `Watching ${f.name}, ${CLASSES[f.cls].name}`; $('watched').style.color = TEAM[cam.follow]; $('watchtip').textContent = touch ? 'You play in the next match' : 'You play in the next match. Click or press A and D to switch.'; }
   $('note').textContent = status(p);
   const ok = p && S.phase === 'fight' ? p.offer.join() : '';
@@ -541,11 +543,12 @@ function hud() {
     $('offer').replaceChildren(h, ...(ok ? p.offer : []).map((u, k) => { const b = document.createElement('button'), n = document.createElement('b'); b.type = 'button'; n.textContent = (touch ? '' : `${k + 1}. `) + UPGRADES[u][0]; b.append(n, UPGRADES[u][1]); b.onpointerdown = (e) => { e.preventDefault(); pulse.set(PICKS[k], 3); }; return b; }));
   }
   if (!p) return;
-  const c = CLASSES[p.cls]; $('hp').firstChild.style.transform = `scaleX(${p.hp / p.max})`; $('hp').lastChild.textContent = Math.ceil(p.hp * grown()); $('hp').className = p.hp < p.max * 0.35 ? 'low' : '';
+  const c = CLASSES[p.cls]; $('hp').firstChild.style.setProperty('--v', Math.max(0, p.hp / p.max)); $('hp').lastChild.textContent = Math.ceil(p.hp * grown()); $('hp').className = p.hp < p.max * 0.35 ? 'low' : '';
   { // abilities with two uses show a bar for each, filling as it comes back
     const em = tiles[3].children[4], two = c.skills[3][3]; em.hidden = !two; if (two) [p.cd[3], p.cd2].forEach((left, k) => { const u = em.children[k], full = left <= 0; u.className = full ? 'full' : ''; u.style.setProperty('--n', full ? '100%' : `${Math.max(0, 1 - left / c.skills[3][2]) * 100}%`); });
   }
-  tiles.forEach((d, i) => { const left = i ? p.cd[i] : 0, v = Math.min(1, left / c.skills[i][2]); d.children[3].textContent = left <= 0 ? '' : left < 1 ? left.toFixed(1) : Math.ceil(left); d.children[0].style.transform = `scaleY(${v})`; d.children[1].textContent = c.skills[i][0]; d.children[2].textContent = KEYS()[i]; d.children[2].className = KEYS()[i].length > 1 ? 'word' : ''; d.className = casting === BITS[i] ? 'on' : left > 0 ? 'cool' : i === 4 ? 'ready' : [...held.values()].includes(BITS[i]) ? 'on' : ''; });
+  if (!touch && tilesFor !== p.cls) { tilesFor = p.cls; tiles.forEach((d, i) => icon(d.children[5], p.cls, i)); }
+  tiles.forEach((d, i) => { const left = i ? p.cd[i] : 0, v = Math.min(1, left / c.skills[i][2]); d.children[3].textContent = left <= 0 ? '' : left < 1 ? left.toFixed(1) : Math.ceil(left); d.children[0].style.transform = `scaleY(${v})`; d.children[1].textContent = c.skills[i][0]; d.children[2].textContent = KEYS()[i]; d.children[2].className = KEYS()[i].length > 1 ? 'word' : ''; d.className = casting === BITS[i] ? 'on' : left > 0 ? 'cool' : i === 4 ? 'ready' : ''; }); if (touch) paintKeys(p, S.phase === 'intro');
 }
 function tick() {
   if (!S) return;
@@ -559,7 +562,7 @@ requestAnimationFrame(function frame(now) {
   paintScene(now); animate(now);
   const e = Math.exp(-14 * dt); for (const o of off) { o.x *= e; o.y *= e; }
   if (inTown() && !S && !lob) { townFrame(dt, now / 1000); $('c').style.cursor = 'default'; requestAnimationFrame(frame); return; }
-  draw(S && { ...S, f: S.f.map((f, i) => ({ ...f, x: f.x + off[i].x, y: f.y + off[i].y })) }, me, dt, now / 1000, aim, touch, casting ? BITS.indexOf(casting) : 0, last);
+  draw(S && { ...S, f: S.f.map((f, i) => ({ ...f, x: f.x + off[i].x, y: f.y + off[i].y })) }, me, dt, now / 1000, aim, touch, touch ? aiming() : casting ? BITS.indexOf(casting) : 0, touch && look3 ? look3 : last);
   $('c').style.cursor = S && S.f[me] && !touch ? 'none' : 'default';
   requestAnimationFrame(frame);
 });

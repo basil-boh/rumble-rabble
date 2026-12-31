@@ -1,5 +1,6 @@
 // Deterministic arena combat, shared by the server and client prediction. Units: pixels and seconds.
-import { MODES, KINDS, coop, side, setup, rules, onDeath, monster, pick, reachOf, strikeZone } from './modes.js';
+import { MODES, KINDS, coop, side, setup, rules, onDeath, monster, pick, reachOf, strikeZone, asleep } from './modes.js';
+import { anger } from './saga.js';
 import { land } from './raid.js';
 import { ground, shielded } from './horde.js';
 import { W, H, HEALS, PORTALS, useMap, tileAt, collide, clear, solid, walk } from './map.js';
@@ -435,7 +436,7 @@ export function damage(s, e, n, by, kind) {
     if (e.k === 'crystal') { e.hurt = 0; e.hp -= n; return false; }
     if (e.k === 'guard' && from && kind !== 'burn') n *= shielded(s, e, from);
     if (s.guess && n >= e.hp) n = Math.max(0, e.hp - 0.01); // a browser playing ahead never decides a death: the server may see it differently, and the monster would blink out and back
-    e.hp -= n; sip(from, n, kind);
+    e.hp -= n; sip(from, n, kind); if (from && e.home) anger(s, e, by);
     if (from && e.o === -1) {
       from.dealt += n; if (from.up[4]) from.hp = Math.min(from.max, from.hp + n * 0.06 * from.up[4]);
       if (kind !== 'burn') s.ev.push({ t: 'hit', i: by, j: -1, n, x: e.x, y: e.y, id: e.id, k: e.k });
@@ -453,7 +454,7 @@ export function damage(s, e, n, by, kind) {
   if (f && f !== e && kind !== 'lava') { e.foe = by; e.foeT = 4; } // lava kills count for whoever hit them last
   if (f && kind !== 'burn' && kind !== 'lava') s.ev.push({ t: 'hit', i: by, j, n, x: e.x, y: e.y });
   if (e.hp > 0) return false;
-  e.hp = 0; e.dead = coop(s) ? 12 : 3; e.deaths++; e.burn = 0; e.veil = 0;
+  e.hp = 0; e.dead = s.story?.goal ? 7 : coop(s) ? 12 : 3; e.deaths++; e.burn = 0; e.veil = 0;
   const shut = e.streak >= 3 ? e.streak : 0, first = !!f && !s.first; e.streak = 0; e.multi = 0;
   if (f) {
     s.first = true; f.kills++; f.streak++; f.best = Math.max(f.best, f.streak); f.multi = f.multiT > 0 ? f.multi + 1 : 1; f.multiT = 8;
@@ -575,7 +576,7 @@ function minions(s) {
     const [, speed, , hurt, every] = KINDS[m.k], smash = m.k === 'giant' || m.k === 'ogre';
     if (m.k === 'decoy') { m.x += (Math.cos(m.a) * speed + m.kx) * DT; m.y += (Math.sin(m.a) * speed + m.ky) * DT; m.kx *= 0.88; m.ky *= 0.88; collide(m, 18); continue; }
     if (m.k === 'turret' || m.k === 'mega') { // turrets stay put and shoot whoever is closest
-      const o = visible(s, m.o).filter((q) => dist(q, m) < KINDS[m.k][2] && !(q.e.inv > 0) && clear(m, q)).sort((a, b) => dist(a, m) - dist(b, m))[0]; m.kx = m.ky = 0;
+      const o = visible(s, m.o).filter((q) => dist(q, m) < KINDS[m.k][2] && !(q.e.inv > 0) && !asleep(q) && clear(m, q)).sort((a, b) => dist(a, m) - dist(b, m))[0]; m.kx = m.ky = 0;
       if (o) { m.a = Math.atan2(o.y - m.y, o.x - m.x); if (m.cd <= 0) { m.cd = every; m.sw = 0.1; if (m.k === 'mega') shoot(s, m, m.o, 'rocket', m.a, 560, 1, hurt, 9); else shoot(s, m, m.o, 'bullet', m.a + (rand(s) - 0.5) * 0.12, 800, 0.5, hurt, 5); s.ev.push({ t: 'gun', i: -1, x: m.x, y: m.y, a: m.a }); } }
       continue;
     }

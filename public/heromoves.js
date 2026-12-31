@@ -47,7 +47,8 @@ export function drawChampion(g, p, time, size) {
     const w = time - q.hit; hurt = Math.min(1, (time - q.hurt) / 0.16); const flying = p.air > 0 || p.storm > 0;
     if (w < WHEN[4]) name = 'h' + WHEN.findIndex((e) => w < e); else if (p.guard > 0) name = 'h1'; else if (flying) name = 'w2'; else if (q.v > 16 && !(p.stun > 0)) { run = q.f; name = 'w' + Math.floor((((q.f % 1) + 1) % 1) * STEPS); }
   }
-  let pic = picture(cls, gear, name, px, name === rest ? 1 : 0); if (!pic && name !== 'r0') pic = picture(cls, gear, 'r0', px, -1);
+  let pic = picture(cls, gear, name, px, name !== rest ? 0 : name === 'r0' ? 1 : 2.5); // breathing comes after portraits that are still empty
+  if (!pic && name !== 'r0') pic = picture(cls, gear, 'r0', px, -1);
   if (q && pic && !busy && jobs.size === 0) for (const n of ['w0', 'w2', 'w4', 'w6', 'h3', 'h1', 'h2', 'w1', 'w3', 'w5', 'w7', 'h4', 'h0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7']) if (!picture(cls, gear, n, px, 3)) break; // nothing to do: get the next pose ready
   if (!pic && gear) pic = picture(cls, null, 'r0', px, 2); if (!pic) return;
   if (gear) aura(g, gear, time + (typeof p.who === 'number' ? p.who * 1.7 : 0), size, false, calm());

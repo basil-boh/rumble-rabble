@@ -13,3 +13,11 @@ Plain JavaScript with no build step. `server.js` runs the matches, and the same 
 ## Accounts and the leaderboard
 
 Players can sign in with a name, a number and a password (`phoenix#4821`). Only online matches with at least two signed-in players count. On your own computer the database is a folder called `data`, made on first start. On a server, set `DATABASE_URL` to a Postgres database; without it the game runs with no accounts there.
+
+## The iPhone app
+
+`ios` holds the app for iPhone and iPad. It shows the live game full screen, so a new version of the game reaches the app without an update. Open `ios/RumbleRabble.xcodeproj` in Xcode, pick your team under Signing & Capabilities, choose your phone and press Run. `ios/project.yml` is the source of that project: after changing it, run `xcodegen` in `ios`.
+
+To try the app against the game on your own computer, add `-GameServer http://localhost:3000` under Product, Scheme, Edit Scheme, Run, Arguments.
+
+The thumb controls are in `public/touch.js` and work the same in the app and in any phone browser. The ability pictures are in `public/icons.js`.

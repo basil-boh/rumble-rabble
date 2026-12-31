@@ -1,0 +1,32 @@
+# Makes RumbleRabble.xcodeproj: run `xcodegen` in this folder.
+name: RumbleRabble
+options: { deploymentTarget: { iOS: "16.4" }, createIntermediateGroups: true }
+settings:
+  base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "1.0", CURRENT_PROJECT_VERSION: "1", TARGETED_DEVICE_FAMILY: "1,2", CODE_SIGN_STYLE: Automatic }
+targets:
+  RumbleRabble:
+    type: application
+    platform: iOS
+    sources: [RumbleRabble]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.rumblerabble.app, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon }
+    info:
+      path: RumbleRabble/Info.plist
+      properties:
+        CFBundleDisplayName: Rumble Rabble
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        GameServer: https://rumble-rabble.up.railway.app
+        LSApplicationCategoryType: public.app-category.action-games
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: { UIColorName: Ink }
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+schemes:
+  RumbleRabble:
+    build: { targets: { RumbleRabble: all } }
+    run: { config: Debug }

@@ -12,7 +12,7 @@ import { makeFighter, makeState, step, MAX, CLASSES, noInput } from './public/si
 import { bot, BOT_NAMES } from './public/bots.js';
 import { MODES } from './public/modes.js';
 import { MAPS } from './public/map.js';
-import { questOf, keyOf, isOpen, outfit, prize, blank, heroOf, levelAt, MAX_EXP } from './public/story.js';
+import { questOf, keyOf, isOpen, outfit, prize, drop, blank, heroOf, levelAt, MAX_EXP } from './public/story.js';
 
 const rooms = new Map(), towns = new Set();
 function whereIs(pid) { // for friends lists: only private lobbies with room can be joined
@@ -25,7 +25,7 @@ const PUBLIC_WAIT = +(process.env.PUBLIC_WAIT || 15), MAX_ROOMS = 300; // second
 if (process.env.TEST_SECONDS) for (const m of Object.values(MODES)) m.time = +process.env.TEST_SECONDS; // short matches for the tests
 const accounts = makeAccounts(await openDb().catch((e) => { console.error('No accounts, the database did not open:', e.message); return null; }), whereIs);
 const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', mp3: 'audio/mpeg' };
-const FILES = new Set(['index.html', 'style.css', 'sim.js', 'map.js', 'bots.js', 'draw.js', 'heroes.js', 'beasts.js', 'scenes.js', 'modes.js', 'horde.js', 'brood.js', 'client.js', 'account.js', 'countries.js', 'music.js', 'story.js', 'saga.js', 'raid.js', 'dragon.js', 'wyrm.js', 'gear.js', 'tale.js', 'pals.js', 'world.js', 'brush.js', 'landmarks.js', 'town.js', 'mobs.js', 'mobkit.js', 'wolf.js', 'heromoves.js', 'easel.js', 'hero-gunner.js', 'hero-samurai.js', 'hero-necromancer.js', 'hero-pyromancer.js', 'hero-frost-witch.js', 'hero-ranger.js', 'hero-paladin.js', 'hero-assassin.js', 'hero-engineer.js', 'hero-shaman.js', 'hero-pirate.js', 'hero-vampire.js', 'hero-druid.js', 'hero-time-mage.js', 'hero-monk.js', 'hero-jester.js', 'hero-valkyrie.js', 'hero-golem.js', 'hero-bear.js', 'summons.js', 'spells.js', 'toon.js', 'regalia.js', 'bedrock.js', 'forge.js', 'aura.js', 'mobmoves.js']);
+const FILES = new Set(['index.html', 'style.css', 'sim.js', 'map.js', 'bots.js', 'draw.js', 'heroes.js', 'beasts.js', 'scenes.js', 'modes.js', 'horde.js', 'brood.js', 'client.js', 'account.js', 'countries.js', 'music.js', 'story.js', 'saga.js', 'raid.js', 'dragon.js', 'wyrm.js', 'gear.js', 'tale.js', 'pals.js', 'world.js', 'brush.js', 'landmarks.js', 'town.js', 'mobs.js', 'mobkit.js', 'wolf.js', 'heromoves.js', 'easel.js', 'hero-gunner.js', 'hero-samurai.js', 'hero-necromancer.js', 'hero-pyromancer.js', 'hero-frost-witch.js', 'hero-ranger.js', 'hero-paladin.js', 'hero-assassin.js', 'hero-engineer.js', 'hero-shaman.js', 'hero-pirate.js', 'hero-vampire.js', 'hero-druid.js', 'hero-time-mage.js', 'hero-monk.js', 'hero-jester.js', 'hero-valkyrie.js', 'hero-golem.js', 'hero-bear.js', 'summons.js', 'spells.js', 'toon.js', 'touch.js', 'icons.js', 'regalia.js', 'bedrock.js', 'forge.js', 'aura.js', 'mobmoves.js']);
 const lan = () => Object.values(os.networkInterfaces()).flat().filter((a) => a.family === 'IPv4' && !a.internal).map((a) => `http://${a.address}:${PORT}`);
 const server = http.createServer(async (req, res) => {
   const f = req.url.split('?')[0].slice(1) || 'index.html';
@@ -92,18 +92,33 @@ class Room {
   // Guests have a save too, but it lasts only as long as they stay in the lobby.
   refresh(m) { return (m.loading = this.reload(m)); }
   async reload(m) {
-    if (!m.pid || !accounts.progress) return; const n = (m.asked = (m.asked ?? 0) + 1);
+    if (!m.pid || !accounts.progress) return; await this.bank(m); const n = (m.asked = (m.asked ?? 0) + 1);
     try { const p = await accounts.progress.load(m.pid); if (m.asked !== n || !this.members.includes(m)) return; m.prof = p; if (this.story && !this.s) this.lobby(); } catch (e) { console.error('could not load a save:', e.message); }
   }
   pick(id, hard, host) { if (!questOf(id) || !isOpen(host.prof.cleared, id, hard)) return false; this.story = { id, hard }; this.mode = 'story'; return true; }
+  // A monster fell: everyone on the quest gets their share. It counts at once, and is written down every few seconds.
+  loot(e) {
+    const { id, hard } = this.s.story, q = questOf(id);
+    for (const m of this.members) {
+      if (!m.f) continue; const c = m.f.cls, h = heroOf(m.prof, c), lv = levelAt(h.exp), got = drop(q, hard, lv, e.k, e.rich), exp = Math.min(MAX_EXP, h.exp + got.exp), now = levelAt(exp);
+      m.prof = { ...m.prof, coins: m.prof.coins + got.coins, heroes: { ...m.prof.heroes, [c]: { ...h, exp } } }; m.hunt.exp += got.exp; m.hunt.coins += got.coins;
+      if (m.pid && accounts.progress) { m.gain ??= { cls: c, exp: 0, coins: 0 }; m.gain.exp += got.exp; m.gain.coins += got.coins; }
+      if (now > lv) { const o = outfit(m.prof, c, q, hard), f = m.f; Object.assign(f, { lv: now, pw: o.pw, max: Math.round(CLASSES[c].hp * o.vit) }); f.base = f.max; if (f.dead <= 0) f.hp = f.max; this.ev.push({ t: 'level', i: this.s.f.indexOf(f), lv: now, x: f.x, y: f.y }); }
+      this.bag(m, c);
+    }
+  }
+  bag(m, c) { send(m.ws, { bag: { exp: heroOf(m.prof, c).exp, coins: m.prof.coins } }); }
+  bank(m) { // one write at a time for each player. What could not be written is tried again
+    return (m.saving = (m.saving ?? Promise.resolve()).then(async () => { const g = m.gain; if (!g) return; m.gain = null; try { await accounts.progress.reward(m.pid, g.cls, null, () => g); } catch (e) { console.error('could not save what was found:', e.message); if (m.gain) { m.gain.exp += g.exp; m.gain.coins += g.coins; } else m.gain = g; } }));
+  }
   async reward() {
-    const s = this.s, { id, hard } = s.story, q = questOf(id), won = s.team, key = won ? keyOf(id, hard) : null, part = (s.story.stage + s.story.wave / 3) / q.stages.length;
+    const s = this.s, { id, hard } = s.story, q = questOf(id), won = s.team, key = won ? keyOf(id, hard) : null, part = s.story.stage / q.stages.length;
     await Promise.all(this.members.filter((m) => m.f).map(async (m) => {
-      const c = m.f.cls, was = heroOf(m.prof, c).exp, sumOf = (first) => { const p = prize(q, hard, levelAt(was), first); return won ? p : { exp: Math.round(p.exp * 0.4 * part), coins: Math.round(p.coins * 0.3 * part) }; }; // losing still teaches something
-      let first = won && !m.prof.cleared.includes(key), saved = false;
+      const c = m.f.cls, hunt = m.hunt, was = heroOf(m.prof, c).exp, sumOf = (first) => { const p = prize(q, hard, levelAt(was), first); return won ? p : { exp: Math.round(p.exp * 0.4 * part), coins: Math.round(p.coins * 0.3 * part) }; }; // losing still teaches something
+      let first = won && !m.prof.cleared.includes(key), saved = false; await this.bank(m);
       if (m.pid && accounts.progress) try { first = await accounts.progress.reward(m.pid, c, key, sumOf); saved = true; m.prof = await accounts.progress.load(m.pid); } catch (e) { console.error('could not save a reward:', e.message); }
       const got = sumOf(first), h = heroOf(m.prof, c); if (!saved) m.prof = { ...m.prof, coins: m.prof.coins + got.coins, cleared: key && !m.prof.cleared.includes(key) ? [...m.prof.cleared, key] : m.prof.cleared, heroes: { ...m.prof.heroes, [c]: { ...h, exp: Math.min(MAX_EXP, was + got.exp) } } };
-      send(m.ws, { prize: { id, hard, won, first, ...got, cls: c, from: was, to: m.prof.heroes[c].exp, saved } });
+      send(m.ws, { prize: { id, hard, won, first, ...got, hunt: { exp: hunt.exp, coins: hunt.coins }, cls: c, from: hunt.from, to: m.prof.heroes[c].exp, saved } });
     }));
     if (!this.s) this.lobby();
   }
@@ -121,7 +136,7 @@ class Room {
     return m.account ? `${m.name}#${m.account.tag}` : same.indexOf(m) ? `${m.name} (${same.indexOf(m) + 1})` : m.name;
   }
   // Hands a member's fighter to a bot.
-  drop(m) { if (!m.f) return; m.f.level = this.botLevel(); m.f.in = noInput(); m.f = null; if (m.pid) this.ledger.exit(m.pid, this.s.tick); }
+  drop(m) { if (!m.f) return; if (m.gain) this.bank(m); m.f.level = this.botLevel(); m.f.in = noInput(); m.f = null; if (m.pid) this.ledger.exit(m.pid, this.s.tick); }
   // Only online matches with two or more signed-in players go on the leaderboard.
   settle() {
     const s = this.s, by = (f) => this.members.find((m) => m.f === f)?.pid, list = this.open && this.ledger.finish(s.tick, (s.team === undefined ? [s.f[s.winner]] : s.team ? s.f : []).map(by).filter(Boolean));
@@ -147,6 +162,7 @@ class Room {
     f.sort(() => Math.random() - 0.5);
     const maps = Object.keys(MAPS).filter((k) => k !== this.map); this.map = MAPS[this.terrain] ? this.terrain : maps[Math.floor(Math.random() * maps.length)]; // random never repeats the last one
     this.s = makeState(f, Math.floor(Math.random() * 2 ** 32), this.mode, this.story ? 1 + this.story.hard : this.level, this.map, this.story ? { story: { ...this.story } } : {}); this.mem = f.map(() => ({})); this.over = 0; this.n = 0; this.ev = [];
+    if (this.story) for (const m of this.members) { m.hunt = { from: heroOf(m.prof, m.f.cls).exp, exp: 0, coins: 0 }; this.bag(m, m.f.cls); }
     this.lobby();
   }
   tick() {
@@ -162,6 +178,7 @@ class Room {
     }
     s.f.forEach((f, i) => { if (f.level >= 0) f.in = bot(s, i, this.mem[i]); });
     step(s); this.ev.push(...s.ev);
+    if (this.story) { for (const e of s.ev) if (e.t === 'loot') this.loot(e); if (s.tick % 480 === 0) for (const m of this.members) if (m.gain) this.bank(m); }
     if (s.phase === 'over' && !this.over++) { for (const m of this.members) if (m.f && (s.team || m.f === s.f[s.winner])) m.wins++; this.sum(); if (this.story) this.reward(); else this.settle(); }
     if (this.over > 60 * 2.5) { this.s = null; this.members.forEach((m) => { m.f = null; }); this.wait = PUBLIC_WAIT; if (this.any) this.mode = randomMode(this.mode); this.lobby(); return; }
     if (++this.n % 2) return;

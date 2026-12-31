@@ -2,10 +2,10 @@
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
-import { PER, gearOf, QUESTS, ITEMS, SETS, FOES, CAST, TOP, MAX_EXP, need, levelAt, points, perksOk, prize, isOpen, outfit, blank } from '../public/story.js';
+import { PER, gearOf, QUESTS, drop, ITEMS, SETS, FOES, CAST, TOP, MAX_EXP, need, levelAt, points, perksOk, prize, isOpen, outfit, blank } from '../public/story.js';
 import { MODES, KINDS } from '../public/modes.js';
 import { MAPS, useMap, route, wall, COLS, ROWS, CELL } from '../public/map.js';
-import { CLASSES, makeFighter, makeState, step } from '../public/sim.js';
+import { CLASSES, makeFighter, makeState, step, damage } from '../public/sim.js';
 import { bot } from '../public/bots.js';
 import { openDb } from '../db.js';
 import { makeProgress } from '../progress.js';
@@ -13,7 +13,7 @@ import { makeProgress } from '../progress.js';
   assert.equal(levelAt(0), 1); assert.equal(levelAt(need(1) - 1), 1); assert.equal(levelAt(need(1)), 2); assert.equal(levelAt(MAX_EXP), TOP); assert.equal(levelAt(MAX_EXP * 9), TOP);
   assert(points(4) === 0 && points(5) === 1 && points(100) === 11); assert(perksOk([1, 0, 0, 0, 0, 0], 5) && !perksOk([1, 1, 0, 0, 0, 0], 5) && !perksOk([4, 0, 0, 0, 0, 0], 100) && !perksOk([-1, 2, 0, 0, 0, 0], 5) && !perksOk('111111', 100));
   assert.equal(ITEMS.length, CLASSES.length * PER); assert.equal(new Set(ITEMS.map((i) => i.name)).size, ITEMS.length, 'no two items share a name'); assert.equal(new Set(QUESTS.flatMap((q) => q.stages.map((s) => s.map))).size, QUESTS.flatMap((q) => q.stages).length, 'no place is used twice'); assert.equal(new Set(QUESTS.map((q) => MAPS[q.stages[0].map].look)).size, QUESTS.length, 'each quest has its own land'); assert(QUESTS.every((q) => new Set(q.stages.map((s) => MAPS[s.map].look)).size === 1)); assert(ITEMS.every((it, i) => it.id === i));
-  for (const q of QUESTS) { for (const s of q.stages) { assert(MAPS[s.map], s.map); for (const w of s.waves) for (const l of w) assert(KINDS[FOES[l]], l); } for (const [who] of [q.brief, ...Object.values(q.says)]) assert(CAST[who], who); assert(q.stages.every((_, i) => q.says['s' + i])); if (q.stages.at(-1).waves[0] === 'D') assert(q.says.half && q.says.rage); assert(prize(q, true, 5, true).coins > prize(q, false, 5, true).coins); }
+  for (const q of QUESTS) { for (const s of q.stages) { assert(MAPS[s.map], s.map); for (const l of s.mobs) assert(KINDS[FOES[l]], l); } for (const [who] of [q.brief, ...Object.values(q.says)]) assert(CAST[who], who); assert(q.stages.every((_, i) => q.says['s' + i])); if (q.stages.at(-1).mobs === 'D') assert(q.says.half && q.says.rage); assert(prize(q, true, 5, true).coins > prize(q, false, 5, true).coins); }
   assert(isOpen([], '1-1', false) && !isOpen([], '1-1', true) && !isOpen([], '1-2', false) && isOpen(['1-1'], '1-2', false) && isOpen(['1-1'], '1-1', true) && !isOpen(['1-1'], 'nope', false));
   assert(!Object.keys(MODES).includes('story') && !Object.keys(MAPS).includes('road'), 'story places stay out of the ordinary lists');
   const strong = outfit({ ...blank(), heroes: { 1: { exp: MAX_EXP, perks: [3, 3, 3, 2, 0, 0], gear: gearOf(1, 5) } } }, 1, QUESTS[0], false), plain = outfit(blank(), 1, QUESTS[0], false); assert(strong.pw > 1.3 && strong.pw < 2, 'strong, but friends still have something to do'); assert.equal(plain.pw, 1); assert.equal(outfit({ ...blank(), heroes: { 1: { exp: 0, perks: [0, 0, 0, 0, 0, 0], gear: gearOf(2, 0) } } }, 1, QUESTS[0], false).pw, 1, 'gear made for someone else does nothing');
@@ -27,6 +27,19 @@ import { makeProgress } from '../progress.js';
     all++; assert.equal(s.phase, 'over', `${q.id} ends`); if (s.team) { won++; assert.equal(stages.size, q.stages.length); }
   }
   assert(won >= all * 0.75, `bots won only ${won} of ${all}`);
+}
+{ // monsters keep to themselves until hurt, the red ones come for you, and all of them come back
+  const make = (id, n = 1) => { const f = Array.from({ length: n }, (_, i) => makeFighter('p' + i, 0)), s = makeState(f, 4, 'story', 1, 'meadow', { story: { id, hard: false } }); s.phase = 'fight'; s.t = 999; return s; }, run = (s, secs, each = () => {}) => { const ev = []; for (let i = 0; i < secs * 60; i++) { each(s); step(s); ev.push(...s.ev); } return ev; };
+  let s = make('1-1'), p = s.f[0], m = s.minions[0]; assert(s.minions.length >= 6 && s.minions.every((o) => o.home && Math.hypot(o.x - p.x, o.y - p.y) > 250), 'everyone is home, and not on top of you');
+  const at = s.minions.map((o) => [o.x, o.y]); Object.assign(p, { x: m.x - 60, y: m.y, inv: 0 }); let ev = run(s, 6); assert(!ev.some((e) => e.t === 'alert') && p.hp === p.max, 'a calm goblin lets you stand right next to it'); assert(s.minions.every((o, i) => Math.hypot(o.x - at[i][0], o.y - at[i][1]) < 40), 'they stay in their spots');
+  damage(s, m, 3, 0, 'bullet'); assert(m.foe.includes(0)); ev = run(s, 4); assert(p.hp < p.max, 'hit it, and it hits back'); assert(s.minions.slice(1).every((o) => !o.foe.length), 'the others do not mind');
+  Object.assign(p, { x: 110, y: 600 }); m.x = 1500; run(s, 9, () => { p.x = 110; p.y = 600; p.hp = p.max; if (Math.hypot(m.x - p.x, m.y - p.y) < 800) m.x = 1000; }); assert(!m.foe.length && m.hp === m.max, 'run far enough and it gives up and gets better');
+  damage(s, m, 999, 0, 'bullet'); ev = run(s, 1); const l = ev.find((e) => e.t === 'loot'); assert(l && s.story.beaten === 1); ev = run(s, 16); assert(ev.some((e) => e.t === 'pop') && s.minions.length === at.length, 'it comes back to the same spot');
+  while (!s.story.open) { s.minions.forEach((o) => damage(s, o, 999, 0, 'bullet')); run(s, 15); } assert.equal(s.story.stage, 0, 'nobody is pushed on'); run(s, 20); assert(s.minions.length && s.story.stage === 0, 'hunting goes on for as long as you like'); Object.assign(p, { x: 1725, y: 600 }); run(s, 3, () => { p.inv = 1; }); assert.equal(s.story.stage, 1);
+  s = make('1-2'); p = s.f[0]; m = s.minions.find((o) => o.k === 'wolf'); Object.assign(p, { x: m.x - 150, y: m.y, inv: 0 }); ev = run(s, 3, () => { p.inv = 0; p.hp = p.max; }); assert(ev.some((e) => e.t === 'alert' && e.k === 'wolf'), 'wolves come for you');
+  s = make('1-1'); p = s.f[0]; damage(s, p, 9999, -1, 'x'); p.inv = 0; damage(s, p, 9999, -1, 'x'); assert(p.dead > 0); run(s, 9); assert(p.dead <= 0 && s.phase === 'fight', 'falling on the road costs time, not the quest');
+  s = make('1-5'); s.story.stage = 1; Object.assign(s.story, { goal: 0, camps: [], open: false, rest: 1 }); s.map = 'keep'; s.minions = []; p = s.f[0]; Object.assign(p, { x: 110, y: 600 }); run(s, 5); m = s.minions.find((o) => o.k === 'king'); const kx = m.x; run(s, 4); assert(m.x === kx && !m.up, 'the king waits on his throne'); Object.assign(p, { x: kx - 250, y: m.y }); run(s, 1); assert(m.up);
+  const q = QUESTS[0]; assert(drop(q, false, 1, 'ogre').exp > drop(q, false, 1, 'goblin').exp && drop(q, false, 40, 'goblin').exp <= drop(q, false, 1, 'goblin').exp && drop(q, true, 1, 'goblin').coins > drop(q, false, 1, 'goblin').coins);
 }
 process.env.DB = 'memory'; delete process.env.DATABASE_URL;
 class Oops extends Error {}
@@ -61,5 +74,10 @@ try { // friends, over the real server
   const p = await conn({ t: 'create' }); p.send({ t: 'opts', mode: 'story', terrain: 'keep' }); p.send({ t: 'quest', id: '1-1' }); await wait(80); assert.equal(p.lobby.mode, 'ffa'); assert.equal(p.lobby.terrain, 'random'); const q = await conn({ t: 'quick', mode: 'story' }); assert.notEqual(q.lobby.mode, 'story');
   const solo = await conn({ t: 'create', quest: '1-1', cls: 6, now: true }, C); await wait(200); assert.equal(solo.game.s.mode, 'story'); assert.equal(solo.game.s.f.length, 1, 'alone, no bots'); assert.equal(solo.game.s.f[0].cls, 6); assert.equal(solo.game.s.f[0].lv, 1);
   assert.equal((await call('buy', { item: 0 }, C)).status, 400); assert.equal((await call('story', null, C)).story.coins, 0); assert.equal((await call('board?mode=story', null)).status < 500, true);
+  { // what monsters drop is kept, even by someone who leaves halfway
+    let bag; solo.ws.on('message', (d) => { const o = JSON.parse(d); if (o.bag) bag = o.bag; }); let seq = 1e6; const until = Date.now() + 45000;
+    while (!(bag?.coins > 0) && Date.now() < until) { const { s, you } = solo.game, p = s.f[you], o = s.minions.filter((m) => m.home).sort((x, y) => Math.hypot(x.x - p.x, x.y - p.y) - Math.hypot(y.x - p.x, y.y - p.y))[0]; if (o) { const an = Math.atan2(o.y - p.y, o.x - p.x), d = Math.hypot(o.x - p.x, o.y - p.y); solo.send({ t: 'in', b: (d > 60 ? 512 : 0) | (d < 110 ? 16 : 0), a: an, d, g: an, seq: ++seq }); } await wait(16); }
+    assert(bag?.coins > 0 && bag.exp > 0, 'a beaten monster pays'); solo.ws.close(); await wait(400); const kept = (await call('story', null, C)).story; assert.equal(kept.coins, bag.coins); assert.equal(kept.heroes[6].exp, bag.exp);
+  }
   console.log('story ok'); srv.kill(); process.exit(0);
 } catch (e) { console.error(e); srv.kill(); process.exit(1); }

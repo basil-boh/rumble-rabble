@@ -1,4 +1,5 @@
 // The town of story mode: everyone in it sees each other walk about and talk. Quests, the shop and friends are places you walk to.
+import { pad } from './touch.js';
 import { CLASSES } from './sim.js';
 import { W } from './map.js';
 import { drawHero } from './heroes.js';
@@ -15,7 +16,7 @@ let x, on = false, ws = null, me = null, folk = new Map(), bubbles = new Map(), 
 const el = (...a) => x.el(...a), btn = (text, cls, click) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = click; return b; };
 export const inTown = () => on;
 
-const TIPS = ['Glowing circles on the ground heal you. Step on one when a fight goes badly.', 'Red marks on the ground mean something is about to land there. Step out of them!', 'Every fighter has their own level and their own gear, so try a few before you settle.', 'Hard quests pay three times the coins. Bring a friend.', 'If you fall, a friend can stand next to you to get you back up.', 'Clear a quest for the first time and it pays double.'];
+const TIPS = ['Monsters with red names go for anyone who comes close. The others leave you alone until you hit them.', 'Beaten monsters come back after a while. Stay and hunt for gold and EXP, or take the gate when it opens.', 'Glowing circles on the ground heal you. Step on one when a fight goes badly.', 'Red marks on the ground mean something is about to land there. Step out of them!', 'Every fighter has their own level and their own gear, so try a few before you settle.', 'Hard quests pay three times the coins. Bring a friend.', 'If you fall, a friend can stand next to you to get you back up.', 'Clear a quest for the first time and it pays double.'];
 const talk = (who, text, ...buttons) => { const c = document.createElement('canvas'); c.width = c.height = 120; bust(c, who); const b = el('b', '', who); $('w-talk').replaceChildren(c, el('div', '', el('p', '', b, text), el('div', 'row', ...buttons, btn('Bye', '', hush)))); $('w-talk').hidden = false; $('w-card').hidden = true; bubbles.delete(who); x.chime(330, 392); $('w-talk').querySelector('button').focus(); };
 const hush = () => { $('w-talk').hidden = $('w-card').hidden = true; document.activeElement?.blur?.(); };
 const NPCS = [
@@ -70,7 +71,7 @@ function keepOut(p) {
 const WAY = { KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0], KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1] };
 const free = () => on && !$('town').hidden;
 function walk(dt, now) {
-  let dx = 0, dy = 0; if (free()) for (const k of keys) { dx += WAY[k][0]; dy += WAY[k][1]; }
+  let dx = 0, dy = 0; if (free() && pad.on) { dx = Math.cos(pad.a); dy = Math.sin(pad.a); if (!$('w-talk').hidden || !$('w-card').hidden) hush(); } else if (free()) for (const k of keys) { dx += WAY[k][0]; dy += WAY[k][1]; }
   if (dx || dy) dest = then = null; else if (dest && free()) { dx = dest.x - me.x; dy = dest.y - me.y; if (Math.hypot(dx, dy) < 9) { dx = dy = 0; dest = null; } }
   const d = Math.hypot(dx, dy), v = d ? 290 : 0, was = { x: me.x, y: me.y }; me.vx = d ? dx / d * v : 0; me.vy = d ? dy / d * v : 0; if (Math.abs(me.vx) > 20) me.left = me.vx < 0; me.x += me.vx * dt; me.y += me.vy * dt; keepOut(me);
   if (dest && Math.hypot(me.x - was.x, me.y - was.y) < v * dt * 0.2) { me.stuck = (me.stuck ?? 0) + dt; if (me.stuck > 0.25) { dest = null; me.stuck = 0; } } else me.stuck = 0;

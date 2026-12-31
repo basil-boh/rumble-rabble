@@ -82,6 +82,7 @@
 </section>
 
 <section id="town" aria-label="Rabble Town" hidden>
+  <div id="w-pad" class="zone"><div class="stick"><i></i></div></div>
   <button type="button" id="w-me" title="Fighter and shop"><canvas id="w-face" width="150" height="150" aria-hidden="true"></canvas><span><b id="w-name"></b><small id="w-lv"></small><i id="w-exp"><u></u></i><em id="w-coins" class="coin"></em></span></button>
   <nav id="w-go"><button type="button" id="w-map">World map</button><button type="button" id="w-gear">Shop</button><button type="button" id="w-pals">Friends</button><button type="button" id="w-out">Leave town</button></nav>
   <small id="w-count" role="status"></small><button type="button" id="w-near" hidden></button><div id="w-talk" class="w-box" hidden></div><div id="w-card" class="w-box" hidden></div>
@@ -142,7 +143,7 @@
 
 <div id="hud" hidden>
   <ol id="scores"></ol><div id="clock"></div><div id="goal" hidden><u></u><i></i><em></em><b></b><span></span></div><ul id="feed"></ul><div id="slain"></div><div id="talk" role="status" hidden></div>
-  <div id="stick" hidden><i></i></div>
+  <div id="pad" hidden><div id="zone" class="zone"><div class="stick"><i></i></div></div><div id="drop" hidden>Cancel</div><div id="keys"></div></div>
   <div id="bar"><div id="hp"><i></i><span></span></div><div id="skills"></div></div>
   <button id="menu" type="button">Menu</button>
   <div id="watch" hidden><button id="prev" type="button" aria-label="Previous player">&#9664;</button><div><b id="watched"></b><small id="watchtip"></small></div><button id="next" type="button" aria-label="Next player">&#9654;</button></div>
@@ -160,7 +161,7 @@
   <h2 id="pausehead">Leave the match?</h2>
   <p id="pausetext"></p>
   <button id="resume" class="big">Keep playing</button>
-  <label class="music">Music <input type="range" min="0" max="100" step="5" aria-label="Music volume"></label><button id="towatch">Stop playing and watch</button>
+  <label class="music">Music <input type="range" min="0" max="100" step="5" aria-label="Music volume"></label><label class="row" id="autorow" hidden><input type="checkbox" id="auto"> Auto aim</label><button id="towatch">Stop playing and watch</button>
   <button id="quit">Leave match</button>
 </section>
 <script type="module" src="/client.js"></script>

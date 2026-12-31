@@ -7,7 +7,7 @@ import { drawSummon, drawShot, drawThing, drawFire, flies, tallOf as summonTall 
 import { MODES } from './modes.js';
 import { SIZE, drawMark } from './brood.js';
 import { MINI } from './horde.js';
-import { GATE } from './saga.js';
+import { GATE, HOT } from './saga.js';
 import { RAID, drawWarning } from './raid.js';
 import { toonFloor, toonFx, toonZone, toonSky, toonShot, toonPose, toonAura, toonDash, toonFlames, toonShield, toonGuard, toonStars, toonSlow, toonRope, toonPool } from './toon.js';
 import { zoneArt, fxArt, fxFloor, rolling, shell, daze, warm } from './spells.js';
@@ -84,7 +84,18 @@ export function sparks(x, y, n, color, v = 260, size = 5, up = 0) {
   if (bits.length > 700) return;
   for (let i = 0; i < n; i++) { const a = Math.random() * TAU, k = v * (0.2 + Math.random()); bits.push({ x, y, vx: Math.cos(a) * k, vy: Math.sin(a) * k - up, t: 0, l: 0.25 + Math.random() * 0.4, color, s: size * (0.5 + Math.random()) }); }
 }
-export const resetDraw = () => { bits = []; words = []; fx = []; fallen = []; downAt = []; struck.clear(); banner = null; marks = {}; };
+// Coins jump out of a beaten monster, bounce, and fly to you. `got` is called when the first one arrives.
+let coins = [];
+export function spill(x, y, n, rich, got) { for (let i = 0; i < n && coins.length < 60; i++) { const a = Math.random() * TAU, v = 50 + Math.random() * 90; coins.push({ x, y, z: 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, vz: 190 + Math.random() * 130, t: -0.12 * Math.random(), wait: 0.75 + i * 0.05, r: rich ? 8 : 6.5, spin: Math.random() * 6, got: i ? null : got }); } }
+function purse(p, dt, time) {
+  coins = coins.filter((c) => {
+    c.t += dt;
+    if (c.t < c.wait || !p) { c.vz -= 720 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; if (c.z < 0) { c.z = 0; c.vz *= -0.45; c.vx *= 0.5; c.vy *= 0.5; } if (c.t > 3) return false; }
+    else { const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy), v = Math.min(d, (260 + (c.t - c.wait) * 1500) * dt); if (d < 24) { c.got?.(); return false; } c.x += dx / d * v; c.y += dy / d * v; c.z += (34 - c.z) * Math.min(1, dt * 8); }
+    upright(c.x, c.y, 1, () => { const w = Math.abs(Math.cos(time * 7 + c.spin)) * 0.75 + 0.25; g.save(); g.translate(c.x, c.y - c.z - c.r); g.scale(w, 1); circle(0, 0, c.r); fill('#ffcf4a'); line('#7a4a10', 2.2); circle(0, 0, c.r * 0.5); fill('#fff0a8'); g.restore(); }); return true;
+  });
+}
+export const resetDraw = () => { trail.clear(); coins = []; bits = []; words = []; fx = []; fallen = []; downAt = []; struck.clear(); banner = null; marks = {}; };
 
 const circle = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, TAU); };
 const fill = (c) => { g.fillStyle = c; g.fill(); };
@@ -220,7 +231,23 @@ function walls(r) {
   for (let c = 0; c < COLS; c++) if (GRID[r][c] === '#' && !(bare && (r === 9 || r === 10) && (c === 14 || c === 15))) TOPPER[skin()](c * CELL, r * CELL, c * 7 + r * 3);
 }
 
+// ---------- health bars ----------
+// A bar over someone's head with a slanted cut at its right end: colour that shines at the top, a pale trail where health was just lost, and a thin gold rim in story mode.
+const HUE = { good: ['#b6f089', '#5cc04c', '#2f8038'], bad: ['#ff9b7e', '#ea4636', '#a01d27'], hurt: ['#ffd08a', '#ff9130', '#b9501a'] }, trail = new Map(), SLANT = 0.75;
+const slab = (x, y, w, h) => { const r = h * 0.28; g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w, y); g.lineTo(x + w - h * SLANT, y + h); g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath(); };
+const rim = (x, y, w, h, o) => slab(x - o, y - o, w + o * 3, h + o * 2); // the same shape, o bigger all round
+function bar(id, x, y, w, h, v, hue, time, shield = 0) { // x is the middle, y the top. hue is a name from HUE or one colour
+  w *= 1.2; h *= 1.35; v = Math.max(0, Math.min(1, v)); const l = x - w / 2, o = trail.get(id), q = !o || time - o.t > 1 || v > o.v ? { v, t: time } : { v: Math.max(v, o.v - (time - o.t) * 0.55), t: time }; if (trail.size > 300) trail.clear(); trail.set(id, q);
+  const part = (u) => slab(l, y, Math.max(h, w * u), h); g.save(); g.lineJoin = 'round';
+  if (side) { rim(l, y, w, h, 3.8); fill('#150d10'); rim(l, y, w, h, 2.3); line('#d9a94e', 1.4); } else { rim(l, y, w, h, 3); fill(INK); }
+  slab(l, y, w, h); fill('#3b2226'); g.clip();
+  if (q.v > v) { part(q.v); fill('#fff1cf'); }
+  if (v > 0) { const c = HUE[hue], d = c && g.createLinearGradient(0, y, 0, y + h); if (d) c.forEach((k, i) => d.addColorStop(i / 2, k)); part(v); fill(d || hue); g.save(); g.clip(); g.fillStyle = '#ffffff70'; g.fillRect(l, y + h * 0.12, w, h * 0.24); g.restore(); }
+  if (shield > 0) { part(Math.min(1, shield)); g.clip(); g.fillStyle = '#ffe9a8'; g.fillRect(l, y, w, h * 0.45); } g.restore();
+}
+
 // ---------- minions ----------
+const NAMES = { goblin: 'Goblin', archer: 'Goblin archer', sapper: 'Powder goblin', wolf: 'Cursed wolf', shaman: 'Shaman', ogre: 'Ogre' };
 function skeleton(m, team, time) {
   const big = m.k === 'giant', k = big ? 2.1 : 0.85, st = Math.sin(time * 12 + m.id) * 5;
   g.save(); g.scale(k * (Math.cos(m.a) < 0 ? -1 : 1), k); g.lineCap = 'round'; const bone = '#efe9d8';
@@ -245,7 +272,7 @@ export function portrait(c, cls, zoom = 2, y = 0.9, gear, time = 1, tall = false
 // ---------- frame ----------
 // Where a held ability will land. Grey while it is still on cooldown.
 function preview(s, me, n, at) {
-  const p = s.f[me], v = PREVIEW[p.cls][n]; if (!v) return;
+  const p = s.f[me], v = PREVIEW[p.cls][n] ?? (n === 3 ? { k: 'line', len: 210, w: 20, ghost: true } : null); if (!v) return;
   const c = p.cd[n] > 0 ? '#aab5ba' : '#ffe27a', cos = Math.cos(at.a), sin = Math.sin(at.a); g.lineCap = 'butt';
   if (v.k === 'line') {
     let d = 26; while (d < v.len && (v.ghost || !solid(p.x + cos * d, p.y + sin * d))) d += 8;
@@ -275,16 +302,16 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
   else if (s?.f[cam.follow]) { tx = s.f[cam.follow].x; ty = s.f[cam.follow].y - 15; }
   else if (s) { const l = s.f.filter((f) => f.dead <= 0); if (l.length) { tx = l.reduce((t, f) => t + f.x, 0) / l.length; ty = l.reduce((t, f) => t + f.y, 0) / l.length; } }
   const e = 1 - Math.exp(-dt * 9); cam.x += (tx - cam.x) * e; cam.y += (ty - cam.y) * e;
-  const lim = (v, half, size) => (half * 2 > size + 480 ? size / 2 : Math.max(half - 240, Math.min(size - half + 240, v)));
+  const lim = (v, half, size, more = 240) => (half * 2 > size + more * 2 ? size / 2 : Math.max(half - more, Math.min(size - half + more, v))); // on phones the view goes further past the edge, so you are never under your thumbs
   if (side && s) warm();
-  if (side) { const v = w / 2 / k; cam.x = v * 2 >= W ? W / 2 : Math.max(v, Math.min(W - v, cam.x)); cam.y = VIEW - h / 2 / k; } else { cam.x = lim(cam.x, w / 2 / k, W); cam.y = lim(cam.y, h / 2 / k, H); }
+  if (side) { const v = w / 2 / k; cam.x = v * 2 >= W ? W / 2 : Math.max(v, Math.min(W - v, cam.x)); cam.y = VIEW - h / 2 / k; } else { cam.x = lim(cam.x, w / 2 / k, W, touch ? 500 : 240); cam.y = lim(cam.y, h / 2 / k, H); }
   shake *= Math.exp(-10 * dt);
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = side ? INK : LOOK[skin()].sky; g.fillRect(0, 0, w, h);
   g.save(); g.translate(w / 2 + (Math.random() - 0.5) * shake, h / 2 + (Math.random() - 0.5) * shake); g.scale(k, k); g.translate(-cam.x, -cam.y);
   if (side) { backdrop(g, MAP, cam.x, w / 2 / k, time, glow, calm); g.save(); g.translate(0, BACK - TOP * FLAT); g.scale(1, FLAT); pools(); } else { g.fillStyle = LOOK[skin()].front; g.fillRect(-16, -16, W + 32, H + 32); g.drawImage(ground(), 0, 0); }
   floor(time);
 
-  if (s?.story && s.story.stage < questOf(s.story.id).stages.length - 1) { // the way on
+  if (s?.story?.goal) { // the way on
     const on = s.story.open, u = 0.5 + Math.sin(time * 4) * 0.5; if (on) glow(GATE.x, GATE.y, GATE.r * 1.7, '#ffd35c', 0.35 + u * 0.2);
     g.save(); g.translate(GATE.x, GATE.y); circle(0, 0, GATE.r); fill(on ? '#ffe27a40' : '#1d2a2b30'); line(on ? '#ffe27a' : '#1d2a2b70', on ? 6 : 4); if (on) { g.beginPath(); g.arc(0, 0, GATE.r - 12, -1.57, -1.57 + TAU * Math.min(1, s.story.hold / 5)); line('#fff', 6); }
     for (let i = 0; i < 3; i++) { const x = -42 + i * 30 + (on && !calm ? u * 10 : 0); g.globalAlpha = on ? 1 : 0.35; path([[x, -24], [x + 24, 0], [x, 24], [x + 7, 0]]); fill(on ? '#ffd35c' : '#8b8f86'); line(INK, 3); } g.restore(); g.globalAlpha = 1;
@@ -327,6 +354,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
         if (z.k === 'meteor') { const y = z.y - q * 900; glow(z.x + q * 260, y, 150, '#ff7a22', 0.9); if (side) upright(z.x + q * 260, y, 1, () => { g.save(); g.translate(z.x + q * 260, y); g.rotate(0.28); drawShot(g, 'meteor', time, z.id, 1.1); g.restore(); }); else { circle(z.x + q * 260, y, 50); fill('#5a3026'); line('#ffb13b', 8); } } }
     }
     for (const q of fx) { g.save(); (side ? fxFloor : toonFloor)(g, q, Math.min(1, q.age / q.life)); g.restore(); }
+    if (touch && at?.o && p && p.dead <= 0) { const q = at.o, r = Math.max(24, q.r + 8); g.lineCap = 'butt'; for (const [c, w] of [[INK + 'a0', 7], ['#ff5a4a', 3.5]]) for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(q.x, q.y + 2, r, r * 0.62, 0, time * 1.6 + i * TAU / 4, time * 1.6 + i * TAU / 4 + 1); line(c, w); } } // who auto aim has picked
     if (held && p && p.dead <= 0) preview(s, me, held, at);
     if (!side) s.f.forEach((f, i) => { if (f.dead <= 0) { g.save(); toonDash(g, f, i, time, { ghost: (q, a) => { g.save(); g.globalAlpha = a; g.translate(q.x, q.y); g.scale(1.12, 1.12); drawHero(g, f, time + i); g.restore(); } }); g.restore(); } });
     // Everything standing is drawn back to front with the walls.
@@ -358,19 +386,23 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
       g.restore();
       const up = side ? (f.form > 0 ? 62 : topOf(f.cls) * 1.12 * bodyOf(f.cls) - 66) : f.big ? 70 : Math.max(0, (CLASSES[f.cls].size - 1.1) * 40); if (f.souls > 0) { text(String(f.souls), f.x + 40, f.y - 88, 18, '#e4d8ff'); if (side) { g.save(); g.translate(f.x + 40, f.y - 58); drawShot(g, 'soul', time, i, 0.34); g.restore(); } else drawOrb(g, { x: f.x + 40, y: f.y - 58, id: i }, time); }
       g.save(); g.translate(0, -up); if (i !== me || side) text(f.name, f.x, f.y - 101, side ? 15 : 14, team, 700);
-      g.fillStyle = INK; g.fillRect(f.x - 26, f.y - 95, 52, 9); g.fillStyle = i === me || team1 ? '#7fd06b' : '#e0584a'; g.fillRect(f.x - 24, f.y - 93, 48 * f.hp / f.max, 5); if (f.shield > 0) { g.fillStyle = '#ffe9a8'; g.fillRect(f.x - 24, f.y - 93, 48 * Math.min(1, f.shield / f.max), 2.5); } g.restore();
+      bar('f' + i, f.x, f.y - 95, 54, 7, f.hp / f.max, i === me || team1 ? 'good' : 'bad', time, f.shield / f.max); g.restore();
     } }); });
     for (const m of s.minions) if (m.k === 'decoy') list.push({ x: m.x, y: m.y, d: () => { // to everyone else it looks just like its owner
       const f = s.f[m.o], team = TEAM[m.o]; g.save(); g.translate(m.x, m.y); g.beginPath(); g.ellipse(0, 1, 25, 14, 0, 0, TAU); g.fillStyle = '#0003'; g.fill(); line(team, 3.5); if (m.o === me) g.globalAlpha = 0.6; g.scale(1.12, 1.12); drawHero(g, { ...f, form: 0, in: { a: m.a }, vx: 95, vy: 0, swing: 0, stun: 0, ...(side && { who: 'd' + m.id, x: m.x, y: m.y, hp: 1, cd: [0, 0, 0, 0, 0], cd2: 0, guard: 0, air: 0 }) }, time); g.restore(); g.globalAlpha = 1;
-      if (m.o !== me) text(f.name, m.x, m.y - 101, 14, team, 700); g.fillStyle = INK; g.fillRect(m.x - 26, m.y - 95, 52, 9); g.fillStyle = team1 || m.o === me ? '#7fd06b' : '#e0584a'; g.fillRect(m.x - 24, m.y - 93, 48 * Math.max(0, f.hp / f.max), 5);
+      if (m.o !== me) text(f.name, m.x, m.y - 101, 14, team, 700); bar(m.id, m.x, m.y - 95, 54, 7, f.hp / f.max, team1 || m.o === me ? 'good' : 'bad', time);
     } });
     else if (m.k === 'morrakh') continue;
     else if (m.o === -1) list.push({ x: m.x, y: m.y, d: () => {
       const [r, top, w] = { wolf: [19, 66, 30], shaman: side ? [17, 106, 32] : [15, 92, 32], king: [44, 150, 0], goblin: [15, side ? 76 : 62, 30], archer: [15, side ? 76 : 66, 30], sapper: [15, side ? 80 : 66, 30], ogre: [32, side ? 122 : 112, 60], dragon: [74, 190, 0], whelp: [19, 66, 30], ...SIZE }[m.k].map((v, i) => (side && i < 2 ? v * 1.35 : v));
       g.save(); g.translate(m.x, m.y); g.beginPath(); g.ellipse(0, 2, r, r * 0.5, 0, 0, TAU); g.fillStyle = '#0004'; g.fill(); const big = side ? (m.k === 'king' ? 1.75 : 1.38) : 1; g.save(); g.scale(big, big); side ? drawMob(g, { ...m, a: flat(m.a) }, time)  : reddish(sting(m, time), () => drawBeast(g, m, time)); g.restore(); if (m.slow > 0) glow(0, -24, r * 2.4, '#7fe0ff', 0.45); if (m.burn > 0) (side ? drawFire(g, Math.sin(time * 9) * 8, -12, 10, time) : flame(Math.sin(time * 9) * 8, -12, 9, time)); g.restore();
-      if (w && m.hp < m.max) { g.fillStyle = INK; g.fillRect(m.x - w / 2 - 2, m.y - top - 2, w + 4, 8); g.fillStyle = '#e0584a'; g.fillRect(m.x - w / 2, m.y - top, w * Math.max(0, m.hp / m.max), 4); }
+      if (m.home) { // story monsters always show their name and health. Red names come for you
+        const z = touch ? 1.25 : 1, h = 7.5 * z, y = m.y - top - h, v = m.hp / m.max, hot = HOT[m.k] || m.foe.length;
+        bar(m.id, m.x, y, (w * 0.75 + 30) * z, h, v, v > 0.35 ? 'bad' : 'hurt', time);
+        text(NAMES[m.k], m.x, y - 10, 15 * z, hot ? '#ff8d78' : '#fff2c9', 700);
+      } else if (w && m.hp < m.max) bar(m.id, m.x, m.y - top - 1, w + 6, 6, m.hp / m.max, 'bad', time);
     } });
-    else list.push({ x: m.x, y: m.y, d: () => { g.save(); g.translate(m.x, m.y); g.beginPath(); g.ellipse(0, 0, m.k === 'giant' ? 34 : 13, m.k === 'giant' ? 17 : 7, 0, 0, TAU); g.fillStyle = '#0003'; g.fill(); line(TEAM[m.o], 2.5); const gun = m.k === 'turret' || m.k === 'mega'; if (side) drawSummon(g, m, flat(m.a), time); else if (gun) drawTurret(g, m, TEAM[m.o]); else skeleton(m, TEAM[m.o], time); g.restore(); if (side) { if (m.hp < m.max || m.k === 'giant' || m.k === 'mega') { const y = m.y - summonTall(m.k) - 10, w = m.k === 'giant' || m.k === 'mega' ? 30 : 16; g.fillStyle = INK; g.fillRect(m.x - w - 2, y, w * 2 + 4, 7); g.fillStyle = TEAM[m.o]; g.fillRect(m.x - w, y + 2, w * 2 * Math.max(0, m.hp / m.max), 3); } return; } if (gun && m.hp < m.max && m.k !== 'mega') { g.fillStyle = INK; g.fillRect(m.x - 18, m.y - 46, 36, 7); g.fillStyle = TEAM[m.o]; g.fillRect(m.x - 16, m.y - 44, 32 * Math.max(0, m.hp / m.max), 3); } if (m.k === 'giant' || m.k === 'mega') { g.fillStyle = INK; g.fillRect(m.x - 32, m.y - 105, 64, 8); g.fillStyle = TEAM[m.o]; g.fillRect(m.x - 30, m.y - 103, 60 * Math.max(0, m.hp / m.max), 4); } } });
+    else list.push({ x: m.x, y: m.y, d: () => { g.save(); g.translate(m.x, m.y); g.beginPath(); g.ellipse(0, 0, m.k === 'giant' ? 34 : 13, m.k === 'giant' ? 17 : 7, 0, 0, TAU); g.fillStyle = '#0003'; g.fill(); line(TEAM[m.o], 2.5); const gun = m.k === 'turret' || m.k === 'mega'; if (side) drawSummon(g, m, flat(m.a), time); else if (gun) drawTurret(g, m, TEAM[m.o]); else skeleton(m, TEAM[m.o], time); g.restore(); if (side) { if (m.hp < m.max || m.k === 'giant' || m.k === 'mega') { const y = m.y - summonTall(m.k) - 10, w = m.k === 'giant' || m.k === 'mega' ? 30 : 16; bar(m.id, m.x, y, w * 2, 5, m.hp / m.max, TEAM[m.o], time); } return; } if (gun && m.hp < m.max && m.k !== 'mega') bar(m.id, m.x, m.y - 46, 32, 5, m.hp / m.max, TEAM[m.o], time); if (m.k === 'giant' || m.k === 'mega') bar(m.id, m.x, m.y - 105, 62, 6, m.hp / m.max, TEAM[m.o], time); } });
     fallen = fallen.filter((q) => (q.age += dt) < q.life);
     for (const q of fallen) list.push({ x: q.m.x, y: q.m.y - 1, d: () => { g.save(); g.translate(q.m.x, q.m.y); if (q.f) hero(q, time); else corpse(q, time, side && q.m.o === -1 ? (q.m.k === 'king' ? 1.75 : 1.38) : 1); g.restore(); } });
     if (side) MAPS[MAP].grid.forEach((row, r) => { if (r > 5 && r < 14) [...row].forEach((ch, c) => { if (ch === '#') { const x = (c + 0.5) * CELL, y = (r + 0.75) * CELL; list.push({ x, y, z: 1.12, d: () => { g.save(); g.translate(x, y); prop(g, MAPS[MAP].look, c * 3 + r, time); g.restore(); } }); } }); });
@@ -445,6 +477,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
   bits = bits.filter((q) => (q.t += dt) < q.l);
   for (const q of bits) { const u = q.t / q.l; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.96; q.vy *= 0.96; g.globalAlpha = q.grow ? 0.8 * (1 - u * u) : 1; g.fillStyle = q.color; const z = q.grow ? 4 + q.s * u : q.s * (1 - u); if (side) { const p = puff(q.color, q.grow || dusty(q.color)); g.drawImage(p, q.x - z * 1.8, q.y - 32 / FLAT - z * 1.8 / FLAT, z * 3.6, z * 3.6 / FLAT); continue; } else circle(q.x, q.y, z); g.fill(); }
   g.globalAlpha = 1;
+  if (coins.length) purse(p, dt, time);
   words = words.filter((q) => (q.t += dt) < (q.hit !== undefined ? 0.95 : 0.75));
   for (const q of words) {
     if (q.hit !== undefined) { const pop = calm ? 1 : 1 + 0.55 * Math.max(0, 1 - q.t / 0.13); g.globalAlpha = Math.min(1, (0.95 - q.t) * 4); upright(q.x, q.y, 1, () => text(String(Math.max(1, Math.round(q.n))), q.x, q.y - 62 - q.up - 48 * Math.sqrt(q.t), q.size * pop * (side ? 1.3 : 1), q.color, 900), 45); continue; } g.globalAlpha = Math.min(1, (0.75 - q.t) * 4); upright(q.x, q.y, 1, () => text(q.text, q.x, q.y - 55 - q.t * 45, side ? q.size * 1.35 : q.size, q.color), 45); } g.globalAlpha = 1;
@@ -454,7 +487,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
   if (p && !touch) { const o = 9 + p.heat * 14; for (const [c, l] of [[INK, 6], ['#fff', 3]]) { g.beginPath(); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(aim.x + x * o, aim.y + y * o); g.lineTo(aim.x + x * (o + 9), aim.y + y * (o + 9)); } g.lineCap = 'round'; line(c, l); } }
   // Arrows at the screen edge point to whatever matters in this mode.
   const goals = []; if (s.hill) goals.push([s.hill, '#ffe27a']); if (s.altar) goals.push([s.altar, '#b79cff']); if (s.crystal) goals.push([s.crystal, '#8fe9ff']);
-  if (s.story?.open) goals.push([GATE, '#ffe27a']); else if (s.story && s.minions.filter((m) => m.o === -1).length < 4) for (const m of s.minions) if (m.o === -1) goals.push([m, '#ff6b57']);
+  if (s.story?.open) goals.push([GATE, '#ffe27a']); else if (s.story && s.minions.filter((m) => m.o === -1).length < 4) for (const m of s.minions) if (m.o === -1) goals.push([m, '#ff6b57']); // the last few
   for (const m of s.minions) if (m.k === 'dragon' || MINI[m.k]) goals.push([m, '#ff6b57']); s.f.forEach((f, i) => { if (i !== me && ((MODES[s.mode].coop && f.dead > 0) || (f.big && f.dead <= 0))) goals.push([f, f.big ? '#ff8a5c' : '#a8ec86']); });
   if (p) for (const [o, c] of goals) {
     const x = (o.x - cam.x) * k, y = side ? (BACK + (o.y - TOP) * FLAT - 50 - cam.y) * k : (o.y - 20 - cam.y) * k, mx = w / 2 - 50, my = h / 2 - 70; if (Math.abs(x) < mx && Math.abs(y) < my) continue;

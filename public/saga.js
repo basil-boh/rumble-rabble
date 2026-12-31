@@ -1,4 +1,4 @@
-// How a quest plays out inside the shared simulation: stages, waves, the gate between them, and the monsters only found in story mode.
+// How a quest plays out inside the shared simulation: the places it goes through, the monsters that live there, the gate between them, and the monsters only found in story mode.
 import { W, H, HEALS, useMap, collide, walk, clear, wall, CELL, MAPS } from './map.js';
 import { DT, foes, damage, push, zone, shoot } from './sim.js';
 import { KINDS, spawn, pick, near } from './modes.js';
@@ -7,47 +7,76 @@ import { questOf, FOES } from './story.js';
 export const GATE = { x: W - 75, y: H / 2, r: 95 };
 const START = (i, n) => ({ x: 90 + ((i * 2) % 3) * 85, y: H / 2 + (i - (n - 1) / 2) * 75 });
 export const stageOf = (s) => questOf(s.story.id).stages[s.story.stage];
-const BOSS = { K: 'king', D: 'morrakh' }; // a boss comes alone, and the quest ends with it
+const BOSS = { K: 'king', D: 'morrakh' }; // a boss is alone, and the quest ends with it
 const wake = (p) => { p.dead = 0.01; p.saved = true; }; // the simulation gets them up where they are
 
-export function begin(s) {
-  s.t = 4; s.mdmg = s.story.hard ? 1.2 : 0.8; s.mhp = s.story.hard ? 1.3 : 1;
-  Object.assign(s.story, { stage: 0, wave: 0, open: false, hold: 0, rest: 1.2, lives: s.story.hard ? 1 : 2, angry: false }); s.map = stageOf(s).map;
+// Monsters stand in their own spot and come back a while after they are beaten. Most mind their own business until somebody hurts them; these go for anyone who comes this close.
+export const HOT = { wolf: 215, ogre: 190, sapper: 200 };
+const TOUGH = { ogre: 1.25, shaman: 1.6 }, ORDER = 'gawsho', LOSE = 720; // they fight one or two at a time, so each can take more. LOSE: how far you have to run to shake them off
+const boss = (s) => BOSS[stageOf(s).mobs];
+const FRESH = { stage: 0, open: false, hold: 0, beaten: 0, goal: 0, camps: [] };
+
+export function begin(s, rand) {
+  s.t = 4; s.mdmg = s.story.hard ? 1.35 : 0.95; s.mhp = s.story.hard ? 1.3 : 1;
+  Object.assign(s.story, FRESH, { rest: 1.2, lives: s.story.hard ? 1 : 2, angry: false }); s.map = stageOf(s).map; useMap(s.map);
   s.f.forEach((p, i) => { Object.assign(p, START(i, s.f.length)); p.max = p.base = Math.round(p.base * (p.vit ?? 1)); p.hp = p.max; if (p.perk) p.up = [...p.perk]; });
+  settle(s, rand);
 }
-function enter(s) {
+function enter(s, rand) {
   s.map = stageOf(s).map; useMap(s.map); s.heals = HEALS.map(() => 0); s.zones = []; s.shots = []; s.minions = [];
   s.f.forEach((p, i) => { Object.assign(p, START(i, s.f.length), { vx: 0, vy: 0, kx: 0, ky: 0, dash: 0, air: 0, hist: [] }); if (p.dead > 0) wake(p); else p.hp = Math.min(p.max, p.hp + p.max * 0.4); });
-  Object.assign(s.story, { wave: 0, open: false, hold: 0, rest: 1.6 }); s.ev.push({ t: 'stage', n: s.story.stage }, { t: 'line', n: 's' + s.story.stage });
+  Object.assign(s.story, FRESH, { stage: s.story.stage, rest: 1.6 }); s.ev.push({ t: 'stage', n: s.story.stage }, { t: 'line', n: 's' + s.story.stage }); settle(s, rand);
 }
-function wave(s, letters, rand) {
-  const n = s.f.length, total = BOSS[letters] ? 1 : Math.max(2, Math.round(letters.length * (0.75 + 0.45 * n)));
-  for (let i = 0; i < total; i++) {
-    const k = FOES[letters[i % letters.length]], q = { x: W * 0.62, y: H / 2 };
-    if (!BOSS[letters]) for (let tries = 0; tries < 25; tries++) { q.x = W * 0.36 + rand(s) * (W * 0.58); q.y = 390 + rand(s) * (H - 780); if (!wall(Math.floor(q.x / CELL), Math.floor(q.y / CELL)) && s.f.every((p) => near(p, q) > 380)) break; }
-    collide(q, 20); spawn(s, k, q.x, q.y, BOSS[letters] ? 0.42 + 0.58 * n : 1); if (k !== 'morrakh') s.ev.push({ t: 'raise', x: q.x, y: q.y, big: k === 'king' });
-  }
+// Everyone who lives here, spread out from the road to the gate, the calm ones first.
+function settle(s, rand) {
+  const st = s.story, n = s.f.length, mobs = stageOf(s).mobs; if (boss(s)) return;
+  st.goal = Math.round(mobs.length * (0.7 + 0.3 * n)); const total = Math.min(11, Math.round(mobs.length * (0.85 + 0.15 * n))), list = Array.from({ length: total }, (_, i) => mobs[i % mobs.length]).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+  st.camps = list.map((l) => ({ k: FOES[l], id: 0, back: 0 })); st.camps.forEach((c, i) => {
+    let best = null, bd = -1;
+    for (let t = 0; t < 40; t++) {
+      const q = { x: 540 + (i + 0.5 + (rand(s) - 0.5) * 1.6) / total * 1020, y: 415 + rand(s) * 370 }; if (wall(Math.floor(q.x / CELL), Math.floor(q.y / CELL)) || q.x > GATE.x - 170) continue; collide(q, 30);
+      const d = Math.min(400, ...st.camps.slice(0, i).map((o) => near(o, q)), ...HEALS.map((h) => near(h, q) * 1.6)); if (d > bd) { bd = d; best = q; }
+    }
+    Object.assign(c, best ?? { x: 900, y: H / 2 }); rise(s, c);
+  });
+}
+function rise(s, c) { spawn(s, c.k, c.x, c.y, TOUGH[c.k] ?? 1.8); const m = s.minions.at(-1); Object.assign(m, { home: { x: c.x, y: c.y }, foe: [], calm: 1.2, lost: 0, a: m.id % 2 ? Math.PI : 0 }); c.id = m.id; c.back = 0; }
+// Somebody hurt it, or came too close.
+export function anger(s, m, j) { if (m.foe.includes(j)) return; if (!m.foe.length) s.ev.push({ t: 'alert', x: m.x, y: m.y, id: m.id, k: m.k }); m.foe.push(j); m.lost = 0; }
+// At its own spot, until there is someone to fight. Returns false when there is.
+export function idle(s, m) {
+  if (m.calm > 0) m.calm -= DT; m.foe = m.foe.filter((j) => s.f[j]?.dead <= 0);
+  if (m.foe.length && (m.lost = m.foe.some((j) => near(s.f[j], m) < LOSE) ? 0 : m.lost + DT) > 2) m.foe = [];
+  if (!m.foe.length && HOT[m.k] && m.calm <= 0) { const j = s.f.findIndex((p) => p.dead <= 0 && p.veil <= 0 && p.inv <= 0 && near(p, m) < HOT[m.k] && clear(p, m)); if (j >= 0) anger(s, m, j); }
+  if (m.foe.length) return false;
+  if (near(m, m.home) > 14) { const go = walk(m, m.home), v = KINDS[m.k][1] * 1.3 * (m.slow > 0 ? 0.5 : 1); m.a = Math.atan2(go.y - m.y, go.x - m.x); m.x += Math.cos(m.a) * v * DT; m.y += Math.sin(m.a) * v * DT; }
+  else m.a = Math.floor(s.tick / 260 + m.id * 0.37) % 2 ? Math.PI : 0; // looks around now and then
+  m.hp = Math.min(m.max, m.hp + m.max * 0.25 * DT); return true;
 }
 // Runs every tick. Returns how the quest ended, or null.
 export function quest(s, rand) {
-  const st = s.story, q = questOf(st.id), stage = q.stages[st.stage];
-  if (s.tick && st.rest > 0 && !st.said) { st.said = true; s.ev.push({ t: 'line', n: 's0' }); }
-  if (s.f.every((p) => p.dead > 0)) {
-    if (st.lives <= 0) return { team: false };
-    st.lives--; s.f.forEach(wake); s.zones = s.zones.filter((z) => z.o !== -1); for (const m of s.minions) if (m.o === -1) { m.stun = 2; m.dash = 0; } s.ev.push({ t: 'second', n: st.lives }); return null;
+  const st = s.story, q = questOf(st.id), who = boss(s);
+  if (s.tick && !st.said) { st.said = true; s.ev.push({ t: 'line', n: 's0' }); }
+  if (who) {
+    if (s.f.every((p) => p.dead > 0)) { // only a boss can end a quest
+      if (st.lives <= 0) return { team: false };
+      st.lives--; s.f.forEach(wake); s.zones = s.zones.filter((z) => z.o !== -1); for (const m of s.minions) if (m.o === -1) { m.stun = 2; m.dash = 0; } s.ev.push({ t: 'second', n: st.lives }); return null;
+    }
+    if (st.rest > 0) { if ((st.rest -= DT) <= 0) { st.rest = 0; const x = { x: W * 0.62, y: H / 2 }; collide(x, 20); spawn(s, who, x.x, x.y, 0.42 + 0.58 * s.f.length); if (who === 'king') s.ev.push({ t: 'raise', x: x.x, y: x.y, big: true }); } return null; }
+    return s.minions.some((m) => m.k === who) ? null : { team: true };
   }
-  if (st.open) {
-    for (const p of s.f) if (p.dead <= 0) p.hp = Math.min(p.max, p.hp + p.max * 0.12 * DT);
-    const up = s.f.filter((p) => p.dead <= 0), there = up.filter((p) => near(p, GATE) < GATE.r).length; // everyone together goes at once; otherwise the rest get a few seconds
-    st.hold = there ? st.hold + (there === up.length ? DT * 5 : DT) : 0;
-    if (st.hold >= 5) { st.stage++; enter(s); }
-    return null;
+  st.rest = Math.max(0, st.rest - DT);
+  for (const p of s.f) if (p.dead <= 0 && p.hurt > 4) p.hp = Math.min(p.max, p.hp + p.max * 0.07 * DT); // catch your breath between fights
+  if (!s.guess) for (const c of st.camps) { // the server says who is beaten and who is back
+    if (c.back > 0) { if ((c.back -= DT) <= 0) { rise(s, c); s.ev.push({ t: 'pop', x: c.x, y: c.y }); } continue; }
+    const b = s.ev.find((e) => e.t === 'bones' && e.id === c.id); if (!b) continue;
+    c.back = 15 - s.f.length; st.beaten++; s.ev.push({ t: 'loot', x: b.x, y: b.y, k: c.k, rich: rand(s) < 0.1 });
+    if (!st.open && st.beaten >= st.goal) { st.open = true; s.f.forEach((p) => { if (p.dead > 0) wake(p); }); s.ev.push({ t: 'gate', last: st.stage === q.stages.length - 1 }); }
   }
-  if (st.rest > 0) { if ((st.rest -= DT) <= 0) { st.rest = 0; wave(s, stage.waves[st.wave++], rand); } return null; }
-  if (s.minions.some((m) => m.o === -1 && (!BOSS[stage.waves[0]] || m.k === BOSS[stage.waves[0]]))) return null;
-  if (st.wave < stage.waves.length) { st.rest = 1; return null; }
-  if (st.stage === q.stages.length - 1) return { team: true };
-  st.open = true; s.f.forEach((p) => { if (p.dead > 0) wake(p); }); s.ev.push({ t: 'gate' });
+  if (!st.open) return null;
+  const up = s.f.filter((p) => p.dead <= 0), there = up.filter((p) => near(p, GATE) < GATE.r).length; // everyone together goes at once; otherwise the rest get a few seconds
+  st.hold = there ? st.hold + (there === up.length ? DT * 5 : DT) : 0;
+  if (st.hold >= 5 && !s.guess) { if (st.stage === q.stages.length - 1) return { team: true }; st.stage++; enter(s, rand); }
   return null;
 }
 
@@ -64,6 +93,7 @@ export function shaman(s, m) {
 }
 // Grubnik. Everything he does is drawn on the ground first: a club slam, a bull rush, a leap, bombs, and a shout for help.
 export function king(s, m, rand) {
+  if (!m.up) { if (m.hp >= m.max && !s.f.some((p) => p.dead <= 0 && near(p, m) < 400)) { m.a = Math.PI; return; } m.up = true; m.cd = 1; s.ev.push({ t: 'roar', x: m.x, y: m.y }); } // he waits on his throne
   if (!s.story.angry && m.hp < m.max * 0.5) { s.story.angry = true; m.cd = 1.2; s.ev.push({ t: 'line', n: 'half' }, { t: 'roar', x: m.x, y: m.y }); for (let i = 0; i < 2 + s.f.length; i++) { const a = i * 1.3; const q = { x: m.x + Math.cos(a) * 150, y: m.y + Math.sin(a) * 150 }; collide(q, 18); spawn(s, i % 3 === 2 ? 'archer' : 'goblin', q.x, q.y); s.ev.push({ t: 'raise', x: q.x, y: q.y }); } }
   const angry = s.story.angry, t = pick(s, m, 2000);
   if (m.dash > 0) {
