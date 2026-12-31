@@ -2,7 +2,7 @@ import { UP, DOWN, LEFT, RIGHT, FIRE, Q, E, ULT, SK_W, GO, BITS, PREVIEW, MAX, C
 import { MODES, UPGRADES, PICKS, coop } from './modes.js';
 import { scene } from './scenes.js';
 import { MAPS, clear, walk as steer, collide } from './map.js';
-import { draw, portrait, say, sparks, kick, announce, effect, resetDraw, cam, mapPicture, toFloor, TEAM } from './draw.js';
+import { draw, portrait, say, wound, fell, fellHero, sparks, kick, announce, effect, resetDraw, cam, mapPicture, toFloor, TEAM } from './draw.js';
 import { play, fetchSong, setVolume, dip, heat } from './music.js';
 import { setup } from './account.js';
 import { flag } from './countries.js';
@@ -41,6 +41,7 @@ let want = load('want', 'any'); if (!Object.keys(MODES).includes(want)) want = '
 const setWant = (k) => { want = k; save('want', k); for (const b of $('want').children) b.setAttribute('aria-pressed', b.dataset.mode === k); };
 $('want').append(modeTile('any', 'Any mode', 'Fastest to find a match', () => setWant('any')), ...Object.entries(MODES).map(([k, m]) => modeTile(k, m.name, tagOf(k), () => setWant(k)))); setWant(want);
 scene($('gang'), 'gang', 1.2);
+const tall = () => !!S?.story; // story mode's painted effects take a little longer to play out
 function wholeBody(v, cls) { // head to toe, weapon included, as large as the card allows
   const big = document.createElement('canvas'); big.width = 700; big.height = 420; portrait(big, cls, 3, 0.85);
   const px = big.getContext('2d').getImageData(0, 0, 700, 420).data; let l = 700, r = 0, t = 420, b = 0;
@@ -228,6 +229,7 @@ function onLobby(l) {
   $('ltitle').textContent = l.open ? 'Online match' : 'Lobby code'; $('lcode').textContent = l.open ? 'Finding players' : l.code; $('lcode').className = l.open ? 'mode' : '';
   $('modebox').hidden = l.open; $('fill').parentElement.hidden = $('level').parentElement.hidden = l.open; $('start').textContent = l.open ? 'Start now with bots' : 'Start the fight';
   invite = `${local && l.lan ? l.lan : location.origin}/?lobby=${l.code}`; $('copy').hidden = l.open; $('invitetext').textContent = l.open ? `${l.members.length} of ${MAX} players here. ${l.members.filter((m) => m.signed).length > 1 ? 'This match counts for the leaderboard.' : 'Counts for the leaderboard once two are signed in.'}` : local ? 'Works for friends on your Wi-Fi' : '';
+  if (l.story && !$('classes').classList.contains('painted')) { $('classes').classList.add('painted'); [...$('classes').children].forEach((b, i) => { const v = document.createElement('canvas'); v.width = 320; v.height = 240; v.className = 'tall'; portrait(v, i, 1, 'body', undefined, 1, true); b.prepend(v); }); } // story mode's own champions, painted the first time they are needed
   [...$('classes').children].forEach((b, i) => {
     const by = l.members.findIndex((m) => m.cls === i), other = by >= 0 && by !== l.you; // taken fighters are greyed out and carry their player's name
     b.setAttribute('aria-pressed', i === mine); b.disabled = other; b.querySelector('.tag').textContent = by < 0 ? '' : other ? l.members[by].name : 'You'; b.title = other ? `${l.members[by].name} is playing ${CLASSES[i].name}` : '';
@@ -423,29 +425,29 @@ function onEvents(ev) {
     if (e.t === 'breath') { for (let d = 60; d < e.r; d += 22) sparks(e.x + Math.cos(e.a) * d + (Math.random() - 0.5) * d * 0.8, e.y + Math.sin(e.a) * d + (Math.random() - 0.5) * d * 0.8, 6, d % 3 ? '#ff9a2a' : '#ffe27a', 200, 14); noise(0.7, 0.8 * far, 900); kick(12 * far); }
     if (e.t === 'go') { announce('Fight!'); announceVoice('fight', 2); }
     if (e.t === 'gun') { sparks(e.x + Math.cos(e.a) * 56, e.y - 20 + Math.sin(e.a) * 56, 2, '#ffe27a', 90, 6); noise(0.07, 0.22 * far, 2200); if (mine) kick(2); }
-    if (e.t === 'thrust') { effect({ k: 'thrust', x: e.x, y: e.y, a: e.a, r: e.r, life: 0.18 }); noise(0.09, 0.2 * far, 4600); }
-    if (e.t === 'gust') { effect({ k: 'gust', x: e.x, y: e.y, a: e.a, life: 0.4 }); noise(0.45, 0.4 * far, 1300); kick(6 * far); }
-    if (e.t === 'land') { effect({ k: 'boom', x: e.x, y: e.y, r: e.r * 0.8, life: 0.35 }); effect({ k: 'ring', x: e.x, y: e.y + 15, r: e.r, color: '#bfe6ff', life: 0.45 }); sparks(e.x, e.y, e.r / 6, '#f7fbff', 320, 8); noise(0.35, 0.6 * far, 500); kick(e.r / 11 * far); }
-    if (e.t === 'spike') { effect({ k: 'spike', x: e.x, y: e.y, life: 0.6 }); sparks(e.x, e.y, 6, '#a39a86', 200, 7); noise(0.14, 0.4 * far, 500); kick(4 * far); }
-    if (e.t === 'quake') { effect({ k: 'ring', x: e.x, y: e.y + 15, r: e.r, color: '#ffb35c', life: 0.4 }); for (let n = 0; n < 18; n++) sparks(e.x + Math.cos(n * 0.35) * e.r * 0.85, e.y + Math.sin(n * 0.35) * e.r * 0.85, 2, '#a39a86', 160, 9, 60); noise(0.6, 0.7 * far, 260); tone(70, 28, 0.6, 'sine', 0.4 * far); kick(18 * far); }
+    if (e.t === 'thrust') { effect({ k: 'thrust', cls: S.f[e.i]?.cls, x: e.x, y: e.y, a: e.a, r: e.r, life: tall() ? 0.18 : 0.26 }); noise(0.09, 0.2 * far, 4600); }
+    if (e.t === 'gust') { effect({ k: 'gust', x: e.x, y: e.y, a: e.a, life: tall() ? 0.4 : 0.55 }); noise(0.45, 0.4 * far, 1300); kick(6 * far); }
+    if (e.t === 'land') { effect({ k: 'boom', kind: tall() ? undefined : 'land', x: e.x, y: e.y, r: e.r * 0.8, life: tall() ? 0.35 : 0.6 }); effect({ k: 'ring', x: e.x, y: e.y + 15, r: e.r, color: '#bfe6ff', life: 0.45 }); sparks(e.x, e.y, e.r / 6, '#f7fbff', 320, 8); noise(0.35, 0.6 * far, 500); kick(e.r / 11 * far); }
+    if (e.t === 'spike') { effect({ k: 'spike', x: e.x, y: e.y, life: tall() ? 0.95 : 0.8 }); sparks(e.x, e.y, 6, '#a39a86', 200, 7); noise(0.14, 0.4 * far, 500); kick(4 * far); }
+    if (e.t === 'quake') { effect({ k: 'quake', x: e.x, y: e.y + 15, r: e.r, color: '#ffb35c', life: tall() ? 1 : 0.75 }); for (let n = 0; n < 18; n++) sparks(e.x + Math.cos(n * 0.35) * e.r * 0.85, e.y + Math.sin(n * 0.35) * e.r * 0.85, 2, '#a39a86', 160, 9, 60); noise(0.6, 0.7 * far, 260); tone(70, 28, 0.6, 'sine', 0.4 * far); kick(18 * far); }
     if (e.t === 'roots') { effect({ k: 'roots', x: e.x, y: e.y, r: e.r, life: 1.1 }); sparks(e.x, e.y, 16, '#7fb84a', 220, 7); noise(0.25, 0.4 * far, 900); }
-    if (e.t === 'stop') { effect({ k: 'ring', x: e.x, y: e.y + 15, r: e.r, color: '#e8d29a', life: 0.6 }); effect({ k: 'ring', x: e.x, y: e.y + 15, r: e.r * 0.7, color: '#aab8ff', life: 0.8 }); say('TIME STOP', e.x, e.y - 60, '#e8d29a', 28); tone(900, 120, 0.7, 'sine', 0.25 * far); }
+    if (e.t === 'stop') { effect({ k: 'stop', x: e.x, y: e.y + 15, r: e.r, color: '#e8d29a', life: tall() ? 1.1 : 0.7 }); say('TIME STOP', e.x, e.y - 60, '#e8d29a', 28); tone(900, 120, 0.7, 'sine', 0.25 * far); }
     if (e.t === 'rewind') { effect({ k: 'rewind', x: e.x, y: e.y, tx: e.tx, ty: e.ty, life: 0.5 }); tone(200, 1200, 0.35, 'sine', 0.18 * far); }
     if (e.t === 'pop') { effect({ k: 'jackpop', x: e.x, y: e.y, life: 0.9 }); for (const c of ['#f2578c', '#ffd35c', '#28b0a8']) sparks(e.x, e.y - 40, 9, c, 300, 6, 60); say('Boo!', e.x, e.y - 60, '#ffd35c', 26); tone(300, 1300, 0.18, 'square', 0.1 * far); }
     if (e.t === 'grow') { sparks(e.x, e.y - 15, 20, '#a8ec86', 170, 7, 90); effect({ k: 'ring', x: e.x, y: e.y, r: 55, color: '#a8ec86', life: 0.4 }); tone(420, 760, 0.3, 'triangle', 0.13 * far); }
     if (e.t === 'bear') { sparks(e.x, e.y - 25, 40, '#7fb84a', 330, 9); effect({ k: 'ring', x: e.x, y: e.y, r: 125, color: '#c8f58a', life: 0.45 }); tone(140, 55, 0.7, 'sawtooth', 0.22 * far); noise(0.5, 0.35 * far, 500); kick(10 * far); }
-    if (e.t === 'punch') { const a = e.a + (Math.random() - 0.5) * 0.9; effect({ k: 'thrust', x: e.x, y: e.y, a, r: 105, life: 0.13 }); sparks(e.x + Math.cos(a) * 110, e.y - 20 + Math.sin(a) * 110, 3, '#ffd35c', 180, 6); noise(0.05, 0.25 * far, 1800); }
+    if (e.t === 'punch') { const a = e.a + (Math.random() - 0.5) * 0.9; effect({ k: 'thrust', cls: 14, x: e.x, y: e.y, a, r: 105, life: tall() ? 0.13 : 0.2 }); sparks(e.x + Math.cos(a) * 110, e.y - 20 + Math.sin(a) * 110, 3, '#ffd35c', 180, 6); noise(0.05, 0.25 * far, 1800); }
     if (e.t === 'zap') { effect({ k: 'zap', x: e.x, y: e.y, pts: e.pts, life: 0.22 }); const [x, y] = e.pts.at(-1); sparks(x, y, 7, '#bff4ff', 240, 5); if (e.r) { effect({ k: 'ring', x, y: y + 15, r: e.r, color: '#8fe9ff', life: 0.35 }); kick(10 * far); } noise(0.12, 0.28 * far, 6000); tone(1800, 160, 0.13, 'sawtooth', 0.07 * far); }
     if (e.t === 'build') { sparks(e.x, e.y - 12, 16, '#ffd35c', 200, 5, 60); effect({ k: 'ring', x: e.x, y: e.y, r: e.big ? 90 : 45, color: '#ffc93c', life: 0.35 }); noise(0.1, 0.4 * far, 2600); tone(420, 640, 0.12, 'square', 0.07 * far); }
     if (e.t === 'magnet') { effect({ k: 'ring', x: e.x, y: e.y + 15, r: e.r, color: '#d9a6ff', life: 0.35 }); sparks(e.x, e.y, 20, '#d9a6ff', 260, 6); tone(90, 380, 0.3, 'sawtooth', 0.12 * far); kick(7 * far); }
-    if (e.t === 'hooked') { sparks(e.x, e.y - 20, 10, '#dbe5e8', 260); say('Hooked!', e.x, e.y - 10, '#ffe27a', 20); noise(0.1, 0.5 * far, 3000); }
+    if (e.t === 'hooked') { if (!tall()) { const near = (ok) => S.f.map((f, i) => [f.dead <= 0 && ok(f, i) ? Math.hypot(f.x - e.x, f.y - e.y) : 1e9, i]).sort((a, b) => a[0] - b[0])[0]; const by = near((f) => f.cls === 10), to = near((f, i) => i !== by[1]); effect({ k: 'hooked', x: e.x, y: e.y, by: by[1], to: to[0] < 60 ? to[1] : -1, life: 0.55 }); } sparks(e.x, e.y - 20, 10, '#dbe5e8', 260); say('Hooked!', e.x, e.y - 10, '#ffe27a', 20); noise(0.1, 0.5 * far, 3000); }
     if (e.t === 'melt') { sparks(e.x, e.y - 15, 26, '#a3152f', 240, 8); tone(300, 80, 0.3, 'sine', 0.16 * far); }
     if (e.t === 'drain') sparks(e.x + (e.tx - e.x) * 0.3, e.y - 20 + (e.ty - e.y) * 0.3, 3, '#e0304f', 130, 6);
-    if (e.t === 'slash') { effect({ k: 'slash', x: e.x, y: e.y, a: e.a, r: e.r * 0.84, big: e.big, flip: S.f[e.i].combo % 2, life: 0.22 }); noise(0.12, 0.2 * far, 4200); }
-    if (e.t === 'cut') { effect({ k: 'cut', x: e.x, y: e.y, a: e.a, life: 0.25 }); sparks(e.x, e.y - 20, 8, '#ffffff', 300); noise(0.14, 0.35 * far, 5200); }
-    if (e.t === 'spin') { effect({ k: 'spin', x: e.x, y: e.y, r: e.r, life: 0.35 }); noise(0.25, 0.35 * far, 3800); }
+    if (e.t === 'slash') { effect({ k: 'slash', cls: S.f[e.i].form > 0 ? 12 : S.f[e.i].cls, x: e.x, y: e.y, a: e.a, r: e.r * 0.84, big: e.big, flip: S.f[e.i].combo % 2, life: tall() ? 0.32 : 0.28 }); noise(0.12, 0.2 * far, 4200); }
+    if (e.t === 'cut') { effect({ k: 'cut', big: e.big, cls: S.f[e.i]?.cls ?? S.f.find((f) => f.dead <= 0 && ([1, 7].includes(f.cls) || f.dash > 0) && Math.hypot(f.x - e.x, f.y - e.y) < 190)?.cls, x: e.x, y: e.y, a: e.a, life: tall() ? 0.25 : 0.32 }); sparks(e.x, e.y - 20, 8, '#ffffff', 300); noise(0.14, 0.35 * far, 5200); }
+    if (e.t === 'spin') { effect({ k: 'spin', cls: S.f[e.i]?.cls, x: e.x, y: e.y, r: e.r, life: tall() ? 0.35 : 0.45 }); noise(0.25, 0.35 * far, 3800); }
     if (e.t === 'bow') { noise(0.06, 0.2 * far, 3000); tone(240, 420, 0.07, 'triangle', 0.09 * far); }
-    if (e.t === 'nova') { effect({ k: 'ring', x: e.x, y: e.y + 15, r: e.r, color: '#bff0ff', life: 0.4 }); sparks(e.x, e.y, 40, '#d5f7ff', 420, 8); tone(1400, 500, 0.35, 'triangle', 0.14 * far); }
+    if (e.t === 'nova') { effect({ k: 'nova', x: e.x, y: e.y + 15, r: e.r, color: '#bff0ff', life: tall() ? 0.8 : 0.7 }); sparks(e.x, e.y, 40, '#d5f7ff', 420, 8); tone(1400, 500, 0.35, 'triangle', 0.14 * far); }
     if (e.t === 'snap') { sparks(e.x, e.y, 14, '#dbe5e8', 260); say('Snap', e.x, e.y, '#fff', 20); noise(0.09, 0.6 * far, 3500); }
     if (e.t === 'holy') { effect({ k: 'holy', x: e.x, y: e.y, r: e.r, life: 0.55 }); kick(14 * far); tone(330, 660, 0.6, 'triangle', 0.2 * far); noise(0.4, 0.4 * far, 900); }
     if (e.t === 'rocket') { noise(0.35, 0.35 * far, 900); if (mine) kick(7); }
@@ -458,15 +460,15 @@ function onEvents(ev) {
     if (e.t === 'raise') { effect({ k: 'ring', x: e.x, y: e.y, r: e.big ? 110 : 45, color: '#5fe3a1', life: 0.4 }); sparks(e.x, e.y, e.big ? 30 : 8, '#5fe3a1', 160, 7, 80); tone(90, e.big ? 45 : 180, e.big ? 0.8 : 0.25, 'sawtooth', 0.1 * far); }
     if (e.t === 'bones' && e.k === 'morrakh') { tone(120, 24, 2.2, 'sawtooth', 0.3); noise(1.6, 0.6, 300); setTimeout(() => { kick(34); noise(0.9, 0.9, 220); tone(60, 22, 0.9, 'sine', 0.5); sparks(1200, 700, 60, '#a39a86', 260, 12, 80); }, 750); for (let i = 0; i < 40; i++) sparks(1100 + Math.random() * 300, 450 + Math.random() * 350, 2, i % 2 ? '#ffd35c' : '#ff9a4a', 300, 9, 90); }
     else if (e.t === 'bones') sparks(e.x, e.y - 15, e.big ? 30 : 8, '#efe9d8', 230, 6);
-    if (e.t === 'stomp') { effect({ k: 'boom', x: e.x, y: e.y, r: 45, life: 0.25 }); noise(0.3, 0.5 * far, 300); kick(9 * far); }
+    if (e.t === 'stomp') { effect({ k: 'boom', kind: 'stone', x: e.x, y: e.y, r: 45, life: tall() ? 0.6 : 0.5 }); noise(0.3, 0.5 * far, 300); kick(9 * far); }
     if (e.t === 'puff') sparks(e.x, e.y - 20, 4, e.k === 'soul' ? '#5fe3a1' : '#ffe27a', 150, 4);
-    if (e.t === 'boom') { effect({ k: 'boom', x: e.x, y: e.y, r: e.r, life: 0.4 }); sparks(e.x, e.y, e.r / 5, '#ff9a2a', e.r * 4, 9); sparks(e.x, e.y, e.r / 9, '#59504c', e.r * 2, 14); noise(0.5, 0.75 * far, 600); tone(110, 35, 0.4, 'sine', 0.35 * far); kick((e.r / 9) * far); }
+    if (e.t === 'boom') { effect({ k: 'boom', kind: e.k, x: e.x, y: e.y, r: e.r, life: tall() ? 0.65 : 0.6 }); sparks(e.x, e.y, e.r / (tall() ? 5 : 12), '#ff9a2a', e.r * 4, tall() ? 9 : 6);  noise(0.5, 0.75 * far, 600); tone(110, 35, 0.4, 'sine', 0.35 * far); kick((e.r / 9) * far); }
     if (e.t === 'heal') { sparks(e.x, e.y - 20, 14, '#8fd16a', 150, 6, 90); if (mine) { say('+50', e.x, e.y, '#a8ec86', 26); tone(500, 1000, 0.2, 'triangle', 0.15); } }
     if (e.t === 'warp') { for (const [x, y] of [[e.x, e.y], [e.tx, e.ty]]) { effect({ k: 'ring', x, y, r: 75, color: '#8dffcf', life: 0.45 }); sparks(x, y - 20, 18, '#8dffcf', 220, 6, 60); } tone(300, 900, 0.25, 'sine', 0.16 * far); tone(900, 250, 0.3, 'triangle', 0.08 * far); }
     if (e.t === 'spawn') effect({ k: 'ring', x: e.x, y: e.y, r: 80, color: TEAM[e.i], life: 0.5 });
     if (e.t === 'ult') { effect({ k: 'ring', x: e.x, y: e.y, r: 170, color: '#f0b23c', life: 0.5 }); say(CLASSES[S.f[e.i].cls].skills[4][0].toUpperCase(), e.x, e.y - 40, '#ffd35c', 24); tone(150, 600, 0.5, 'sawtooth', 0.1 * far); }
     if (e.t === 'hit') {
-      if (mine) { say(String(Math.max(1, Math.round(e.n * grown()))), e.x, e.y, '#fff3c4', 15 + Math.min(16, e.n * 0.4)); if (performance.now() - lastBeep > 60) { lastBeep = performance.now(); tone(880, 700, 0.05, 'square', 0.035); } }
+      if (mine) { wound(e.j >= 0 ? { ...e, id: `p${e.j}` } : e, e.n * grown()); if (performance.now() - lastBeep > 60) { lastBeep = performance.now(); tone(880, 700, 0.05, 'square', 0.035); } }
       if (e.n > 10) sparks(e.x, e.y - 22, 5, '#e0584a', 210); if (on) kick(Math.min(14, e.n * 0.5));
     }
     if (e.t === 'kill') {
@@ -483,7 +485,8 @@ function onState(m) {
   const old = S?.f.map((f, i) => ({ x: f.x + off[i].x, y: f.y + off[i].y })), ev = m.s.ev;
   if (!S) { show(''); $('hud').hidden = false; $('hud').className = (touch ? 'touch ' : '') + (m.s.story ? 'quest' : ''); $('stick').hidden = !touch || m.you < 0; $('bar').hidden = m.you < 0; $('feed').replaceChildren(); $('slain').replaceChildren(); $('sidelog').replaceChildren(); squadKey = ''; dest = null; casting = 0; pulse.clear(); }
   const before = S?.phase === 'fight' ? S.t : 0;
-  const first = !S; S = m.s; me = m.you; if (first) placeSide(); song(); heat(S.t <= 60 && S.phase === 'fight'); if (before > 60 && S.t <= 60 && S.phase === 'fight') announceVoice('minute', 1);
+  if (S) for (const e of ev) if (e.t === 'bones' && e.id !== undefined) { const o = S.minions.find((q) => q.id === e.id); if (o && !['dragon', 'morrakh', 'egg'].includes(o.k) && !ev.some((b) => b.t === 'boom' && Math.hypot(b.x - e.x, b.y - e.y) < 2)) fell({ ...o, x: e.x, y: e.y }); } else if (e.t === 'kill' && S.f[e.j] && !coop(S)) fellHero({ ...S.f[e.j], x: e.x, y: e.y }, e.j, S.f[e.i]);
+  const first = !S; S = m.s; S.guess = true; me = m.you; if (first) placeSide(); song(); heat(S.t <= 60 && S.phase === 'fight'); if (before > 60 && S.t <= 60 && S.phase === 'fight') announceVoice('minute', 1);
   if (S.crystal && S.crystal.hurt < 0.3 && S.crystal.hp < S.crystal.max * 0.5 && performance.now() - warned > 20000) { warned = performance.now(); announceVoice('danger', 3); }
   pending = pending.filter((i) => i.seq > m.ack).slice(-40);
   for (const { b, a, d, g } of pending) { if (S.f[me]) S.f[me].in = { b, a, d, g }; step(S); }
@@ -522,7 +525,8 @@ function hud() {
   const q = S.story && questOf(S.story.id), st = S.story; $('clock').classList.toggle('words', !!q);
   $('clock').textContent = q ? `Stage ${st.stage + 1} of ${q.stages.length}, ${st.lives ? plural(st.lives, 'second chance') : 'last chance'}` : S.mode !== 'crystal' ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : S.phase === 'fight' && S.rest > 0 ? `Wave ${S.wave + 1} in ${Math.ceil(S.rest)}` : `Wave ${Math.max(1, S.wave)} of ${WAVES.length}`;
   const boss = S.minions.find((m) => m.k === 'dragon' || m.k === 'king' || m.k === 'morrakh' || MINI[m.k]), bar = boss ? [boss.hp / boss.max, MINI[boss.k] ? MINI[boss.k] : boss.k === 'king' ? 'Grubnik, the Goblin King' : boss.k === 'morrakh' ? ['Morrakh, the dragon below', 'Morrakh, awake and angry', 'Morrakh, burning'][(boss.phase ?? 1) - 1] : ['Dragon', 'Dragon, in the air', 'Dragon, enraged'][(S.raid?.phase ?? 1) - 1]] : S.crystal ? [S.crystal.hp / S.crystal.max, `Crystal ${Math.ceil(S.crystal.hp)}`] : null;
-  $('goal').hidden = !bar; if (bar) { $('goal').className = boss ? 'boss' : ''; $('goal').firstChild.style.transform = `scaleX(${Math.max(0, bar[0])})`; $('goal').lastChild.textContent = bar[1] + (boss && S.crystal ? ` (crystal ${Math.ceil(S.crystal.hp)})` : ''); }
+  $('goal').hidden = !bar; if (bar) { $('goal').className = boss ? 'boss' : ''; const [lag, now, cuts, num, name] = $('goal').children; for (const u of [lag, now]) u.style.transform = `scaleX(${Math.max(0, bar[0])})`; name.textContent = bar[1] + (boss && S.crystal ? ` (crystal ${Math.ceil(S.crystal.hp)})` : '');
+    num.textContent = boss ? `${Math.ceil(Math.max(0, boss.hp) * grown()).toLocaleString('en')} / ${Math.ceil(boss.max * grown()).toLocaleString('en')}` : ''; const at = !boss ? '' : boss.k === 'morrakh' ? '34 67' : boss.k === 'king' ? '50' : ''; if (cuts.dataset.at !== at) { cuts.dataset.at = at; cuts.replaceChildren(...at.split(' ').filter(Boolean).map((v) => { const c = el('s', ''); c.style.left = v + '%'; return c; })); } } // the notches are where the fight changes
   const key = me + S.mode + S.f.map((f) => f.name + f.score + '/' + (S.mode === 'boss' ? Math.round(f.dealt / 50) : '') + '/' + f.deaths + '/' + f.souls + f.big).join();
   if (S.story) squad(); else if (key !== scoreKey || !$('scores').children.length) {
     scoreKey = key;

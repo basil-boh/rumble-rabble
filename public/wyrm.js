@@ -84,7 +84,9 @@ const MAKE = {
   leg: () => piece(980, 340, 260, 400, () => { limb([[1200, 372, 24], [1176, 410, 86], [1146, 470, 96], [1090, 550, 68], [1066, 610, 46], [1046, 668, 36]], { n: 40, turn: true, flip: true, rim: '#ff9a4a90' }); foot(1040, 690, 1.15); }),
   headFar: () => piece(-240, -190, 500, 380, headFar), jaw: () => piece(-240, -80, 340, 200, headJaw), headTop: () => piece(-240, -190, 500, 380, () => headTop(0)), shut: () => piece(-240, -190, 500, 380, () => headTop(1)),
 };
-const made = {}, get = (k) => (made[k] ??= MAKE[k]()), put = (c, k) => { const p = get(k); c.drawImage(p.c, p.x, p.y, p.w, p.h); };
+const made = {}, get = (k) => (made[k] ??= MAKE[k]()), put = (c, k) => { const p = get(k); c.drawImage(p.c, p.x, p.y, p.w, p.h); if (sore > 0) { c.save(); c.globalAlpha *= sore; c.drawImage(redOf(p), p.x, p.y, p.w, p.h); c.restore(); } };
+let sore = 0; // how red she glows from the last blow
+const redOf = (p) => { if (p.red) return p.red; const r = p.red = document.createElement('canvas'); r.width = Math.ceil(p.c.width / 3); r.height = Math.ceil(p.c.height / 3); const q = r.getContext('2d'); q.drawImage(p.c, 0, 0, r.width, r.height); q.globalCompositeOperation = 'source-atop'; q.fillStyle = '#ff1e14'; q.fillRect(0, 0, r.width, r.height); return r; };
 export function ready(ms = 8) { const t = performance.now(); for (const k in MAKE) if (!made[k]) { get(k); if (performance.now() - t > ms) return false; } return true; } // painted a piece at a time while you fight your way down
 
 // Rolling fire along one line: a dark red edge, an orange body and a white heart.
@@ -122,20 +124,20 @@ function think(m, s, time) {
 }
 // Draws her into the floor's own space, where everything standing is sorted by depth. m is missing while she sleeps, and once she is beaten.
 const space = (c, fn) => { c.save(); c.scale(1, 1 / FLAT); c.translate(AT.x, AT.y - (BACK - TOP * FLAT)); fn(); c.restore(); };
-export function drawMorrakh(c, m, s, time, calm) { think(m, s, time); space(c, () => figure(c, m, time, calm)); }
+export function drawMorrakh(c, m, s, time, calm) { think(m, s, time); sore = m ? Math.max(0, 1 - (time - sting) / 0.24) * 0.5 : 0; space(c, () => figure(c, m, time, calm)); sore = 0; }
 function figure(c, m, time, calm) {
   const beat = Math.sin(time * (me.flap > 2.4 ? 9 : 2.1)) * 0.035 * me.flap * (calm ? 0.4 : 1), sleepy = !m, breath = Math.sin(time * (sleepy ? 0.9 : 1.4));
   const turn = (k, x, y, a, sy) => { c.save(); c.translate(x, y); c.rotate(a); c.scale(1, sy); c.translate(-x, -y); put(c, k); c.restore(); }, low = sleepy ? Math.min(1, Math.max(0, me.dy / 300)) : 0;
   turn('far', 1010, 330, beat - low * 0.3, 1 + beat * 0.8 - low * 0.25); put(c, 'back'); turn('near', 1120, 400, -beat + low * 0.15, 1 + beat * 0.8 - low * 0.2);
   c.save(); c.translate(1280, 600); c.scale(1, 1 + breath * 0.006); c.translate(-1280, -600); put(c, 'body'); c.restore();
   const l = curve(me.dx, me.dy + (sleepy ? breath * 4 : 0)), N = get('neck'), k = N.c.width / N.w, step = LONG / CUTS, spot = (d) => { let i = 1; while (i < M && l[i].d < d) i++; const a = l[i - 1], b = l[i], u = Math.min(1, (d - a.d) / (b.d - a.d || 1)); return [a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u]; }, stretch = l[M].d / LONG;
-  for (let i = 0; i < CUTS; i++) { const d = i * step, [x, y] = spot(d * stretch), [x1, y1] = spot(Math.min(LONG, d + step) * stretch), [x0, y0] = spot(Math.max(0, d - step) * stretch), n = Math.hypot(x1 - x0, y1 - y0) || 1, tx = (x1 - x0) / n, ty = (y1 - y0) / n, wide = Math.min(step + 11, LONG - d + 4), src = Math.max(4, d); c.save(); c.transform(tx, ty, ty, -tx, x, y); c.scale(stretch, 1); c.drawImage(N.c, (src - N.x) * k, 0, wide * k, N.c.height, 0, -HIGH, wide, HIGH * 2); c.restore(); }
+  for (let i = 0; i < CUTS; i++) { const d = i * step, [x, y] = spot(d * stretch), [x1, y1] = spot(Math.min(LONG, d + step) * stretch), [x0, y0] = spot(Math.max(0, d - step) * stretch), n = Math.hypot(x1 - x0, y1 - y0) || 1, tx = (x1 - x0) / n, ty = (y1 - y0) / n, wide = Math.min(step + 11, LONG - d + 4), src = Math.max(4, d); c.save(); c.transform(tx, ty, ty, -tx, x, y); c.scale(stretch, 1); c.drawImage(N.c, (src - N.x) * k, 0, wide * k, N.c.height, 0, -HIGH, wide, HIGH * 2); if (sore > 0) { const R = redOf(N), z = R.width / N.c.width; c.globalAlpha *= sore; c.drawImage(R, (src - N.x) * k * z, 0, wide * k * z, R.height, 0, -HIGH, wide, HIGH * 2); } c.restore(); }
   c.save(); c.translate(0, -me.stamp * 46); turn('leg', 1180, 400, me.stamp * 0.16, 1); c.restore();
   const j = 0.02 + me.jaw * 0.42 + (me.jaw > 0.8 ? Math.sin(time * 34) * 0.012 : 0), a = -0.32 + me.tilt, hx = 712 + me.dx, hy = 252 + me.dy + (sleepy ? breath * 4 : 0), on = blow && time < blow.until;
   c.save(); c.translate(hx, hy); c.rotate(a); c.scale(1.03, 1.03); put(c, 'headFar'); if (me.heat > 0.05) shine(c, -40, 26, 60 + me.heat * 90, '#ff8a1c', me.heat);
   if (on) { const lanes = blow.all ? LANES : blow.lanes; for (const y of lanes) { const px = blow.all ? 200 : 330, py = floorAt(y) - 10, q = local(px, py, hx, hy, a), n = Math.hypot(q[0] + 30, q[1] - 30); fire(c, -30, 30, Math.atan2(q[1] - 30, q[0] + 30), n * 1.12, 13, 82, Math.min(1, (blow.until - time) * 5), time, lanes.length > 1 ? 0.7 : 1.1); } }
   c.save(); c.translate(18, 30); c.rotate(-j); put(c, 'jaw'); c.restore(); put(c, sleepy && me.dy > 150 ? 'shut' : 'headTop');
-  if (m) { shine(c, -20, -26, 30 + Math.sin(time * 3) * 3 + me.heat * 16, '#ffb52e', 0.55); shine(c, -14, -80, 46, '#ffd23a', 0.3 + Math.sin(time * 2) * 0.08); if (time - sting < 0.14) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.4 * (1 - (time - sting) / 0.14); put(c, 'headTop'); } }
+  if (m) { shine(c, -20, -26, 30 + Math.sin(time * 3) * 3 + me.heat * 16, '#ffb52e', 0.55); shine(c, -14, -80, 46, '#ffd23a', 0.3 + Math.sin(time * 2) * 0.08); }
   c.restore();
   if (m?.dizzy > 0) for (let i = 0; i < 5; i++) { const q = time * 4 + i * 1.257; c.beginPath(); c.arc(hx + 30 + Math.cos(q) * 90, hy - 150 + Math.sin(q) * 18, 7, 0, T); c.fillStyle = '#ffe27a'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke(); }
 }

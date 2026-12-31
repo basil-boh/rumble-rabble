@@ -110,7 +110,7 @@ export function monster(s, m, rand) {
   }
   if (m.k === 'sapper') {
     const t = pick(s, m, 90);
-    if (t && near(m, t) < KINDS.sapper[2] + t.r) { m.hp = 0; boom(s, m.x, m.y, 95, t.key === 'c' ? 45 : 26, -1, 'rocket', 420); return true; }
+    if (t && near(m, t) < KINDS.sapper[2] + t.r) { if (s.guess) return true; m.hp = 0; boom(s, m.x, m.y, 95, t.key === 'c' ? 45 : 26, -1, 'rocket', 420); return true; }
   }
   return false;
 }

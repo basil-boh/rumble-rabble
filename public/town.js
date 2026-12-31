@@ -2,7 +2,7 @@
 import { CLASSES } from './sim.js';
 import { W } from './map.js';
 import { drawHero } from './heroes.js';
-import { topOf } from './heromoves.js';
+import { topOf, bodyOf } from './heromoves.js';
 import { floorY, depth, townThings } from './world.js';
 import { townView, toFloor, portrait } from './draw.js';
 import { CAST, QUESTS, levelOf } from './story.js';
@@ -88,11 +88,11 @@ function balloon(g, px, py, text) {
   g.beginPath(); g.roundRect(X, Y, w, h, 9); g.moveTo(px - 8, Y + h - 1); g.lineTo(px + 1, Y + h + 13); g.lineTo(px + 10, Y + h - 1); g.lineJoin = 'round'; g.strokeStyle = INK; g.lineWidth = 6; g.stroke(); g.fillStyle = '#fffaf0'; g.fill(); g.fillStyle = INK; g.textAlign = 'left'; rows.forEach((r, i) => g.fillText(r, X + 12, Y + 25 + i * 23));
 }
 let half = 640;
-const tallOf = (cls) => topOf(cls) * CLASSES[cls].size ** 2 + 26;
+const grow = (cls) => (cls === 17 ? 1.45 : 1.06), tallOf = (cls) => topOf(cls) * bodyOf(cls) * grow(cls) + 26; // a little larger in town than in a fight
 function person(g, text, p, time, top) {
   const px = p.x, py = floorY(p.y), k = depth(p.y) * 1.08; g.save(); g.translate(px, py); g.scale(k, k); g.fillStyle = '#0003'; g.beginPath(); g.ellipse(0, 1, 26, 8, 0, 0, 7); g.fill();
   if (p === me) { g.strokeStyle = '#ffffffb0'; g.lineWidth = 3; g.beginPath(); g.ellipse(0, 1, 29, 10, 0, 0, 7); g.stroke(); }
-  const s = CLASSES[p.cls].size; g.save(); g.scale(s, s); drawHero(g, { cls: p.cls, in: { a: p.left ? Math.PI - 0.06 : 0.06 }, vx: p.vx, vy: p.vy, swing: 0, guard: 0, combo: 0, cd: [0, 0, 0, 0, 0], stun: 0, gear: p.gear, who: 'p' + (p.npc ? p.name : p === me ? 'me' : p.id) }, time); g.restore(); g.restore();
+  const s = grow(p.cls); g.save(); g.scale(s, s); drawHero(g, { cls: p.cls, in: { a: p.left ? Math.PI - 0.06 : 0.06 }, vx: p.vx, vy: p.vy, swing: 0, guard: 0, combo: 0, cd: [0, 0, 0, 0, 0], stun: 0, gear: p.gear, who: 'p' + (p.npc ? p.name : p === me ? 'me' : p.id) }, time); g.restore(); g.restore();
   top.push(() => { const y = py - (tallOf(p.cls) + (p.gear?.[2] >= 0 ? 12 : 0)) * k; if (p.npc) { text(p.name, px, y, 18, '#ffd35c'); if (p.name === 'Bram' && hero().cleared.length < QUESTS.length && !near?.npc) { const b = calm ? 0 : Math.sin(time * 4) * 4; text('!', px, y - 24 + b, 46, '#ffd35c', 900); } }
     else { text(p.name, px, y, 16, p === me ? '#a8dcff' : '#ffffff', 700); text(`Lv ${p.lv ?? 1}`, px, y + 14, 12, '#ffe3a0', 700); }
     const say = bubbles.get(p.npc ? p.name : p.id); if (say) { if (performance.now() > say.until) bubbles.delete(p.npc ? p.name : p.id); else balloon(g, px, y - 14, say.text); } });

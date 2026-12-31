@@ -5,6 +5,9 @@ const TAU = Math.PI * 2, U = 0.385, STEPS = 8, RESTS = 8, WHEN = [0.03, 0.08, 0.
 // how tall each stands in the painting, hat and all but not staffs
 const TOP = [292, 292, 312, 300, 372, 292, 296, 268, 300, 350, 318, 296, 306, 330, 292, 316, 316, 250], LEG = 146;
 export const topOf = (cls) => TOP[cls] * U;
+// In story mode everyone stands eye to eye with the Valkyrie, and only the Golem towers. The Assassin crouches, so stays a touch lower. Just the picture: what can be hit is still CLASSES[].size.
+const BODY = [1.13, 1.13, 1.09, 1.13, 1.08, 1.13, 1.13, 1.12, 1.13, 1.13, 1.12, 1.13, 1.16, 1.11, 1.13, 1.13, 1.06, 1.45];
+export const bodyOf = (cls) => BODY[cls];
 // Where the middle of each face is in the painting, and how a picture frames it: size, then where the feet go.
 const FACE = [[8, -262], [4, -258], [0, -262], [6, -262], [10, -276], [10, -262], [4, -262], [10, -238], [8, -262], [6, -262], [8, -264], [16, -270], [6, -254], [4, -268], [16, -262], [6, -262], [10, -280], [116, -160]];
 // Left edge, right edge and height of each one standing still, weapon and all.

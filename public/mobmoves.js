@@ -20,22 +20,31 @@ function picture(k, name, px) {
   else if (now - last > 30 && set.n !== -1) { set.n ??= 0; const all = [...HITS.map((_, i) => 'h' + i), ...Array.from({ length: STEPS }, (_, i) => 'w' + i)], q = all[set.n]; if (!q || k === 'sapper' && q[0] === 'h') set.n = q ? set.n + 1 : -1; else { set.n++; if (!set[q]) { set[q] = build(k, q, size); last = performance.now(); } } }
   return set[name] ?? set.r0 ?? (set.r0 = build(k, 'r0', size));
 }
+// The same picture in red, for the moment something hits. Kept small: it is only seen for a blink.
+function reddened(pic) {
+  if (pic.red) return pic.red; const c = pic.red = document.createElement('canvas'); c.width = Math.ceil(pic.c.width / 2); c.height = Math.ceil(pic.c.height / 2); const q = c.getContext('2d');
+  q.drawImage(pic.c, 0, 0, c.width, c.height); q.globalCompositeOperation = 'source-atop'; q.fillStyle = '#ff1e14'; q.globalAlpha = 0.86; q.fillRect(0, 0, c.width, c.height); return c;
+}
 // Draws m with its feet at 0,0 in the old drawings' units. In a fight m has a place; on cards and in talk it has none and simply stands.
 export function drawMob(g, m, time) {
   const k = m.k, [u, big, leg, A, strikes, rest, secs] = BODY[k]; let name = 'r' + Math.floor(((time / secs) % 1 + 1) % 1 * rest), hurt = 1, p = 1, run = 0;
   if (m.x !== undefined) {
     let q = seen.get(m.id); if (!q || q.k !== k || q.t > time || time - q.t > 1 || Math.hypot(m.x - q.x, m.y - q.y) > 160) { if (seen.size > 300) seen.clear(); q = { k, x: m.x, y: m.y, t: time, v: 0, f: m.id * 0.37, hp: m.hp, sw: 0, hit: -9, hurt: -9 }; seen.set(m.id, q); }
-    const dt = time - q.t; if (dt > 0) { const d = Math.hypot(m.x - q.x, m.y - q.y); q.v += (d / dt - q.v) * (1 - Math.exp(-dt * 14)); q.f += d / (4 * A * leg * u * big * (m.dash > 0 ? 1.6 : 1)); if (m.hp < q.hp) q.hurt = time; if (m.sw > q.sw + 0.01) q.hit = time; Object.assign(q, { x: m.x, y: m.y, t: time, hp: m.hp, sw: m.sw }); }
-    p = (time - q.hit) / strikes; hurt = Math.min(1, (time - q.hurt) / 0.16);
+    const dt = time - q.t; if (dt > 0) { const d = Math.hypot(m.x - q.x, m.y - q.y); q.v += (d / dt - q.v) * (1 - Math.exp(-dt * 14)); q.f += d / (4 * A * leg * u * big * (m.dash > 0 ? 1.6 : 1)); if (m.hp < q.hp - 0.6) q.hurt = time; if (m.sw > q.sw + 0.01) q.hit = time; Object.assign(q, { x: m.x, y: m.y, t: time, hp: m.hp, sw: m.sw }); }
+    p = (time - q.hit) / strikes; hurt = Math.min(1, (time - q.hurt) / 0.26);
     if (p >= 0 && p < 1 && k !== 'sapper') name = 'h' + (k === 'king' ? SLOW : WHEN).findIndex((e) => p < e); else if (q.v > 14 && !(m.stun > 0) && !(m.dizzy > 0)) { run = q.f; name = 'w' + Math.floor((((q.f % 1) + 1) % 1) * STEPS); }
   } else if (m.sw > 0 && k !== 'sapper') name = 'h3';
+  if (m.red !== undefined) hurt = 1 - m.red; // falling over (corpse in draw.js)
   const tr = g.getTransform(), pic = picture(k, name, Math.hypot(tr.a, tr.b) * u), breath = run ? 0 : Math.sin(time * 2.2 + (m.id || 0)) * 0.008, lean = name[0] === 'h' ? LEAN[name[1]] : 0;
   g.save(); if (Math.cos(m.a) < 0) g.scale(-1, 1);
   if (m.hop > 0) g.translate(0, -Math.sin(Math.min(1, (1.05 - m.hop) / 1.05) * Math.PI) * 130);
   if (k === 'king' && m.hp < m.max * 0.5) { const r = 95, d = g.createRadialGradient(0, -80, 10, 0, -80, r); d.addColorStop(0, '#ff5a1e'); d.addColorStop(1, '#ff5a1e00'); g.save(); g.globalAlpha *= 0.4 + Math.sin(time * 6) * 0.12; g.fillStyle = d; g.fillRect(-r, -80 - r, 2 * r, 2 * r); g.restore(); } // the fury of the second half
   g.translate(lean * 5 - (1 - hurt) * 5, run ? -Math.abs(Math.sin(run * TAU)) * 2 : 0); g.rotate(lean * 0.05 - (1 - hurt) * 0.09 + (m.dash > 0 ? 0.13 : 0)); g.scale(u * (1 - breath), u * (1 + breath));
   const x = -pic.W / 2, y = 30 - pic.H; g.drawImage(pic.c, x, y, pic.W, pic.H);
-  if (hurt < 1) { g.globalCompositeOperation = 'lighter'; g.globalAlpha *= 0.75 * (1 - hurt); g.drawImage(pic.c, x, y, pic.W, pic.H); g.globalCompositeOperation = 'source-over'; }
+  if (hurt < 1) { // glows red all over, strongest at the start
+    const v = Math.min(1, (1 - hurt) * 1.5), a = g.globalAlpha, cy = -pic.H * 0.4, r = pic.H * 0.62, d = g.createRadialGradient(0, cy, 0, 0, cy, r); g.globalAlpha = a * v * (k === 'king' ? 0.55 : 0.68); g.drawImage(reddened(pic), x, y, pic.W, pic.H);
+    d.addColorStop(0, '#ff3a24'); d.addColorStop(1, '#ff3a2400'); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a * v * (k === 'king' ? 0.28 : 0.4); g.fillStyle = d; g.fillRect(-r, cy - r, 2 * r, 2 * r); g.globalCompositeOperation = 'source-over'; g.globalAlpha = a;
+  }
   g.restore();
   if (m.dizzy > 0) for (let i = 0; i < 4; i++) { const a = time * 4 + i * 1.57; g.beginPath(); g.arc(8 + Math.cos(a) * 36, -168 + Math.sin(a) * 9, 4, 0, TAU); g.fillStyle = '#ffe27a'; g.fill(); g.strokeStyle = '#1d2a2b'; g.lineWidth = 2; g.stroke(); }
 }

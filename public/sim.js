@@ -141,7 +141,7 @@ function player(s, p, i) {
   p.multiT = down(p.multiT); p.cd[4] = down(p.cd[4]);
   if (p.dead > 0) {
     const help = coop(s) && s.f.some((o) => o !== p && o.dead <= 0 && dist(o, p) < 75); if (help) p.saved = true;
-    p.dead -= help ? DT * 5 : DT; p.pb = p.in.b;
+    p.dead -= help ? DT * 5 : DT; p.pb = p.in.b; if (s.guess && p.dead <= 0) p.dead = 0.01; // the server says when and where they get up
     if (p.dead <= 0) {
       let best = SPAWNS[0], bd = -1;
       for (const q of SPAWNS) { const d = Math.min(...s.f.filter((o) => o !== p && o.dead <= 0).map((o) => Math.hypot(o.x - q[0], o.y - q[1])), 2000) + rand(s) * 200; if (d > bd) { bd = d; best = q; } }
@@ -434,10 +434,11 @@ export function damage(s, e, n, by, kind) {
     if (e.hp <= 0) return false;
     if (e.k === 'crystal') { e.hurt = 0; e.hp -= n; return false; }
     if (e.k === 'guard' && from && kind !== 'burn') n *= shielded(s, e, from);
+    if (s.guess && n >= e.hp) n = Math.max(0, e.hp - 0.01); // a browser playing ahead never decides a death: the server may see it differently, and the monster would blink out and back
     e.hp -= n; sip(from, n, kind);
     if (from && e.o === -1) {
       from.dealt += n; if (from.up[4]) from.hp = Math.min(from.max, from.hp + n * 0.06 * from.up[4]);
-      if (kind !== 'burn') s.ev.push({ t: 'hit', i: by, j: -1, n, x: e.x, y: e.y });
+      if (kind !== 'burn') s.ev.push({ t: 'hit', i: by, j: -1, n, x: e.x, y: e.y, id: e.id, k: e.k });
       if (e.hp <= 0) { from.kills++; from.score = from.kills; if (s.story && from.dead <= 0) from.hp = Math.min(from.max, from.hp + 5); if (from.cls === 2 && rand(s) < 0.3) raise(s, by, 'skel', e.x, e.y); }
     }
     return e.hp <= 0;
@@ -448,7 +449,7 @@ export function damage(s, e, n, by, kind) {
   if (e.guard > 0 && kind !== 'burn' && kind !== 'lava') n *= 0.3;
   if (e.shield > 0) { const k = Math.min(e.shield, n); e.shield -= k; n -= k; if (n <= 0) return false; }
   if (f) { f.dealt += Math.min(n, e.hp); sip(f, Math.min(n, e.hp), kind); }
-  e.taken += Math.min(n, e.hp); e.hp -= n; e.hurt = 0;
+  e.taken += Math.min(n, e.hp); e.hp -= n; e.hurt = 0; if (s.guess && e.hp <= 0) e.hp = 0.01; // nor does it kill a fighter
   if (f && f !== e && kind !== 'lava') { e.foe = by; e.foeT = 4; } // lava kills count for whoever hit them last
   if (f && kind !== 'burn' && kind !== 'lava') s.ev.push({ t: 'hit', i: by, j, n, x: e.x, y: e.y });
   if (e.hp > 0) return false;
@@ -597,5 +598,5 @@ function minions(s) {
     collide(m, smash ? 28 : 14);
   }
   const gone = s.minions.filter((m) => m.k === 'decoy' && (m.hp <= 0 || m.t <= 0)); for (const m of gone) { m.hp = 0; boom(s, m.x, m.y, 105, 32, m.o, 'rocket', 480); }
-  s.minions = s.minions.filter((m) => { if (m.hp > 0 && m.t > 0) return true; if (m.k === 'decoy') return false; s.ev.push({ t: 'bones', x: m.x, y: m.y, big: m.k === 'giant' || m.k === 'ogre' || m.k === 'dragon' || m.k === 'king' || m.k === 'mega', k: m.k }); return false; });
+  s.minions = s.minions.filter((m) => { if (m.hp > 0 && m.t > 0) return true; if (m.k === 'decoy') return false; s.ev.push({ t: 'bones', x: m.x, y: m.y, big: m.k === 'giant' || m.k === 'ogre' || m.k === 'dragon' || m.k === 'king' || m.k === 'mega', k: m.k, id: m.id }); return false; });
 }
