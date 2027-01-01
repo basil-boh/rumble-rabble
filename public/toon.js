@@ -244,6 +244,7 @@ export function toonShot(ctx, q, a, time) {
 const MELEE = new Set([1, 6, 7, 11, 14, 16, 17]), seen = new Map(), past = new Map();
 export function toonPose(ctx, f, i, time) {
   if (f.stun > 0) { ctx.rotate(sin(time * 11) * 0.09); }
+  const o = races.get(i), go = f.dash > 0 ? f.dx : o && time < o.t + o.dur ? f.vx : 0; if (go) { ctx.rotate(max(-0.24, min(0.24, go / 2600))); ctx.scale(1.1, 0.93); } // leaning into it
   let q = seen.get(i); if (!q || q.cls !== f.cls || time < q.time || time - q.time > 0.25) seen.set(i, q = { cls: f.cls, cd: [...f.cd], at: -9, n: 0 }); q.time = time;
   f.cd.forEach((v, n) => { if (v > q.cd[n] + 0.05 && q.cd[n] < 0.2 && !(f.inv > 1.2)) { if (n || time - q.at > 0.3) { q.at = time; q.n = n; q.a = f.in.a; } } q.cd[n] = v; });
   const big = q.n === 4, T = big ? 0.5 : q.n ? 0.32 : 0.16, u = (time - q.at) / T; if (u >= 1 || u < 0 || f.stun > 0 || f.pool > 0) return;
@@ -252,13 +253,46 @@ export function toonPose(ctx, f, i, time) {
 // A light in the hero's own colour under a big cast, drawn on the ground.
 const HUE = ['#ffb13b', '#ff5a4a', '#5fe3a1', '#ff7a22', '#7fe0ff', '#a7d66e', '#ffd75e', '#8a62e0', '#ffc93c', '#5fc4ff', '#f0b23c', '#e0304f', '#8fd16a', '#aab8ff', '#ff9a2a', '#f2578c', '#8fd4ff', '#ffb13b'];
 export function toonAura(ctx, f, i, time) { const q = seen.get(i); if (!q || !q.n || f.veil > 0) return; const u = (time - q.at) / (q.n === 4 ? 0.75 : 0.36); if (u >= 1 || u < 0) return; on(ctx); const r = q.n === 4 ? 74 : 40; if (q.n === 4) rune(0, 0, r, HUE[f.cls], 6, u * 2, (1 - u) * 1.6); shock(0, 0, r, u, [INK + '90', HUE[f.cls], '#fff'], q.n === 4 ? 10 : 6); for (let n = 0; n < (q.n === 4 ? 10 : 5); n++) { const a = n * 2.4, v = min(1, u * (0.8 + h(n, i) * 0.5)); twinkle(cos(a) * r * 0.6, sin(a) * r * 0.45 - v * 70, 9 * sin(v * PI), n % 2 ? '#fff' : HUE[f.cls], v); } }
+// A tapering ribbon through where someone has just been: [x, y, how fresh from 0 to 1], oldest first.
+function ribbon(l, w, c, core = '#fff') {
+  if (l.length < 2) return; const side = (k, e) => { const a = [], b = []; l.forEach(([x, y, v], i) => { const p = l[max(0, i - 1)], n = l[min(l.length - 1, i + 1)], d = hypot(n[0] - p[0], n[1] - p[1]) || 1, q = w * k * max(0, v) * (i ? 1 : 0) + (i ? e : 0), nx = -(n[1] - p[1]) / d * q, ny = (n[0] - p[0]) / d * q; a.push([x + nx, y + ny]); b.unshift([x - nx, y - ny]); }); P([...a, ...b]); };
+  fade(0.9, () => { side(1, 2.6); F(INK); side(1, 0); F(c); side(0.5, 0); F(core + (core.length < 7 ? 'c' : 'c0')); });
+}
+// Teleports happen in an instant, so on screen the hero races there instead: for a blink of an eye they are drawn on the way, with a trail behind them.
+// rush() is called once a frame with everyone's place on screen and moves those who are still on their way. The rules know nothing of it.
+const spots = new Map(), races = new Map(), BLINKS = [2, 7, 13, 15];
+export function rush(s, me, time) {
+  const now = s.f.map((f) => ({ x: f.x, y: f.y, cd: [f.cd[3], f.cd2, f.cd[4]], dead: f.dead, veil: f.veil, cls: f.cls, time })), was = now.map((q, i) => { const o = spots.get(i); return o && o.cls === q.cls && time >= o.time && time - o.time < 0.3 ? o : null; });
+  now.forEach((q, i) => { const o = was[i]; q.cast = o?.cast ?? -9; q.ult = o?.ult; if (!o || s.phase !== 'fight') return; if (q.cd[2] > o.cd[2] + 0.3) { q.cast = time; q.ult = true; } else if (q.cd[0] > o.cd[0] + 0.3 || q.cd[1] > o.cd[1] + 0.3) { q.cast = time; q.ult = false; } });
+  s.f.forEach((f, i) => {
+    const q = now[i], o = was[i]; spots.set(i, q); if (!o || f.dead > 0 || o.dead > 0) { races.delete(i); return; }
+    const d = hypot(q.x - o.x, q.y - o.y), swap = s.f.some((w, j) => j !== i && w.cls === 15 && time - now[j].cast < 0.2 && was[j] && hypot(was[j].x - q.x, was[j].y - q.y) < 70), own = (BLINKS.includes(f.cls) && time - q.cast < 0.25 && (!q.ult || f.cls === 7)) || (f.cls === 1 && f.storm > 0);
+    if (d > 60 && !(f.dash > 0 || f.air > 0) && (own || swap)) { const r = races.get(i), from = r && time < r.t + r.dur ? r : o; races.set(i, { x0: from.px ?? o.x, y0: from.py ?? o.y, t: time, dur: f.storm > 0 ? 0.1 : min(0.22, 0.11 + d / 5000), ult: q.ult && f.cls === 7, by: own ? f.cls : 15, quiet: own && i !== me && o.veil > 0 && !q.ult }); }
+    const r = races.get(i); if (!r) return; const u = (time - r.t) / r.dur; if (u > 1 && time - r.t > r.dur + 0.4) { races.delete(i); return; }
+    r.x1 = q.x; r.y1 = q.y; if (u >= 1) { r.px = q.x; r.py = q.y; return; }
+    const e = u * u * (3 - 2 * u); f.x = r.px = r.x0 + (q.x - r.x0) * e; f.y = r.py = r.y0 + (q.y - r.y0) * e; if (!r.quiet) f.veil = 0; f.vx = (q.x - r.x0) * 4; f.vy = (q.y - r.y0) * 4;
+  });
+}
+const SMOKE = { 1: ['#7a2420', '#ff5a4a', '#ffd9d2'], 2: ['#1b4535', '#3fae7c', '#c6ffe0'], 7: ['#251a40', '#6b4bb0', '#c9b0ff'], 13: ['#2f3a86', '#8fa0f5', '#fff3c4'], 15: ['#5b1f6e', '#f2578c', '#ffe27a'] };
+export function toonRush(ctx, f, i, time, H) {
+  const r = races.get(i); if (!r || r.quiet || r.x1 === undefined) return; on(ctx); const age = time - r.t, u = min(1, age / r.dur), left = max(0, age - r.dur) / 0.4, a = Math.atan2(r.y1 - r.y0, r.x1 - r.x0), long = hypot(r.x1 - r.x0, r.y1 - r.y0), [dark, mid, light] = SMOKE[r.by] ?? SMOKE[7], hot = r.ult ? '#e0304f' : mid;
+  const e = u * u * (3 - 2 * u), tail = min(1, max(0, (age - r.dur * 0.6) / 0.24)), pt = (k) => [r.x0 + (r.x1 - r.x0) * k, r.y0 + (r.y1 - r.y0) * k - 22], n = 10, w = r.ult ? 25 : 17;
+  if (tail < e) { ribbon(Array.from({ length: n }, (_, k) => { const v = k / (n - 1); return [...pt(tail + (e - tail) * v), v * (1 - tail * 0.7)]; }), w, hot, r.ult ? '#ffd0d8' : light);
+    for (const o of [-1, 1]) for (let k = 0; k < 2; k++) { const [x, y] = pt(max(tail, e - 0.18 - k * 0.3)); at(x - sin(a) * o * (20 + k * 8), y + cos(a) * o * (20 + k * 8), a, 1, () => streak(long * 0.1 + 10, 2.6, '#ffffffb0')); } }
+  if (r.by !== 1) fade((1 - left) * 1.2 - 0.2, () => puffs(Array.from({ length: 8 }, (_, k) => { const b = k / 7 * TAU + h(k, i), d = k === 7 ? 0 : 9 + 13 * min(1, age * 4) * (0.6 + h(k, 3) * 0.6); return [r.x0 + cos(b) * d, r.y0 - 20 + sin(b) * d - age * 34, (13 + h(k, 5) * 6) * (1 - left * 0.55)]; }), INK, dark, mid, 2.4)); // what they leave behind
+  for (let k = 1; k < 4; k++) { const v = k / 4; if (v < e - 0.04) H.ghost({ x: r.x0 + (r.x1 - r.x0) * v, y: r.y0 + (r.y1 - r.y0) * v }, max(0, 0.5 - (age - r.dur * v) * 2)); }
+  if (r.by === 15) for (let k = 0; k < 8; k++) { const [x, y] = pt(h(k, 2) * e); at(x + (h(k, 4) - 0.5) * 40, y + (h(k, 6) - 0.5) * 40 + age * 50, age * 9 + k, 1 - left, () => { P([[0, -6], [5, 0], [0, 6], [-5, 0]]); F(['#f2578c', '#5fe3c0', '#ffe27a'][k % 3]); L(INK, 1.8); }); }
+  else if (r.by !== 1) for (let k = 0; k < 6; k++) { const v = h(k, 8), [x, y] = pt(v); if (v < e) twinkle(x + (h(k, 4) - 0.5) * 34, y + (h(k, 6) - 0.5) * 34 - age * 26, 11 * sin(min(1, age * 2.1 + 0.12) * PI), k % 2 ? '#fff' : light, age * 3); }
+  if (u >= 1 && left < 1 && r.by !== 1) { shock(r.x1, r.y1 - 18, r.ult ? 62 : 44, min(1, left * 1.5), [INK + '90', hot, '#fff'], r.ult ? 11 : 7); if (r.ult) imp(r.x1, r.y1 - 20, 70, '#ffd0d8', min(1, left * 1.6)); }
+}
 // Dashes leave a trail that belongs to the hero. ghost(age, fn) draws the hero again where they were.
 export function toonDash(ctx, f, i, time, H) {
-  let p = past.get(i); if (!p || p.at > time) past.set(i, p = { at: time, l: [] }); p.at = time; p.l = p.l.filter((q) => time - q.t < 0.3); if (f.dash > 0 || f.air > 0) { const e = p.l.at(-1); if (!e || time - e.t > 0.035) p.l.push({ x: f.x, y: f.y, t: time, a: Math.atan2(f.dy, f.dx), z: f.air > 0 ? 1 : 0 }); }
+  let p = past.get(i); if (!p || p.at > time) past.set(i, p = { at: time, l: [] }); p.at = time; p.l = p.l.filter((q) => time - q.t < 0.34); if (f.dash > 0 || f.air > 0) { const e = p.l.at(-1); if (!e || time - e.t > 0.035) p.l.push({ x: f.x, y: f.y, t: time, a: Math.atan2(f.dy, f.dx), z: f.air > 0 ? 1 : 0 }); }
   if (!p.l.length || f.veil > 0) return; on(ctx); const L0 = p.l, c = HUE[f.cls];
-  if ([1, 7, 14, 11].includes(f.cls)) for (const q of L0) if (hypot(q.x - f.x, q.y - f.y) > 22 && f.cls !== 11) H.ghost(q, (1 - (time - q.t) / 0.3) * 0.34);
+  const way = L0.filter((q) => !q.z); if (way.length && f.cls !== 11 && f.cls !== 17) ribbon([...way.map((q) => [q.x, q.y - 22, 1 - (time - q.t) / 0.34]), ...(f.dash > 0 ? [[f.x, f.y - 22, 1]] : [])], [1, 6, 14].includes(f.cls) ? 19 : 14, c);
+  if (f.cls !== 17 && f.cls !== 11) L0.forEach((q, n) => { const d = hypot(q.x - f.x, q.y - f.y); if (d > 26 && (n % 2 === 0 || d < 90)) H.ghost(q, max(0, 1 - (time - q.t) / 0.34) * 0.5); });
   if (f.cls === 10 && f.dash > 0) { const q = L0[0], tx = (q.x + f.x) / 2 + cos(q.a) * 90, ty = f.y - 520; for (const [w, k] of [[INK, 9], ['#d8b67a', 5]]) { P([[f.x + 10, f.y - 46], [tx, ty]], false); L(w, k); } g.save(); g.setLineDash([5, 8]); P([[f.x + 10, f.y - 46], [tx, ty]], false); L('#9c7a42', 4); g.restore(); }
-  L0.forEach((q, n) => { const u = (time - q.t) / 0.3, k = 1 - u, x = q.x + (h(n, i) - 0.5) * 22, y = q.y - 14 + (h(n, i + 4) - 0.5) * 26; g.save();
+  L0.forEach((q, n) => { const u = min(1, (time - q.t) / 0.34), k = 1 - u, x = q.x + (h(n, i) - 0.5) * 22, y = q.y - 14 + (h(n, i + 4) - 0.5) * 26; g.save();
     if (f.cls === 3) blaze(x, y + 12, 13 * k, time + n); else if (f.cls === 8) { puffs([[x, y + 14, 11 * k], [x + 9, y + 8, 8 * k]], INK, '#cfd3cc', '#fff', 2.2); if (u < 0.4) blaze(x, y + 16, 10 * k, time + n); } else if (f.cls === 4) crystal(x, y + 18, 0.62 * k, (h(n) - 0.5) * 0.8); else if (f.cls === 11) { bat(x + (h(n, 3) - 0.5) * 30, y - 22 * u, 0.85 * k, time * 30 + n); } else if (f.cls === 5 || f.cls === 12) leaf(x, y + 10 * u, 1.1 * k, u * 6 + n, n % 2 ? '#a7d66e' : '#7fb84a'); else if (f.cls === 16) feather(x, y + 14 * u, 1.05 * k, u * 5 + n); else if (f.cls === 9) { P([[x - 12, y], [x - 3, y - 7], [x + 1, y + 6], [x + 12, y - 2]], false); L('#1f4f8a', 8 * k); P([[x - 12, y], [x - 3, y - 7], [x + 1, y + 6], [x + 12, y - 2]], false); L('#bff4ff', 4 * k); } else if (f.cls === 17) { if (n % 2) rock(x, y + 16 - 14 * sin(u * PI), 0.75 * k, u * 7, n); else puffs([[x, y + 22, 12 * k]], INK, '#c9b99a', '#e8dcc2', 2.2); } else if (f.cls === 6) { twinkle(x, y, 13 * k, n % 2 ? '#fff' : '#ffe27a', u * 3); puffs([[x, y + 24, 8 * k]], '#8d7f6a', '#d9cbb0', '#f4ecd8', 1.8); } else puffs([[x, y + 22, 9 * k], [x + 8, y + 19, 6 * k]], '#8d7f6a', '#d9cbb0', '#f4ecd8', 1.8); g.restore();
     if (n % 2 === 0 && !q.z) at(q.x, q.y - 22 + (n % 3 - 1) * 14, q.a, 1, () => streak(26 * k, 2.6 * k, '#ffffffb0')); void c; });
 }

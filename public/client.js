@@ -2,6 +2,7 @@ import { UP, DOWN, LEFT, RIGHT, FIRE, E, GO, BITS, PREVIEW, MAX, CLASSES, step, 
 import { MODES, UPGRADES, PICKS, coop } from './modes.js';
 import { scene } from './scenes.js';
 import { setStage, openStage, pocket } from './stage.js';
+import { badge } from './badges.js';
 import { MAPS, clear, walk as steer, collide } from './map.js';
 import { draw, portrait, say, wound, fell, fellHero, sparks, kick, announce, effect, spill, resetDraw, cam, mapPicture, toFloor, TEAM } from './draw.js';
 import { play, fetchSong, setVolume, dip, heat } from './music.js';
@@ -124,7 +125,7 @@ function paintScene(now) { // the chosen mode's banner moves while you wait in t
 // The class cards are built once; only their state changes.
 CLASSES.forEach((c, i) => {
   const b = document.createElement('button'), v = document.createElement('canvas'); b.type = 'button'; wholeBody(v, i);
-  const tag = document.createElement('span'); tag.className = 'tag'; b.append(v, tag, c.name); b.onclick = () => { save('cls', i); send({ t: 'class', cls: i }); }; $('classes').append(b);
+  const tag = document.createElement('span'); tag.className = 'tag'; const called = document.createElement('span'); called.className = 'name'; called.textContent = c.name; b.append(v, tag, called); b.onclick = () => { save('cls', i); send({ t: 'class', cls: i }); }; $('classes').append(b);
 });
 function about(cls) {
   $('who').textContent = CLASSES[cls].name; const c = CLASSES[cls], p = document.createElement('p'), dl = document.createElement('dl'); p.textContent = c.role;
@@ -136,7 +137,7 @@ function about(cls) {
   $('about').replaceChildren(p, st, dl);
 }
 let startsAt = 0;
-setInterval(() => { nextUp(); if (lob?.open && !lob.playing) $('wait').textContent = `Match starts in ${Math.max(0, Math.ceil((startsAt - performance.now()) / 1000))}. Pick your fighter.`; }, 200);
+setInterval(() => { nextUp(); if (lob?.open && !lob.playing) { const t = `Match starts in ${Math.max(0, Math.ceil((startsAt - performance.now()) / 1000))}`; if ($('ltitle').textContent !== t) $('ltitle').textContent = t; } }, 200);
 // How the last match went: a damage chart with the other numbers beside it.
 let seen = '';
 // One MVP, then a title for everyone else. Nobody gets a title someone else has earned more.
@@ -167,9 +168,9 @@ function report({ last: t, row }) {
     const face = document.createElement('canvas'); wholeBody(face, r.cls); const bar = el('i', ''), track = el('div', 'track', bar, el('b', '', r.dealt.toLocaleString('en'))); bar.style.width = 74 * r.dealt / most + '%'; track.title = `${Math.round(r.dealt / all * 100)}% of all the damage`;
     const n = (v) => el('td', 'num', v.toLocaleString('en')), name = el('b', '', r.name); return el('tr', i === row ? 'you' : '', el('td', 'who', el('div', '', face, el('span', '', name, el('small', '', [CLASSES[r.cls].name, i === row ? 'you' : r.bot && 'bot', !team && i === t.winner && 'winner'].filter(Boolean).join(', ')), ...[i !== row && addButton(r.who)].filter(Boolean)))), el('td', 'dmg', track), n(r.kills), n(r.deaths), ...(unit ? [n(r.score)] : []), n(r.taken));
   }));
-  const { mvp, titles } = honours(t), m = t.rows[mvp], face = $('r-face'); wholeBody(face, m.cls); $('r-mvp').textContent = m.name + (mvp === row ? ' (you)' : '');
+  const { mvp, titles } = honours(t), m = t.rows[mvp], face = $('r-face'); wholeBody(face, m.cls); if (!$('r-star').querySelector('.badge')) $('r-star').querySelector('strong').before(badge('MVP')); $('r-mvp').textContent = m.name + (mvp === row ? ' (you)' : '');
   $('r-why').textContent = [plural(m.kills, 'kill'), `${m.dealt.toLocaleString('en')} damage`, t.mode === 'souls' ? plural(m.score, 'soul') : unit && plural(m.score, 'point')].filter(Boolean).join(', ');
-  $('r-best').replaceChildren(...titles.map(([i, name, why]) => el('li', i === row ? 'you' : '', el('b', '', name), el('span', '', t.rows[i].name), el('small', '', why))));
+  $('r-best').replaceChildren(...titles.map(([i, name, why]) => el('li', i === row ? 'you' : '', badge(name), el('div', '', el('b', '', name), el('span', '', t.rows[i].name), el('small', '', why)))));
   if (q) paintPrize(); $('r-star').hidden = !!q && t.rows.length < 2; $('r-best').hidden = !!q; show('report'); nextUp(); (q ? $('r-prize').querySelector('.next button') ?? $('r-close') : $('r-close')).focus({ preventScroll: !!q }); $('report').scrollTop = 0;
 }
 const nextUp = () => { $('r-next').textContent = lob?.open && !$('report').hidden ? `Next match in ${Math.max(0, Math.ceil((startsAt - performance.now()) / 1000))}` : ''; };
@@ -237,19 +238,20 @@ function onLobby(l) {
   S = null; song(); $('hud').hidden = true; menu(false); const fresh = l.last && was?.playing && l.last.id !== seen; if (!fresh && ['report', 'tale', 'pals'].every((k) => $(k).hidden || (!was && k !== 'report'))) show('lobby');
   if (!was) { const c = +load('cls', -1); if (CLASSES[c] && c !== l.members[l.you].cls) send({ t: 'class', cls: c }); }
   const host = l.you === 0 && !l.open, local = ['localhost', '127.0.0.1'].includes(location.hostname), mine = l.members[l.you].cls;
-  $('ltitle').textContent = l.open ? 'Online match' : 'Lobby code'; $('lcode').textContent = l.open ? 'Finding players' : l.code; $('lcode').className = l.open ? 'mode' : '';
+  if (l.open) $('wait').textContent = ''; else $('ltitle').textContent = 'Lobby code'; $('lcode').textContent = l.open ? 'Finding players' : l.code; $('lcode').className = l.open ? 'mode' : '';
   $('modebox').hidden = l.open; $('fill').parentElement.hidden = $('level').parentElement.hidden = l.open; $('start').textContent = l.open ? 'Start now with bots' : 'Start the fight';
   invite = `${local && l.lan ? l.lan : location.origin}/?lobby=${l.code}`; $('copy').hidden = l.open; $('invitetext').textContent = l.open ? `${l.members.length} of ${MAX} players here. ${l.members.filter((m) => m.signed).length > 1 ? 'This match counts for the leaderboard.' : 'Counts for the leaderboard once two are signed in.'}` : local ? 'Works for friends on your Wi-Fi' : '';
   if (l.story && !$('classes').classList.contains('painted')) { $('classes').classList.add('painted'); [...$('classes').children].forEach((b, i) => { const v = document.createElement('canvas'); v.width = 320; v.height = 240; v.className = 'tall'; portrait(v, i, 1, 'body', undefined, 1, true); b.prepend(v); }); } // story mode's own champions, painted the first time they are needed
   [...$('classes').children].forEach((b, i) => {
-    const by = l.members.findIndex((m) => m.cls === i), other = by >= 0 && by !== l.you; // taken fighters are greyed out and carry their player's name
-    b.setAttribute('aria-pressed', i === mine); b.disabled = other; b.querySelector('.tag').textContent = by < 0 ? '' : other ? l.members[by].name : 'You'; b.title = other ? `${l.members[by].name} is playing ${CLASSES[i].name}` : '';
+    const has = (m, k) => m.cls === i && k !== l.you, by = l.members.findIndex((m, k) => has(m, k) && (l.open || m.ready)), eyeing = l.members.filter(has); // only a locked-in fighter is out of reach; one that others are merely looking at shows their names
+    const own = i === mine, gone = by >= 0; b.setAttribute('aria-pressed', own && !gone); b.disabled = gone; b.querySelector('.tag').textContent = gone ? l.members[by].name : own ? (l.members[l.you].ready ? 'Locked in' : 'You') : eyeing.map((m) => m.name).join(', ');
+    b.classList.toggle('eyed', !gone && !own && eyeing.length > 0); b.title = gone ? `${l.members[by].name} ${l.open ? 'is playing' : 'locked in'} ${CLASSES[i].name}` : eyeing.length ? `${eyeing.map((m) => m.name).join(', ')} picked ${CLASSES[i].name} but has not locked in` : '';
   }); about(mine);
   $('lastmatch').hidden = !l.last; if (fresh) { seen = l.last.id; report(l); }
   $('slots').replaceChildren(...Array.from({ length: MAX }, (_, i) => {
     const li = document.createElement('li'), m = l.members[i], s = document.createElement('small');
     if (!m) { li.className = 'empty'; li.textContent = l.open ? 'Waiting…' : l.fill ? 'Bot' : 'Empty'; return li; }
-    const state = l.open ? '' : i === 0 ? 'Host' : m.ready ? '\u2713' : 'Choosing\u2026'; if (state && i && m.ready) li.className = 'ready';
+    const state = l.open ? '' : m.ready ? '\u2713' : l.members.length < 2 ? 'Host' : 'Choosing\u2026'; if (state && m.ready) li.className = 'ready';
     s.textContent = [state.startsWith('C') ? state : state === '\u2713' ? `\u2713 ${CLASSES[m.cls].name}` : [state, CLASSES[m.cls].name].filter(Boolean).join(', '), m.wins && `${m.wins} win${m.wins > 1 ? 's' : ''}`].filter(Boolean).join(', ');
     const [who, num] = m.name.split('#'); li.append(`${flag(m.country)} ${who}`.trim()); if (num) li.append(document.createElement('wbr'), `#${num}`); li.append(i === l.you ? ' (you)' : '', s); return li;
   }));
@@ -257,11 +259,10 @@ function onLobby(l) {
   Object.keys(MODES).forEach((k, i) => { const b = $('modes').children[i]; b.setAttribute('aria-pressed', k === l.mode); b.disabled = !host; });
   const team = MODES[l.mode].coop; $('modetext').textContent = MODES[l.mode].text; $('modename').textContent = MODES[l.mode].name; $('modetag').textContent = tagOf(l.mode); for (const b of $('terrains').children) { b.setAttribute('aria-pressed', b.dataset.map === l.terrain); b.disabled = !host; } $('hostnote').textContent = host ? '' : 'The host picks the mode and terrain'; $('modetag').className = team ? 'team' : ''; $('leveltext').textContent = team ? 'Monsters' : 'Bot skill';
   $('start').hidden = l.open ? l.members.length > 1 : !host; $('start').disabled = !l.fill && l.members.length < 2 && !team;
-  const others = l.members.slice(1), late = others.filter((m) => !m.ready), set = others.length > 0 && !late.length, my = l.members[l.you];
-  $('ready').hidden = l.open || host; $('ready').textContent = my.ready ? '\u2713 Confirmed' : `Confirm ${CLASSES[mine].name}`; $('ready').setAttribute('aria-pressed', my.ready);
-  if (host && late.length) $('start').textContent = 'Start anyway'; $('start').classList.toggle('early', host && late.length > 0);
-  if (!l.open) $('wait').textContent = host ? ($('start').disabled ? 'You need at least two fighters.' : set ? 'Everyone is ready!' : late.length ? `Waiting for ${late.map((m) => m.name).join(', ')} to confirm.` : '')
-    : my.ready ? `Waiting for ${l.members[0].name} to start.` : `Happy with your pick? Let ${l.members[0].name} know.`;
+  const late = l.members.filter((m) => !m.ready), crowd = !l.open && l.members.length > 1, set = crowd && !late.length, my = l.members[l.you], rival = !l.open && l.members.find((m, k) => k !== l.you && m.ready && m.cls === mine), names = late.filter((m) => m !== my).map((m) => m.name).join(', ');
+  if (crowd && late.length) $('start').disabled = true; if (host) $('start').hidden = crowd && !my.ready; // one main button at a time: lock in first, then start
+  $('ready').hidden = !crowd || host && my.ready; $('ready').disabled = !!rival; $('ready').textContent = rival ? `${CLASSES[mine].name} is taken` : my.ready ? '\u2713 Locked in' : `Lock in ${CLASSES[mine].name}`; $('ready').setAttribute('aria-pressed', my.ready);
+  if (!l.open) $('wait').textContent = rival ? `${rival.name} locked in ${CLASSES[mine].name} first. Pick another fighter.` : !crowd ? ($('start').disabled ? 'You need at least two fighters.' : '') : !my.ready ? 'Lock in before someone else takes your fighter.' : names ? `Waiting for ${names} to lock in.` : host ? 'Everyone is locked in!' : `Waiting for ${l.members[0].name} to start.`;
   lobbyTale(l, host); refreshPals();
   if (host && set && !allSet) chime(523, 784); allSet = set; placeChat();
 }
@@ -312,7 +313,7 @@ function read() {
   if (touch) {
     const auto = $('auto').checked, n = aiming(); if (shot && ++shot.ticks > 3 && (shot.ticks > 18 || p.cd[shot.n] > 0.36)) shot = null; // an ability tapped a moment early keeps its aim until it goes off
     last = shot ?? aimFor(S, me, 0, auto, last); look3 = n && p.dead <= 0 ? aimFor(S, me, n, auto, last) : null; if (pad.on) { b |= GO; g = pad.a; }
-  } else { const placed = [casting, ...pulse.keys()].some((v) => PREVIEW[p.cls][BITS.indexOf(v)]?.k === 'spot'), o = toFloor(aim.x, aim.y, placed ? 0 : 20), x = o.x - p.x, y = o.y - p.y; // shots leave from chest height, placed abilities land on the ground
+  } else { const placed = [casting, ...pulse.keys()].some((v) => { const q = PREVIEW[p.cls][BITS.indexOf(v)]; return q?.k === 'spot' || q?.floor; }), o = toFloor(aim.x, aim.y, placed ? 0 : 20), x = o.x - p.x, y = o.y - p.y; // shots leave from chest height, placed abilities and waves land on the ground
     last = { a: Math.atan2(y, x), d: Math.hypot(x, y) }; }
   if (p.dead > 0) { dest = null; casting = 0; }
   if (scheme === 'lol' && !touch) {
@@ -453,7 +454,7 @@ function onEvents(ev) {
     if (e.t === 'melt') { sparks(e.x, e.y - 15, 26, '#a3152f', 240, 8); tone(300, 80, 0.3, 'sine', 0.16 * far); }
     if (e.t === 'drain') sparks(e.x + (e.tx - e.x) * 0.3, e.y - 20 + (e.ty - e.y) * 0.3, 3, '#e0304f', 130, 6);
     if (e.t === 'slash') { effect({ k: 'slash', cls: S.f[e.i].form > 0 ? 12 : S.f[e.i].cls, x: e.x, y: e.y, a: e.a, r: e.r * 0.84, big: e.big, flip: S.f[e.i].combo % 2, life: tall() ? 0.32 : 0.28 }); noise(0.12, 0.2 * far, 4200); }
-    if (e.t === 'cut') { effect({ k: 'cut', big: e.big, cls: S.f[e.i]?.cls ?? S.f.find((f) => f.dead <= 0 && ([1, 7].includes(f.cls) || f.dash > 0) && Math.hypot(f.x - e.x, f.y - e.y) < 190)?.cls, x: e.x, y: e.y, a: e.a, life: tall() ? 0.25 : 0.32 }); sparks(e.x, e.y - 20, 8, '#ffffff', 300); noise(0.14, 0.35 * far, 5200); }
+    if (e.t === 'cut') { const hit = () => { effect({ k: 'cut', big: e.big, cls: S.f[e.i]?.cls ?? S.f.find((f) => f.dead <= 0 && ([1, 7].includes(f.cls) || f.dash > 0) && Math.hypot(f.x - e.x, f.y - e.y) < 190)?.cls, x: e.x, y: e.y, a: e.a, life: tall() ? 0.25 : 0.32 }); sparks(e.x, e.y - 20, 8, '#ffffff', 300); noise(0.14, 0.35 * far, 5200); }; if (!tall() && !calm && ev.some((b) => b.t === 'blink' && b.i !== me && S.f[b.i]?.cls === 7)) setTimeout(() => S && hit(), 120); else hit(); } // an assassin has to get there first (rush in toon.js)
     if (e.t === 'spin') { effect({ k: 'spin', cls: S.f[e.i]?.cls, x: e.x, y: e.y, r: e.r, life: tall() ? 0.35 : 0.45 }); noise(0.25, 0.35 * far, 3800); }
     if (e.t === 'bow') { noise(0.06, 0.2 * far, 3000); tone(240, 420, 0.07, 'triangle', 0.09 * far); }
     if (e.t === 'nova') { effect({ k: 'nova', x: e.x, y: e.y + 15, r: e.r, color: '#bff0ff', life: tall() ? 0.8 : 0.7 }); sparks(e.x, e.y, 40, '#d5f7ff', 420, 8); tone(1400, 500, 0.35, 'triangle', 0.14 * far); }
@@ -491,7 +492,7 @@ function onEvents(ev) {
 }
 // Take the server's truth, then replay inputs it has not seen yet.
 function onState(m) {
-  const old = S?.f.map((f, i) => ({ x: f.x + off[i].x, y: f.y + off[i].y })), ev = m.s.ev;
+  const old = S?.f.map((f, i) => ({ x: f.x + off[i].x, y: f.y + off[i].y })), was = S?.f.map((f) => f.dash), ev = m.s.ev;
   if (!S) { show(''); $('hud').hidden = false; $('hud').className = (touch ? 'touch ' : '') + (m.s.story ? 'quest' : ''); $('pad').hidden = !touch || m.you < 0; $('bar').hidden = m.you < 0; $('feed').replaceChildren(); $('slain').replaceChildren(); $('sidelog').replaceChildren(); squadKey = ''; dest = null; casting = 0; pulse.clear(); }
   const before = S?.phase === 'fight' ? S.t : 0;
   if (S) for (const e of ev) if (e.t === 'bones' && e.id !== undefined) { const o = S.minions.find((q) => q.id === e.id); if (o && !['dragon', 'morrakh', 'egg'].includes(o.k) && !ev.some((b) => b.t === 'boom' && Math.hypot(b.x - e.x, b.y - e.y) < 2)) fell({ ...o, x: e.x, y: e.y }); } else if (e.t === 'kill' && S.f[e.j] && !coop(S)) fellHero({ ...S.f[e.j], x: e.x, y: e.y }, e.j, S.f[e.i]);
@@ -499,7 +500,7 @@ function onState(m) {
   if (S.crystal && S.crystal.hurt < 0.3 && S.crystal.hp < S.crystal.max * 0.5 && performance.now() - warned > 20000) { warned = performance.now(); announceVoice('danger', 3); }
   pending = pending.filter((i) => i.seq > m.ack).slice(-40);
   for (const { b, a, d, g } of pending) { if (S.f[me]) S.f[me].in = { b, a, d, g }; step(S); }
-  off = S.f.map((f, i) => { const x = old ? old[i].x - f.x : 0, y = old ? old[i].y - f.y : 0; return Math.hypot(x, y) > 90 ? { x: 0, y: 0 } : { x, y }; });
+  off = S.f.map((f, i) => { const x = old ? old[i].x - f.x : 0, y = old ? old[i].y - f.y : 0; return Math.hypot(x, y) > (f.dash > 0 || was?.[i] > 0 ? 240 : 90) ? { x: 0, y: 0 } : { x, y }; });
   onEvents(ev); hud();
 }
 let scoreKey = '', offerKey = '';

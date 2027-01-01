@@ -27,7 +27,7 @@ const PUBLIC_WAIT = +(process.env.PUBLIC_WAIT || 15), MAX_ROOMS = 300; // second
 if (process.env.TEST_SECONDS) for (const m of Object.values(MODES)) m.time = +process.env.TEST_SECONDS; // short matches for the tests
 const accounts = makeAccounts(await openDb().catch((e) => { console.error('No accounts, the database did not open:', e.message); return null; }), whereIs);
 const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', mp3: 'audio/mpeg', jpg: 'image/jpeg' };
-const FILES = new Set(['index.html', 'style.css', 'painted.js', 'view.js', 'sim.js', 'map.js', 'bots.js', 'draw.js', 'heroes.js', 'beasts.js', 'scenes.js', 'stage.js', 'modes.js', 'horde.js', 'brood.js', 'client.js', 'binds.js', 'account.js', 'countries.js', 'music.js', 'story.js', 'lands.js', 'edges.js', 'sights.js', 'wonders.js', 'wilds.js', 'feral.js', 'saga.js', 'raid.js', 'dragon.js', 'wyrm.js', 'gear.js', 'tale.js', 'pals.js', 'world.js', 'brush.js', 'landmarks.js', 'town.js', 'mobs.js', 'mobkit.js', 'wolf.js', 'heromoves.js', 'easel.js', 'hero-gunner.js', 'hero-samurai.js', 'hero-necromancer.js', 'hero-pyromancer.js', 'hero-frost-witch.js', 'hero-ranger.js', 'hero-paladin.js', 'hero-assassin.js', 'hero-engineer.js', 'hero-shaman.js', 'hero-pirate.js', 'hero-vampire.js', 'hero-druid.js', 'hero-time-mage.js', 'hero-moon-reaper.js', 'hero-jester.js', 'hero-valkyrie.js', 'hero-golem.js', 'hero-bear.js', 'summons.js', 'spells.js', 'toon.js', 'touch.js', 'icons.js', 'regalia.js', 'bedrock.js', 'forge.js', 'aura.js', 'mobmoves.js']);
+const FILES = new Set(['index.html', 'style.css', 'painted.js', 'view.js', 'sim.js', 'map.js', 'bots.js', 'draw.js', 'heroes.js', 'beasts.js', 'scenes.js', 'stage.js', 'reticle.js', 'badges.js', 'modes.js', 'horde.js', 'brood.js', 'client.js', 'binds.js', 'account.js', 'countries.js', 'music.js', 'story.js', 'lands.js', 'edges.js', 'sights.js', 'wonders.js', 'wilds.js', 'feral.js', 'saga.js', 'raid.js', 'dragon.js', 'wyrm.js', 'gear.js', 'tale.js', 'pals.js', 'world.js', 'brush.js', 'landmarks.js', 'town.js', 'mobs.js', 'mobkit.js', 'wolf.js', 'heromoves.js', 'easel.js', 'hero-gunner.js', 'hero-samurai.js', 'hero-necromancer.js', 'hero-pyromancer.js', 'hero-frost-witch.js', 'hero-ranger.js', 'hero-paladin.js', 'hero-assassin.js', 'hero-engineer.js', 'hero-shaman.js', 'hero-pirate.js', 'hero-vampire.js', 'hero-druid.js', 'hero-time-mage.js', 'hero-moon-reaper.js', 'hero-jester.js', 'hero-valkyrie.js', 'hero-golem.js', 'hero-bear.js', 'summons.js', 'spells.js', 'toon.js', 'touch.js', 'icons.js', 'regalia.js', 'bedrock.js', 'forge.js', 'aura.js', 'mobmoves.js']);
 // Files are read and squeezed once and then kept in memory, until they change on disk. The tag is a fingerprint of what is inside:
 // a browser that still has the same one gets a short "nothing new" instead of the file.
 const shelf = new Map();
@@ -137,9 +137,10 @@ class Room {
     }));
     if (!this.s) this.lobby();
   }
-  // Everyone in a lobby plays a different fighter.
-  taken(cls, me) { return this.members.some((m) => m !== me && m.cls === cls); }
-  free(from) { let c = from; while (this.taken(c % CLASSES.length)) c++; return c % CLASSES.length; }
+  // Everyone plays a different fighter. In a private lobby only locking in (ready) claims one; online matches start by themselves, so there picking does.
+  taken(cls, me) { return this.members.some((m) => m !== me && m.cls === cls && (this.open || m.ready)); }
+  free(from) { let c = from; while (this.members.some((m) => m.cls === c % CLASSES.length)) c++; return c % CLASSES.length; }
+  get locked() { return this.open || this.members.length < 2 || this.members.every((m) => m.ready); } // alone there is nobody to wait for
   // How the match went, shown back in the lobby.
   sum() {
     const s = this.s, r = Math.round; for (const m of this.members) m.row = s.f.indexOf(m.f);
@@ -170,7 +171,7 @@ class Room {
     this.members.forEach((m, you) => send(m.ws, { lobby: { code: this.code, members, you, level: this.level, mode: this.mode, story: this.story ? { ...this.story, open: this.members[0].prof.cleared, prof: m.prof } : undefined, fill: this.fill, terrain: this.terrain, last: this.s ? undefined : this.last, row: m.row, playing: !!this.s, open: this.open, starts: Math.ceil(this.wait), lan: this.open ? '' : lan()[0] || '' } }));
   }
   start() {
-    if (this.s || (!this.fill && this.members.length < 2 && !MODES[this.mode].coop)) return;
+    if (this.s || !this.locked || (!this.fill && this.members.length < 2 && !MODES[this.mode].coop)) return;
     const f = this.members.map((m) => { m.q = []; m.ack = 0; m.seen = Date.now(); m.ready = false; m.f = makeFighter(this.title(m), m.cls); if (this.story) Object.assign(m.f, outfit(m.prof, m.cls, questOf(this.story.id), this.story.hard)); return m.f; });
     this.ledger = new Ledger(); this.match = randomUUID(); for (const m of this.members) if (m.pid) this.ledger.enter(m.pid, 0);
     const names = BOT_NAMES.filter((n) => !f.some((p) => p.name === n)).sort(() => Math.random() - 0.5);
@@ -262,7 +263,7 @@ wss.on('connection', (ws, req) => {
     else if (m.t === 'watch') { if (room.s) room.drop(me); } // a bot plays on, they look on
     else if (room.s && !(room.story && m.t === 'say')) return; // friends can chat during a quest
     else if (m.t === 'class' && Number.isInteger(m.cls) && CLASSES[m.cls]) { if (m.cls !== me.cls && !room.taken(m.cls, me)) { me.cls = m.cls; me.ready = false; } room.lobby(); }
-    else if (m.t === 'ready' && !room.open && typeof m.on === 'boolean') { me.ready = m.on; room.lobby(); } // tells the host they have settled on a fighter
+    else if (m.t === 'ready' && !room.open && typeof m.on === 'boolean') { me.ready = m.on && !room.taken(me.cls, me); room.lobby(); } // locking in: whoever does it first gets the fighter
     else if (m.t === 'say' && typeof m.text === 'string') {
       const text = m.text.replace(/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/gu, ' ').trim().slice(0, 120), now = Date.now();
       me.said = me.said.filter((t) => now - t < 8000); if (text && me.said.length < 6) { me.said.push(now); room.say(me, text); } // at most 6 lines in 8 seconds

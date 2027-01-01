@@ -69,27 +69,31 @@ export const CLASSES = [
     ['Rock roll', 'Roll over people in your way.', 6], ['Earthquake', 'Three growing shockwaves.', 32]] },
 ];
 // Abilities you place: held to preview, cast on release. Anything missing here casts on press.
-// Indexed by class, then ability (1 = Q, 2 = W, 4 = R). Sizes match the abilities below.
+// Indexed by class, then ability (1 = Q, 2 = W, 4 = R). len: how far the middle of a shot gets. w: how wide it hits. r: how big the blast is.
+// v: speed, as shots clip past corners in steps. ghost: walls do not stop it. floor: it runs along the ground instead of flying at chest height. body: needs room to stand. test/reticle.js checks them all.
 export const PREVIEW = [
-  { 1: { k: 'line', len: 860, r: 100 }, 2: { k: 'spot', far: 380, r: 100 }, 4: { k: 'spot', far: 600, r: 230 } },
+  { 1: { k: 'line', len: 890, w: 18, v: 540, r: 100 }, 2: { k: 'spot', far: 380, r: 100 }, 4: { k: 'spot', far: 600, r: 230 } },
   {},
   { 2: { k: 'spot', far: 460, r: 112 } },
-  { 1: { k: 'line', len: 600, r: 85 }, 4: { k: 'spot', far: 560, r: 180 } },
-  { 1: { k: 'line', len: 720, w: 24 }, 4: { k: 'spot', far: 520, r: 215 } },
-  { 1: { k: 'fan', len: 516, a: 0.42 }, 2: { k: 'spot', far: 220, r: 24 }, 4: { k: 'line', len: 2100, w: 52, ghost: true } },
-  { 1: { k: 'line', len: 576, w: 28 } },
+  { 1: { k: 'line', len: 626, w: 26, v: 500, r: 85 }, 4: { k: 'spot', far: 560, r: 180 } },
+  { 1: { k: 'line', len: 746, w: 24, v: 900 }, 4: { k: 'spot', far: 520, r: 215 } },
+  { 1: { k: 'rays', len: 542, w: 16, v: 860, at: [-0.39, -0.26, -0.13, 0, 0.13, 0.26, 0.39] }, 2: { k: 'spot', far: 220, r: 24, body: 20 }, 4: { k: 'line', len: 2126, w: 52, v: 1050, ghost: true } },
+  { 1: { k: 'line', len: 602, w: 28, v: 640 } },
   { 4: { k: 'target', far: 520 } },
-  { 1: { k: 'spot', far: 200, r: 24 }, 2: { k: 'spot', far: 420, r: 150 }, 4: { k: 'spot', far: 200, r: 34 } },
-  { 1: { k: 'spot', far: 200, r: 130 }, 2: { k: 'spot', far: 420, r: 105 } },
-  { 1: { k: 'line', len: 520, w: 26 }, 2: { k: 'spot', far: 300, r: 135 }, 4: { k: 'line', len: 800, w: 190, ghost: true } },
-  { 1: { k: 'fan', len: 520, a: 0.5 } },
+  { 1: { k: 'spot', far: 200, r: 24, body: 18 }, 2: { k: 'spot', far: 420, r: 150 }, 4: { k: 'spot', far: 200, r: 34, body: 18 } },
+  { 1: { k: 'spot', far: 200, r: 130, body: 20 }, 2: { k: 'spot', far: 420, r: 105 } },
+  { 1: { k: 'line', len: 548, w: 26, v: 950 }, 2: { k: 'spot', far: 300, r: 135 }, 4: { k: 'line', len: 870, w: 190, ghost: true, floor: true } },
+  { 1: { k: 'rays', len: 656, w: 22, v: 450, at: [-0.45, 0, 0.45] } },
   { 1: { k: 'spot', far: 430, r: 85 } },
   { 1: { k: 'spot', far: 420, r: 130 } },
-  { 1: { k: 'line', len: 470, w: 56 }, 2: { k: 'fan', len: 215, a: 0.85 }, 4: { k: 'spot', far: 420, r: 190 } },
-  { 1: { k: 'spot', far: 220, r: 24 } },
-  { 1: { k: 'line', len: 690, w: 24 }, 2: { k: 'fan', len: 230, a: 0.8 }, 4: { k: 'spot', far: 650, r: 190 } },
-  { 1: { k: 'line', len: 585, w: 46 }, 2: { k: 'line', len: 410, w: 96 } },
+  { 1: { k: 'line', len: 491, w: 56, v: 620 }, 2: { k: 'cone', len: 215, a: 0.85, floor: true }, 4: { k: 'spot', far: 420, r: 190 } },
+  { 1: { k: 'spot', far: 220, r: 24, body: 20 } },
+  { 1: { k: 'line', len: 698, w: 22, v: 960 }, 2: { k: 'cone', len: 230, a: 0.85, ghost: true, floor: true }, 4: { k: 'spot', far: 650, r: 190, body: 20 } },
+  { 1: { k: 'line', len: 598, w: 46, v: 440 }, 2: { k: 'line', len: 411, w: 96, ghost: true, floor: true } },
 ];
+// E for the classes that dash: speed and seconds. DASH_CUTS hurt whoever they pass. The rest teleport, at most BLINK far, or fly.
+export const DASH = { 0: [640, 0.3], 1: [1250, 0.2], 3: [900, 0.26], 4: [760, 0.36], 5: [820, 0.3], 6: [880, 0.32], 8: [820, 0.3], 9: [1050, 0.25], 10: [760, 0.34], 11: [880, 0.3], 12: [880, 0.29], 14: [1050, 0.24], 17: [640, 0.42] };
+export const DASH_CUTS = [1, 6, 9, 14, 17], BLINK = 270;
 const SKILLS = Q | SK_W | E | ULT;
 export const noInput = () => ({ b: 0, a: 0, d: 200, g: 0 });
 const SPAWNS = [[90, 90], [W - 90, 90], [90, H - 90], [W - 90, H - 90], [W / 2, 90], [W / 2, H - 90], [90, H / 2 + 100], [W - 90, H / 2 - 100]];
@@ -184,7 +188,7 @@ function player(s, p, i) {
 
   if (p.dash > 0) {
     p.dash = down(p.dash); p.x += p.dx * DT; p.y += p.dy * DT;
-    if ([1, 6, 9, 14, 17].includes(p.cls)) foes(s, i).forEach((o) => {
+    if (DASH_CUTS.includes(p.cls)) foes(s, i).forEach((o) => {
       if (dist(o, p) > 62 || p.hits.includes(o.key)) return;
       p.hits.push(o.key); s.ev.push({ t: 'cut', x: o.e.x, y: o.e.y, a: Math.atan2(p.dy, p.dx) });
       if (p.cls === 6) { damage(s, o.e, 22, i, 'holy'); afflict(o.e, 0.7, 0); push(o.e, Math.atan2(p.dy, p.dx), 420); }
@@ -322,34 +326,34 @@ const SKILL_W = [
   (s, p, i, a) => { for (let n = 0; n < 5; n++) zone(s, 'spike', p.x + Math.cos(a) * (75 + n * 72), p.y + Math.sin(a) * (75 + n * 72), 48, 0.18 + n * 0.08, i); s.ev.push({ t: 'stomp', x: p.x + Math.cos(a) * 30, y: p.y + Math.sin(a) * 30 }); },
 ];
 const SKILL_E = [
-  (s, p, i, a) => { lunge(p, a, 640, 0.3); p.inv = Math.max(p.inv, 0.32); p.heat = 0; s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
-  (s, p, i, a) => { lunge(p, a, 1250, 0.2); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
+  (s, p, i, a) => { lunge(p, a, ...DASH[p.cls]); p.inv = Math.max(p.inv, 0.32); p.heat = 0; s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
+  (s, p, i, a) => { lunge(p, a, ...DASH[p.cls]); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
   (s, p, i) => {
-    const to = spot(p, 270); s.ev.push({ t: 'blink', i, x: p.x, y: p.y });
+    const to = spot(p, BLINK); s.ev.push({ t: 'blink', i, x: p.x, y: p.y });
     if (solid(to.x, to.y)) { const a = p.in.a, d = Math.hypot(to.x - p.x, to.y - p.y); for (let k = d; k > 0 && solid(to.x, to.y); k -= 10) { to.x = p.x + Math.cos(a) * k; to.y = p.y + Math.sin(a) * k; } }
     p.x = to.x; p.y = to.y; collide(p, R); if (p.cls === 2) p.inv = Math.max(p.inv, 0.25); s.ev.push({ t: 'blink', i, x: p.x, y: p.y });
   },
-  (s, p, i, a) => { lunge(p, a, 900, 0.26); p.burn = 0; s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
-  (s, p, i, a) => { lunge(p, a, 760, 0.36); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
-  (s, p, i, a) => { lunge(p, a, 820, 0.3); p.inv = Math.max(p.inv, 0.2); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
-  (s, p, i, a) => { lunge(p, a, 880, 0.32); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
+  (s, p, i, a) => { lunge(p, a, ...DASH[p.cls]); p.burn = 0; s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
+  (s, p, i, a) => { lunge(p, a, ...DASH[p.cls]); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
+  (s, p, i, a) => { lunge(p, a, ...DASH[p.cls]); p.inv = Math.max(p.inv, 0.2); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
+  (s, p, i, a) => { lunge(p, a, ...DASH[p.cls]); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
   (s, p, i, a) => {
     s.ev.push({ t: 'blink', i, x: p.x, y: p.y }); const o = target(s, p, i, 360);
     if (o) { behind(p, o); damage(s, o.e, 10, i, 'blade'); s.ev.push({ t: 'cut', x: o.x, y: o.y, a }); } else SKILL_E[2](s, p, i);
   },
-  (s, p, i, a) => { boom(s, p.x, p.y, 95, 18, i, 'rocket', 420); lunge(p, a, 820, 0.3); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
-  (s, p, i, a) => { lunge(p, a, 1050, 0.25); p.inv = Math.max(p.inv, 0.27); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
-  (s, p, i, a) => { lunge(p, a, 760, 0.34); p.inv = Math.max(p.inv, 0.34); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
-  (s, p, i, a) => { lunge(p, a, 880, 0.3); p.inv = Math.max(p.inv, 0.32); p.burn = 0; s.ev.push({ t: 'melt', i, x: p.x, y: p.y }); },
-  (s, p, i, a) => { lunge(p, a, 880, 0.29); p.inv = Math.max(p.inv, 0.2); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
+  (s, p, i, a) => { boom(s, p.x, p.y, 95, 18, i, 'rocket', 420); lunge(p, a, ...DASH[p.cls]); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
+  (s, p, i, a) => { lunge(p, a, ...DASH[p.cls]); p.inv = Math.max(p.inv, 0.27); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
+  (s, p, i, a) => { lunge(p, a, ...DASH[p.cls]); p.inv = Math.max(p.inv, 0.34); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
+  (s, p, i, a) => { lunge(p, a, ...DASH[p.cls]); p.inv = Math.max(p.inv, 0.32); p.burn = 0; s.ev.push({ t: 'melt', i, x: p.x, y: p.y }); },
+  (s, p, i, a) => { lunge(p, a, ...DASH[p.cls]); p.inv = Math.max(p.inv, 0.2); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
   (s, p, i) => SKILL_E[2](s, p, i),
-  (s, p, i, a) => { lunge(p, a, 1050, 0.24); p.inv = Math.max(p.inv, 0.26); s.ev.push({ t: 'moonstep', i, x: p.x, y: p.y, a }); },
+  (s, p, i, a) => { lunge(p, a, ...DASH[p.cls]); p.inv = Math.max(p.inv, 0.26); s.ev.push({ t: 'moonstep', i, x: p.x, y: p.y, a }); },
   (s, p, i) => {
     const o = target(s, p, i, 430); if (!o || o.e.k === 'dragon' || o.e.k === 'morrakh') { SKILL_E[2](s, p, i); return; }
     s.ev.push({ t: 'blink', i, x: p.x, y: p.y }, { t: 'blink', i, x: o.x, y: o.y }); [p.x, p.y, o.e.x, o.e.y] = [o.x, o.y, p.x, p.y]; p.inv = Math.max(p.inv, 0.35); damage(s, o.e, 12, i, 'ball'); afflict(o.e, 0.35, 1.2);
   },
   (s, p, i) => fly(s, p, i, 320, 0.42, 0),
-  (s, p, i, a) => { lunge(p, a, 640, 0.42); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
+  (s, p, i, a) => { lunge(p, a, ...DASH[p.cls]); s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); },
 ];
 function fly(s, p, i, far, t, sky) { const q = spot(p, far); collide(q, R); p.ax = q.x; p.ay = q.y; p.air = p.airT = t; p.sky = sky; p.vx = p.vy = p.kx = p.ky = 0; s.ev.push({ t: 'dash', i, x: p.x, y: p.y }); if (sky) zone(s, 'sky', q.x, q.y, 190, t, i); }
 const ULTS = [

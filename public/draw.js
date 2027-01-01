@@ -1,4 +1,5 @@
-import { CLASSES, PREVIEW, HEAL_WAIT, target } from './sim.js';
+import { CLASSES, HEAL_WAIT } from './sim.js';
+import { paint as preview } from './reticle.js';
 import { drawHero, flame as fire } from './heroes.js';
 import { drawTurret, drawBeast, drawCrystal, drawAltar, drawOrb } from './beasts.js';
 import { drawMob, drawMorrakh, drawLane, lanesOn, ready, drawSummon, drawShot, drawThing, drawFire, flies, summonTall, zoneArt, fxArt, fxFloor, rolling, shell, daze, warm, backdrop, air, prop } from './painted.js';
@@ -7,7 +8,7 @@ import { SIZE, drawMark } from './brood.js';
 import { MINI } from './horde.js';
 import { GATE, HOT } from './saga.js';
 import { RAID, drawWarning } from './raid.js';
-import { toonFloor, toonFx, toonZone, toonSky, toonShot, toonPose, toonAura, toonDash, toonFlames, toonShield, toonGuard, toonStars, toonSlow, toonRope, toonPool, lamps } from './toon.js';
+import { toonFloor, toonFx, toonZone, toonSky, toonShot, toonPose, toonAura, toonDash, toonRush, rush, toonFlames, toonShield, toonGuard, toonStars, toonSlow, toonRope, toonPool, lamps } from './toon.js';
 import { strength, questOf, levelOf } from './story.js';
 import { style } from './heroes.js';
 import { settle, frameOf, topOf, bodyOf } from './heromoves.js';
@@ -311,21 +312,7 @@ export function portrait(c, cls, zoom = 2, y = 0.9, gear, time = 1, tall = false
 }
 
 // ---------- frame ----------
-// Where a held ability will land. Grey while it is still on cooldown.
-function preview(s, me, n, at) {
-  const p = s.f[me], v = PREVIEW[p.cls][n] ?? (n === 3 ? { k: 'line', len: 210, w: 20, ghost: true } : null); if (!v) return;
-  const c = p.cd[n] > 0 ? '#aab5ba' : '#ffe27a', cos = Math.cos(at.a), sin = Math.sin(at.a); g.lineCap = 'butt';
-  if (v.k === 'line') {
-    let d = 26; while (d < v.len && (v.ghost || !solid(p.x + cos * d, p.y + sin * d))) d += 8;
-    const w = v.w ?? 18; g.save(); g.translate(p.x, p.y - 20); g.rotate(at.a); g.beginPath(); g.rect(26, -w / 2, d - 26, w); fill(c + '40'); line(c, 2); g.restore();
-    if (v.r) { circle(p.x + cos * d, p.y - 20 + sin * d, v.r); fill(c + '20'); line(c, 2); }
-  } else if (v.k === 'fan') { g.beginPath(); g.moveTo(p.x, p.y - 20); g.arc(p.x, p.y - 20, v.len, at.a - v.a, at.a + v.a); g.closePath(); fill(c + '35'); line(c, 2); }
-  else {
-    g.setLineDash([10, 9]); circle(p.x, p.y, v.far); line(c + '90', 2); g.setLineDash([]);
-    if (v.k === 'spot') { const d = Math.min(v.far, at.d); circle(Math.max(20, Math.min(W - 20, p.x + cos * d)), Math.max(20, Math.min(H - 20, p.y + sin * d)), v.r); fill(c + '40'); line(c, 3); }
-    else { const o = target(s, { ...p, in: { ...p.in, a: at.a, d: at.d } }, me, v.far); if (o) { circle(o.x, o.y, 34); fill('#ff4b4b40'); line('#ff4b4b', 4); } }
-  }
-}
+const echo = (f, i, time) => ({ ghost: (q, a) => { g.save(); g.globalAlpha = a; g.translate(q.x, q.y); g.scale(1.12, 1.12); posed('p' + i, f.form > 0 || f.cls === 17 ? 170 : 130, 0, () => drawHero(g, f, time + i), false); g.restore(); } }); // a fighter drawn again where they just were
 // The town, painted the same way as a story mode fight. fn draws the people. Returns where the view ended up.
 export function townView(cx, time, fn) {
   measure('town');
@@ -336,6 +323,7 @@ export function townView(cx, time, fn) {
 let hillY = 0, hillAt = ''; // on a hill the view goes up and down too
 export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
   phone = touch; clock = time; tidy(); useMap(s?.map ?? MENU); bare = !!s?.crystal; side = style.tall = !!MAPS[MAP].side; if (side) measure(MAP);
+  if (s && !side && !calm) rush(s, me, time);
   const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight, p = s?.f[me];
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const k = cam.k = side ? Math.max(h / SIGHT, w / W) : Math.max(w / 1240, h / 800);
@@ -399,8 +387,8 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
     } });
     const low = fx.filter((q) => q.tx !== undefined || inView(q.x, q.y, (q.r || 0) + 80)); film('marks', 0.03, low.length, () => { for (const q of low) { g.save(); (side ? fxFloor : toonFloor)(g, q, Math.min(1, q.age / q.life)); g.restore(); } });
     if (touch && at?.o && p && p.dead <= 0) { const q = at.o, r = Math.max(24, q.r + 8); g.lineCap = 'butt'; for (const [c, w] of [[INK + 'a0', 7], ['#ff5a4a', 3.5]]) for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(q.x, q.y + 2, r, r * 0.62, 0, time * 1.6 + i * TAU / 4, time * 1.6 + i * TAU / 4 + 1); line(c, w); } } // who auto aim has picked
-    if (held && p && p.dead <= 0) preview(s, me, held, at);
-    if (!side) s.f.forEach((f, i) => { if (f.dead <= 0) { g.save(); toonDash(g, f, i, time, { ghost: (q, a) => { g.save(); g.globalAlpha = a; g.translate(q.x, q.y); g.scale(1.12, 1.12); posed('p' + i, f.form > 0 || f.cls === 17 ? 170 : 130, 0, () => drawHero(g, f, time + i), false); g.restore(); } }); g.restore(); } });
+    if (held && p && p.dead <= 0) preview(g, s, me, held, at, calm ? 0 : time);
+    if (!side) s.f.forEach((f, i) => { if (f.dead <= 0) { g.save(); toonDash(g, f, i, time, echo(f, i, time)); g.restore(); } });
     // Everything standing is drawn back to front with the walls.
     const list = [];
     if (s.crystal) list.push({ x: s.crystal.x, y: s.crystal.y + 60, d: () => { glow(s.crystal.x, s.crystal.y - 60, 170, '#4bb7e6', 0.35); drawCrystal(g, s.crystal, time); } });
@@ -491,6 +479,7 @@ export function draw(s, me, dt, time, aim, touch, held = 0, at = null) {
       if (q.k === 'soul') { glow(q.x, y, 42, '#5fe3a1', 0.8);  if (Math.random() < 0.5) sparks(q.x, y, 1, '#5fe3a1', 30, 6); }
       if (q.k === 'fireball') { glow(q.x, y, 75, '#ff7a22', 0.95);  sparks(q.x, y, 1, '#ff9a2a', 60, 8); }
     }, 32);
+    if (!side && !calm) s.f.forEach((f, i) => { if (f.dead <= 0) { g.save(); toonRush(g, f, i, time, echo(f, i, time)); g.restore(); } });
     if (!side) { s.f.forEach((f) => { if (f.flame > 0 && f.dead <= 0) toonFlames(g, f.x, f.y - 20, f.in.a, time); }); film('sky', 0.03, zones.length, () => { for (const z of zones) { g.save(); toonSky(g, z, time, s.f[z.o]); g.restore(); } }); }
     s.f.forEach((f) => { if (f.flame > 0 && f.dead <= 0 && side) { for (let i = 0; i < 3; i++) { const a = f.in.a + (Math.random() - 0.5) * 0.62, v = 420 + Math.random() * 170; bits.push({ x: f.x + Math.cos(a) * 32, y: f.y - 20 + Math.sin(a) * 32, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, l: 0.3 + Math.random() * 0.12, color: ['#ffe27a', '#ff9a2a', '#e2451f'][i], s: 13, grow: 1 }); } glow(f.x + Math.cos(f.in.a) * 110, f.y - 20 + Math.sin(f.in.a) * 110, 150, '#ff7a22', 0.45); } if (f.dash > 0 && f.dead <= 0 && side) sparks(f.x, f.y - 20, 2, f.cls === 1 ? '#eef3f2' : f.cls === 3 || f.cls === 8 ? '#ff9a2a' : f.cls === 9 ? '#8fe9ff' : f.cls === 11 ? '#7a2f52' : '#cfd3cc', 50, 10); });
   } else for (let r = 0; r < ROWS; r++) walls(r);

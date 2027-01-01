@@ -33,7 +33,7 @@ try {
   const p1 = await conn({ t: 'quick', mode: 'ffa' }, A), p2 = await conn({ t: 'quick', mode: 'ffa' }, B), twin = await conn({ t: 'quick', mode: 'ffa' }, A);
   assert.equal(p1.lobby.code, p2.lobby.code); assert.notEqual(p1.lobby.code, twin.lobby.code, 'one account cannot fill two seats'); assert.deepEqual(p2.lobby.members.map((m) => [m.name, m.country, m.signed]), [[full, 'SG', true], [`Phoenix#${b.me.tag}`, 'JP', true]]);
   const g1 = await conn({ t: 'quick', mode: 'hill' }, A), g2 = await conn({ t: 'quick', mode: 'hill', name: `phoenix#${a.me.tag}` }); assert.equal(g2.lobby.members[1].name, `phoenix${a.me.tag}`, 'guests cannot wear a number');
-  const h1 = await conn({ t: 'create' }, A), h2 = await conn({ t: 'join', code: h1.lobby.code }, B); h1.send({ t: 'start' });
+  const h1 = await conn({ t: 'create' }, A), h2 = await conn({ t: 'join', code: h1.lobby.code }, B); for (const c of [h1, h2]) c.send({ t: 'ready', on: true }); await wait(60); h1.send({ t: 'start' });
   const evil = await conn({ t: 'create', name: 'Mallory' }, A, { origin: 'https://evil.example' }); assert.equal(evil.lobby.members[0].name, 'Mallory', 'another site cannot play as you');
   const c1 = await conn({ t: 'quick', mode: 'boss' }, A), c2 = await conn({ t: 'quick', mode: 'boss' }, B);
   const until = async (ok, ms) => { for (const end = Date.now() + ms; !ok() && Date.now() < end;) await wait(50); };

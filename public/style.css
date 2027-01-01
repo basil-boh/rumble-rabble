@@ -74,10 +74,10 @@ h2 { font-size: 40px; line-height: 1; margin: 0; letter-spacing: .06em; } #invit
 #mode { position: relative; border: 3px solid var(--ink); border-radius: 3px; overflow: hidden; } #scene { display: block; width: 100%; aspect-ratio: 760 / 316; object-fit: cover; object-position: 50% 100%; } #modebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--ink); padding: 5px 10px 6px; } #mode h3 { margin: 0; font-size: 20px; line-height: 1.1; color: #ffe3a0; }
 #modetag { flex: none; background: #7a2230; color: #fff; font-weight: 800; font-size: 12px; padding: 3px 9px; border-radius: 3px; } #modetag.team { background: #1f6562; }
 #modetext { margin: 7px 0 0; font-size: 14px; line-height: 1.35; min-height: 57px; } #who { margin: 8px 0 0; font-size: 21px; line-height: 1.1; border-top: 2px solid #1d2a2b30; padding-top: 9px; } #about p { margin: 2px 0 5px; font-size: 14px; } #about dl { font-size: 13px; line-height: 1.3; }
-#slots { margin: 8px 0; } #opts { gap: 8px 18px; } #opts .row { font-size: 13.5px; } #opts select { font-size: 14px; padding: 3px 6px; } #go { margin-top: auto; padding: 8px 0 0; display: flex; flex-wrap: wrap; gap: 8px; position: sticky; bottom: -16px; background: var(--paper); } #go #wait { margin: 0; font-size: 14px; width: 100%; } #go #wait:empty { display: none; } #go .big { margin-top: 0; flex: 1; width: auto; } #go #leave { margin: 0; padding: 5px 14px; }
-@media (max-width: 860px) { #scene { aspect-ratio: 760 / 230; } #modetext { min-height: 0; } #cols { grid-template-columns: 1.3fr 1fr; } #go { position: sticky; bottom: -16px; background: var(--paper); padding-bottom: 8px; } }
-@media (max-width: 860px) and (orientation: portrait) { /* one column: mode, fighter, details, then settings, with Start always in reach */
-  #cols { display: flex; flex-direction: column; gap: 0; } #left, #right { display: contents; } #mode { flex: none; order: 1; } #modetext { order: 2; } #modebox { order: 3; margin-top: 10px; } #fighterhead { order: 4; } #classes { order: 4; } #who { order: 5; } #about { order: 6; } #slots { order: 7; } #opts { order: 8; } #go { order: 9; z-index: 2; } }
+#slots { margin: 8px 0; } #opts { gap: 8px 18px; } #opts .row { font-size: 13.5px; } #opts select { font-size: 14px; padding: 3px 6px; } #go { margin-top: auto; padding: 8px 0 0; display: flex; flex-wrap: wrap; gap: 8px; } #go #wait { margin: 0; font-size: 14px; width: 100%; } #go #wait:empty { display: none; } #go .big { margin-top: 0; flex: 1; width: auto; } #go #leave { margin: 0; padding: 5px 14px; }
+@media (max-width: 860px) { #scene { aspect-ratio: 760 / 230; } #modetext { min-height: 0; } #cols { grid-template-columns: 1.3fr 1fr; } #go { padding-bottom: 8px; } }
+@media (max-width: 860px) and (orientation: portrait) { /* one column: mode, fighter, details, then settings and Start */
+  #cols { display: flex; flex-direction: column; gap: 0; } #left, #right { display: contents; } #mode { flex: none; order: 1; } #modetext { order: 2; } #modebox { order: 3; margin-top: 10px; } #fighterhead { order: 4; } #classes { order: 4; } #who { order: 5; } #about { order: 6; } #slots { order: 7; } #opts { order: 8; } #go { order: 9; } }
 /* the picture tiles on the home page */
 #want button:first-child { grid-column: 1 / -1; height: 42px; } #want button:first-child canvas { width: 150px; } #want button:not(:first-child) canvas { width: 72px; } #want button { font-size: 13.5px; }
 #gang { display: block; width: 100%; flex: 1 1 90px; min-height: 0; height: 90px; object-fit: cover; object-position: 50% 100%; border: 2px solid var(--ink); border-radius: 3px; margin-bottom: 10px; }
@@ -87,7 +87,7 @@ h2 { font-size: 40px; line-height: 1; margin: 0; letter-spacing: .06em; } #invit
 @media (max-height: 480px) { #gang { display: none; } }
 @media (max-width: 860px) { .picks button:not(:first-child) small, #modes small { display: none; } .card .picks button { font-size: 12px; line-height: 1.1; padding-right: 3px; } .card #classes button { font-size: 11.5px !important; } }
 @media (max-width: 860px) and (orientation: portrait) { #want button:first-child canvas { width: 104px; } #want button:first-child { font-size: 13.5px; } }
-@media (max-width: 860px) and (orientation: landscape), (max-height: 480px) { #want button:not(:first-child) canvas, .picks canvas { width: 46px; } #go { bottom: -12px; } }
+@media (max-width: 860px) and (orientation: landscape), (max-height: 480px) { #want button:not(:first-child) canvas, .picks canvas { width: 46px; } }
 /* terrain strip: seven little maps in the same dark panel */
 #modebox h3 + #terrains { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; } #modes + h3 { margin-top: 9px; }
 .card #terrains button { padding: 0 0 2px; font-size: 11.5px; line-height: 1.25; overflow: hidden; background: #2d4143; color: #f4ecd8; border-color: #4a6163; } #terrains canvas { display: block; width: 100%; height: 36px; object-fit: cover; margin-bottom: 2px; }
@@ -146,7 +146,7 @@ h2 { font-size: 40px; line-height: 1; margin: 0; letter-spacing: .06em; } #invit
 @media (max-width: 1500px) { #lobby #invitetext { max-width: 150px; line-height: 1.2; } }
 
 /* confirming a fighter, and the lobby chat */
-#slots li.ready { background: var(--moss); color: #fff; } #slots li.ready small { color: #fff; } .card #ready[aria-pressed=true] { background: var(--moss); color: #fff; } .card #ready[aria-pressed=true]:hover { background: #42685c; } .card #start.early { background: transparent; } .card #start.early:hover { background: #ded1ae; } #go .big { min-width: 170px; font-size: 21px; }
+#slots li.ready { background: var(--moss); color: #fff; } #slots li.ready small { color: #fff; } .card #ready[aria-pressed=true] { background: var(--moss); color: #fff; } .card #ready[aria-pressed=true]:hover { background: #42685c; } #go .big { min-width: 170px; font-size: 21px; }
 #lobby.chatty { width: min(1420px, calc((100vw - 20px) / var(--z, 1))); } #lobby.chatty #cols { grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr) 236px; }
 #chat { display: flex; flex-direction: column; min-width: 0; } #cols > #chat { height: 0; min-height: 100%; border: 2px solid var(--ink); border-radius: 3px; overflow: hidden; }
 #chattop { display: flex; align-items: center; justify-content: space-between; background: var(--ink); padding: 8px 10px; } #chattop h3 { margin: 0; font-size: 17px; line-height: 1; color: #ffe3a0; } .card #chatclose { padding: 5px 12px; font-size: 14px; color: #f4ecd8; border-color: #6d8486; } .card #chatclose:hover { background: #3d5658; } #cols #chatclose { display: none; }
@@ -341,3 +341,22 @@ h2 { font-size: 40px; line-height: 1; margin: 0; letter-spacing: .06em; } #invit
 }
 @media (max-width: 760px) and (orientation: landscape) { .pocket h1 { font-size: 27px; line-height: 42px; } .pocket #ways { grid-template-columns: minmax(0, 1fr) 160px; } .pocket #home #want button { font-size: 10px; } .pocket #home #quick { font-size: 17px; } .pocket #who-am-i button { padding: 0 9px; } .pocket #guest label:not(.now) input { width: 108px; } }
 @media (prefers-reduced-motion: reduce) { .pocket #home, .pocket #home * { animation: none !important; transition: none !important; } }
+
+/* fighter cards: the picture fills the card down to a dark strip with the name, whatever height the row has */
+.card #classes button { display: flex; flex-direction: column; padding: 0; line-height: 1; background: var(--moss); container-type: inline-size; --strip: 27px; }
+#classes canvas { flex: 1 0 auto; margin: 0 !important; } #classes .name { flex: none; height: var(--strip); line-height: var(--strip); width: 100%; background: var(--ink); color: #fff; text-align: center; white-space: nowrap; font-size: min(14.5px, 13.2cqw); }
+.card #classes button[aria-pressed=true] { background: #f3cf86; } #classes button[aria-pressed=true] .name { background: var(--blood); }
+.card #classes button:disabled { background: #b9b19a; border-color: #77725f; } #classes button:disabled .name { background: #77725f; color: #f2ecd9; } #classes button:disabled canvas { background: none; }
+#classes .tag { bottom: calc(var(--strip) + 3px); }
+@media (max-height: 480px), (max-width: 620px) { .card #classes button { --strip: 22px; } #classes canvas { height: 60px !important; } }
+#opts .k-open { padding: 4px 12px; font-size: 14px; margin: 0; }
+@media (min-width: 861px) and (min-height: 481px) and (max-height: 845px) { #classes canvas { height: 54px; } .card #classes button { --strip: 24px; } #lobby { padding: 4px 20px 6px; } #cols { margin-top: 5px; } #lobby #slots { margin: 5px 0; } #slots li { padding: 1px 4px; } #opts { gap: 4px 16px; } #opts .row { font-size: 13px; } #go { padding-top: 2px; } }
+#classes .eyed .tag:not(:empty) { background: #f2ecd9; color: var(--ink); } .card #go .big:disabled { opacity: .5; cursor: not-allowed; }
+
+/* title medals on the results screen: they drop in one after another */
+.badge { flex: none; display: block; width: 62px; height: 62px; } .badge svg { display: block; width: 100%; height: 100%; }
+#r-best li { display: flex; align-items: center; gap: 9px; padding: 7px 9px 7px 6px; } #r-best li > div { min-width: 0; } #r-star .badge { width: 72px; height: 72px; margin: -4px -4px -4px 0; }
+#report:not([hidden]) .badge { animation: medal .5s cubic-bezier(.3, 1.5, .5, 1) backwards; } #r-best li:nth-child(1) .badge { animation-delay: .15s; } #r-best li:nth-child(2) .badge { animation-delay: .27s; } #r-best li:nth-child(3) .badge { animation-delay: .39s; } #r-best li:nth-child(4) .badge { animation-delay: .51s; }
+@keyframes medal { from { opacity: 0; transform: scale(1.9) rotate(-22deg); } } @media (prefers-reduced-motion: reduce) { #report:not([hidden]) .badge { animation: none; } }
+@media (max-width: 900px), (max-height: 480px) { .badge { width: 50px; height: 50px; } #r-star .badge { width: 46px; height: 46px; } #r-best { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 480px) { .badge { width: 42px; height: 42px; } #r-best li { gap: 6px; } }

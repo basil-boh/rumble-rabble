@@ -16,9 +16,11 @@ try {
   const a = await conn({ t: 'create', name: 'P0' }), code = a.lobby.code, all = [a];
   for (let i = 1; i < 5; i++) all.push(await conn({ t: 'join', code: code.toLowerCase(), name: 'P' + i }));
   assert.equal(a.lobby.members.length, 5);
-  all[2].send({ t: 'class', cls: 9 }); all[2].send({ t: 'class', cls: 99 }); await wait(60); assert.equal(a.lobby.members[2].cls, 9); all[3].send({ t: 'class', cls: 9 }); await wait(60); assert.notEqual(a.lobby.members[3].cls, 9, 'no two players share a fighter'); assert.equal(new Set(a.lobby.members.map((m) => m.cls)).size, 5);
+  all[2].send({ t: 'class', cls: 9 }); all[2].send({ t: 'class', cls: 99 }); await wait(60); assert.equal(a.lobby.members[2].cls, 9); all[3].send({ t: 'class', cls: 9 }); await wait(60); assert.equal(a.lobby.members[3].cls, 9, 'a fighter nobody has locked in is open to everyone');
   // Confirming a fighter, and lobby chat.
   all[2].send({ t: 'ready', on: true }); all[3].send({ t: 'ready', on: 'x' }); await wait(60); assert.deepEqual(a.lobby.members.map((m) => m.ready), [false, false, true, false, false]);
+  all[3].send({ t: 'ready', on: true }); await wait(60); assert(!a.lobby.members[3].ready, 'whoever locks in first gets the fighter'); all[4].send({ t: 'class', cls: 9 }); await wait(60); assert.notEqual(a.lobby.members[4].cls, 9, 'a locked-in fighter cannot be picked');
+  all[3].send({ t: 'class', cls: 8 });
   all[2].send({ t: 'class', cls: 9 }); await wait(60); assert(a.lobby.members[2].ready, 'same fighter, still ready'); all[2].send({ t: 'class', cls: 12 }); await wait(60); assert(!a.lobby.members[2].ready, 'a new fighter must be confirmed again'); all[2].send({ t: 'ready', on: true });
   all[1].send({ t: 'say', text: '  hi <b>\n\u202e there ' }); all[1].send({ t: 'say', text: '   ' }); all[1].send({ t: 'say', text: 5 }); await wait(60); const said = (c) => c.chat.filter((l) => l.by);
   assert.deepEqual(said(a), [{ by: 'P1', text: 'hi <b>   there' }]); assert.equal(said(all[1])[0].you, true); assert(all[4].chat.some((l) => l.text === 'P3 joined'), 'late arrivals see what was said');
@@ -30,7 +32,8 @@ try {
   a.ws.send('junk'); a.ws.send('null'); a.send({ t: 'in', b: 'x' }); a.send({ t: 'in', b: 1, seq: 1, a: 'x', d: null });
   all[1].send({ t: 'opts', mode: 'boss' }); a.send({ t: 'opts', mode: 'constructor' }); await wait(60); assert.equal(a.lobby.mode, 'ffa', 'only the host picks, and only real modes');
   a.send({ t: 'opts', mode: 'crystal' }); await wait(60); assert.equal(a.lobby.mode, 'crystal');
-  watched = a; a.send({ t: 'start' }); await wait(200); assert(a.game.s.crystal.hp > 0); assert(a.lobby.members.every((m) => !m.ready), 'everyone confirms again next time');
+  for (const c of all.slice(1, 4)) c.send({ t: 'ready', on: true }); a.send({ t: 'start' }); await wait(100); assert(!a.lobby.playing, 'nobody starts until everyone has locked in, the host too');
+  watched = a; a.send({ t: 'ready', on: true }); a.send({ t: 'start' }); await wait(200); assert(a.game.s.crystal.hp > 0); assert(a.lobby.members.every((m) => !m.ready), 'everyone confirms again next time');
   assert.equal(a.game.s.f.length, 5); assert.equal(a.game.s.f.filter((f) => f.level >= 0).length, 1);
   assert.equal(new Set(all.slice(0, 4).map((c) => c.game.you)).size, 4);
   // Joining a lobby mid-match means watching; giving up your fighter hands it to a bot.
@@ -60,7 +63,7 @@ try {
   for (let i = 0; i < 20; i++) t2.send({ t: 'say', text: 'spam' }); await wait(80); assert.equal(t1.got.filter((m) => m.said).length, 5, 'no flooding'); t2.send({ t: 'look', cls: 99 }); t2.send({ t: 'start' }); t2.ws.send('null'); await wait(320); t2.send({ t: 'look', cls: 4 }); await wait(60); assert.equal(last(t1, 'come').cls, 4);
   assert.equal((await (await fetch(`http://localhost:${port}/status`)).json()).town, 2); t2.ws.close(); await wait(60); assert.equal(last(t1, 'gone'), id(t2)); t1.ws.close(); await wait(60); assert.equal((await (await fetch(`http://localhost:${port}/status`)).json()).town, 0);
   // Friends can talk during a quest.
-  const s1 = await conn({ t: 'create', name: 'S1', quest: '1-1' }), s2 = await conn({ t: 'join', code: s1.lobby.code, name: 'S2' }); s1.send({ t: 'start' }); await wait(150); assert(s1.lobby.playing); s2.send({ t: 'say', text: 'left side' }); await wait(60); assert.equal(s1.chat.at(-1).text, 'left side');
+  const s1 = await conn({ t: 'create', name: 'S1', quest: '1-1' }), s2 = await conn({ t: 'join', code: s1.lobby.code, name: 'S2' }); for (const c of [s1, s2]) c.send({ t: 'ready', on: true }); await wait(60); s1.send({ t: 'start' }); await wait(150); assert(s1.lobby.playing); s2.send({ t: 'say', text: 'left side' }); await wait(60); assert.equal(s1.chat.at(-1).text, 'left side');
   // Files come with a tag, and nobody downloads the same one twice.
   const js = await fetch(`http://localhost:${port}/client.js`), tag = js.headers.get('etag'); assert.equal(js.status, 200); assert(tag && (await js.text()).length > 5e4);
   assert.equal((await fetch(`http://localhost:${port}/client.js`, { headers: { 'if-none-match': tag } })).status, 304); assert.equal((await fetch(`http://localhost:${port}/client.js`, { headers: { 'if-none-match': 'W/"old"' } })).status, 200);
