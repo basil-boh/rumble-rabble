@@ -291,3 +291,53 @@ h2 { font-size: 40px; line-height: 1; margin: 0; letter-spacing: .06em; } #invit
 .strip :is(.card, #x) .now label { flex: 1 1 0; min-width: 0; margin: 0; font-size: 12.5px; line-height: 22px; white-space: nowrap; } .strip :is(.card, #x) .now :is(small, p, .plain) { display: none; }
 .strip :is(.card, #x) .now :is(input, select) { display: block; width: 100%; height: 36px; margin: 0; padding: 0 9px; font-size: 16px; } .strip :is(.card, #x) .now button { flex: none; width: auto; height: 36px; margin: 0; padding: 0 14px; font-size: 16px; white-space: nowrap; }
 .strip :is(.card, #x) label.now { align-items: center; padding: 0 12px; font-size: 14px; white-space: nowrap; } .strip :is(.card, #x) label.now input { flex: 1; width: auto; }
+/* The start screen on a phone: no card, but the chosen mode as a full-screen scene with the choices in a bar below. See stage.js. */
+#stage, #tofriends { display: none; }
+.pocket #home { --side: max(14px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); inset: 0; transform: none; width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; border: 0; outline: 0; border-radius: 0; overflow: hidden; background: var(--ink); }
+.pocket #heroes { display: none; }
+.pocket #stage { display: block; position: absolute; inset: 0; overflow: hidden; background: var(--ink); } .strip #stage { visibility: visible; }
+#stage .set { position: absolute; left: 50%; animation: wipe .46s cubic-bezier(.5, 0, .2, 1) backwards; } #stage .set > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#stage .who { position: absolute; width: 0; height: 0; animation: runin .5s linear var(--wait) backwards; } #stage .who canvas { position: absolute; max-width: none; transform-origin: 50% 80%; animation: breathe var(--t) ease-in-out infinite alternate; }
+#stage .jump { position: absolute; transform-origin: 0 0; animation: leap .68s var(--wait) backwards; } #stage .fall { animation-name: fall; }
+#stage .shade { position: absolute; width: calc(44 * var(--k)); height: calc(13 * var(--k)); margin: calc(-6 * var(--k)) 0 0 calc(-22 * var(--k)); border-radius: 50%; background: #0005; }
+#stage .dust { position: absolute; width: calc(74 * var(--k)); height: calc(16 * var(--k)); margin: calc(-9 * var(--k)) 0 0 calc(-37 * var(--k)); border-radius: 50%; background: radial-gradient(closest-side, #fff0 45%, #fff6dccc 70%, #fff0); opacity: 0; animation: dust .42s ease-out calc(var(--wait) + .47s); }
+#stage .mote { position: absolute; bottom: 4%; width: 6px; height: 6px; border-radius: 50%; opacity: 0; pointer-events: none; animation: mote var(--t) linear var(--d) infinite; }
+#stage.rest :is(.mote, .who canvas) { animation-play-state: paused; } #stage .still, #stage .still :is(.who, .jump, .dust) { animation: none; }
+@keyframes wipe { from { clip-path: polygon(0 0, 0 0, -30% 100%, -30% 100%); } to { clip-path: polygon(0 0, 130% 0, 100% 100%, -30% 100%); } }
+@keyframes runin { from { transform: translateX(var(--dx)); } }
+@keyframes leap { 0% { transform: translateY(0) rotate(0); animation-timing-function: ease-out; } 36% { transform: translateY(-88px); animation-timing-function: ease-in; } 73% { transform: none; } 83% { transform: scale(1.14, .82); } 93% { transform: scale(.97, 1.04); } 100% { transform: none; } }
+@keyframes fall { 0% { transform: translateY(-110vh); animation-timing-function: ease-in; } 73% { transform: none; } 83% { transform: scale(1.16, .78); } 93% { transform: scale(.97, 1.05); } 100% { transform: none; } }
+@keyframes breathe { to { transform: scale(.992, 1.024); } }
+@keyframes dust { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(1.5); } }
+@keyframes mote { 0% { opacity: 0; transform: none; } 25% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--w), -230px); } }
+.pocket #top { position: absolute; z-index: 1; top: 10px; left: var(--side); right: var(--side); display: flex; flex-flow: row nowrap; align-items: flex-start; gap: 12px; pointer-events: none; } .pocket #top > * > * { pointer-events: auto; }
+.pocket h1 { flex: 1; font-size: 37px; line-height: 1.1; white-space: nowrap; color: var(--gold); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; filter: drop-shadow(0 3px 0 var(--ink)); transform: rotate(-2deg); transform-origin: 0 50%; } .pocket h1 span { display: inline-block; }
+.pocket #who-am-i, .pocket #guest { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 7px; }
+.pocket #who-am-i button, .pocket #guest input { height: 42px; margin: 0; padding: 0 12px; font-size: 14px; background: var(--paper); color: var(--ink); border: 2.5px solid var(--ink); } .pocket #who-am-i #toboard { background: var(--moss); color: #fff; }
+.pocket #guest label:not(.now) { flex: none; font-size: 0; } .pocket #guest label:not(.now) input { width: 128px; font-size: 16px; }
+.pocket #ways { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; margin: 0; padding: 9px var(--side) calc(9px + env(safe-area-inset-bottom, 0px) * .6); display: grid; grid-template: 44px 44px / minmax(0, 1fr) 186px; gap: 6px 10px; background: var(--ink); border-top: 3px solid var(--gold); }
+.pocket #online { display: contents; } .pocket #online :is(h2, p) { display: none; }
+.pocket #want { grid-row: 1 / 3; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.pocket #home #want button { grid-column: auto; display: flex; flex-direction: column; align-items: stretch; gap: 0; height: 100%; padding: 0; font-size: 11.5px; line-height: 1.1; text-align: center; background: #2d4143; border: 2px solid #4a6163; transition: transform .16s cubic-bezier(.3, 1.6, .6, 1); } .pocket #home #want button canvas { width: 100%; height: 56px; } .pocket #home #want button span { flex: 1; display: grid; place-content: center; padding: 0 2px; } .pocket #want small { display: none; }
+.pocket #home #want button[aria-pressed=true] { background: var(--gold); border-color: var(--gold); transform: translateY(-7px); }
+.pocket #home :is(#quick, #tofriends) { grid-column: 2; width: 100%; margin: 0; padding: 0; } .pocket #home #quick { font-size: 20px; } .pocket #tofriends { display: block; } .pocket #home #tofriends { font-size: 15px; color: #f4ecd8; background: var(--moss); border-color: #6b8d80; }
+.pocket #home button { transition: transform .12s; } .pocket #home button:active { transform: scale(.95); }
+.pocket #count { position: absolute; left: var(--side); bottom: calc(100% + 9px); margin: 0; padding: 3px 9px; border-radius: 3px; background: #1d2a2bd0; color: #f4ecd8; font-weight: 600; } .pocket #count:empty { display: none; }
+.pocket #friends { display: none; } .pocket #home #friends { position: absolute; right: var(--side); bottom: calc(100% + 11px); width: 292px; padding: 12px 14px 14px; background: var(--paper); border: 3px solid var(--ink); outline: 3px solid var(--gold); } .pocket .pals #friends { display: flex; animation: sheet .24s cubic-bezier(.3, 1.5, .6, 1) backwards; } .pocket #friends form { padding-top: 10px; } .pocket #friends #gang { display: none; }
+@keyframes sheet { from { opacity: 0; transform: translateY(18px) scale(.95); } }
+.pocket #foot { position: absolute; z-index: 1; top: 60px; left: var(--side); right: var(--side); margin: 0; pointer-events: none; } .pocket #foot > * { pointer-events: auto; } .pocket #foot .music { margin-left: auto; padding: 4px 10px; border-radius: 3px; background: #1d2a2bd0; color: #f4ecd8; font-size: 13px; } .pocket #home .music input { accent-color: var(--gold); width: 92px; }
+.pocket #foot #msg { flex: 0 1 auto; padding: 5px 11px; border-radius: 3px; background: var(--blood); color: #fff; font-weight: 700; font-size: 14px; } .pocket #foot #msg:empty { display: none; }
+.pocket .card #tale-open, .pocket #home #tale-open { position: absolute; z-index: 1; top: 100px; right: var(--side); width: 190px; height: 48px; margin: 0; } .pocket #tale-open b { font-size: 17px; white-space: nowrap; }
+/* while the game loads, only the title; then the words run into each other and the rest follows */
+.pocket:not(.go) #home > :not(#top) { visibility: hidden; } .pocket:not(.go) #who-am-i { display: none; } .pocket:not(.go) #top { top: calc(50% - 50px); } .pocket:not(.go) h1 { text-align: center; transform: none; font-size: 40px; }
+.pocket.go:not(.been) h1 span { animation: crash .62s cubic-bezier(.5, 0, .9, .6) .5s backwards; --from: -70vw; } .pocket.go:not(.been) h1 span + span { --from: 110vw; }
+.pocket.go:not(.been) #stage { animation: thud .34s linear .87s; } .pocket.go:not(.been) #ways { animation: rise .42s cubic-bezier(.2, .9, .3, 1) backwards; } .pocket.go:not(.been) :is(#who-am-i, #foot) { animation: appear .3s ease-out .95s backwards; }
+@keyframes crash { 0% { transform: translateX(var(--from)); } 60% { transform: none; animation-timing-function: ease-out; } 74% { transform: translateX(calc(var(--from) * .025)) scale(1.07, .95); animation-timing-function: ease-in-out; } 88% { transform: scale(.98, 1.03); } 100% { transform: none; } }
+@keyframes thud { 20% { transform: translate(-5px, 4px); } 45% { transform: translate(4px, -3px); } 70% { transform: translate(-2px, 2px); } }
+@keyframes rise { from { transform: translateY(110%); } } @keyframes appear { from { opacity: 0; } }
+@media (orientation: portrait) {
+  .pocket #top { flex-direction: column; align-items: center; top: calc(14px + env(safe-area-inset-top, 0px)); gap: 10px; } .pocket h1 { flex: none; font-size: min(44px, 11.4vw); transform-origin: 50% 50%; } .pocket #foot { top: calc(122px + env(safe-area-inset-top, 0px)); }
+  .pocket #ways { grid-template: auto 50px 46px / minmax(0, 1fr); gap: 8px; padding-top: 12px; } .pocket #want { grid-row: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 84px; } .pocket #home #want button:first-child { grid-column: span 2; } .pocket #home #want button canvas { height: 50px; } .pocket #home :is(#quick, #tofriends) { grid-column: 1; } .pocket #home #want button[aria-pressed=true] { transform: translateY(-3px); }
+}
+@media (max-width: 760px) and (orientation: landscape) { .pocket h1 { font-size: 27px; line-height: 42px; } .pocket #ways { grid-template-columns: minmax(0, 1fr) 160px; } .pocket #home #want button { font-size: 10px; } .pocket #home #quick { font-size: 17px; } .pocket #who-am-i button { padding: 0 9px; } .pocket #guest label:not(.now) input { width: 108px; } }
+@media (prefers-reduced-motion: reduce) { .pocket #home, .pocket #home * { animation: none !important; transition: none !important; } }

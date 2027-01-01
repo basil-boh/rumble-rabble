@@ -1,6 +1,7 @@
 import { UP, DOWN, LEFT, RIGHT, FIRE, E, GO, BITS, PREVIEW, MAX, CLASSES, step, visible, assist } from './sim.js';
 import { MODES, UPGRADES, PICKS, coop } from './modes.js';
 import { scene } from './scenes.js';
+import { setStage, openStage, pocket } from './stage.js';
 import { MAPS, clear, walk as steer, collide } from './map.js';
 import { draw, portrait, say, wound, fell, fellHero, sparks, kick, announce, effect, spill, resetDraw, cam, mapPicture, toFloor, TEAM } from './draw.js';
 import { play, fetchSong, setVolume, dip, heat } from './music.js';
@@ -42,7 +43,7 @@ function modeTile(k, name, tag, click) { // a wide picture tile, used on the hom
   b.type = 'button'; b.dataset.mode = k; c.width = 240; c.height = 120; scene(c, k, 1.2); s.textContent = tag; d.append(name, s); b.append(c, d); b.onclick = click; return b;
 }
 let want = load('want', 'any'); if (!Object.keys(MODES).includes(want)) want = 'any';
-const setWant = (k) => { want = k; save('want', k); for (const b of $('want').children) b.setAttribute('aria-pressed', b.dataset.mode === k); };
+const setWant = (k) => { want = k; save('want', k); for (const b of $('want').children) b.setAttribute('aria-pressed', b.dataset.mode === k); setStage(k); };
 $('want').append(modeTile('any', 'Any mode', 'Fastest to find a match', () => setWant('any')), ...Object.entries(MODES).map(([k, m]) => modeTile(k, m.name, tagOf(k), () => setWant(k)))); setWant(want);
 scene($('gang'), 'gang', 1.2);
 const tall = () => !!S?.story; // story mode's painted effects take a little longer to play out
@@ -57,11 +58,12 @@ addEventListener('resize', grow); grow();
 $('quick').onclick = () => connect({ t: 'quick', mode: want });
 async function countPlayers() {
   if ($('home').hidden || document.hidden) return;
-  try { const { players: n, town } = await (await fetch('/status')).json(); $('tale-open').querySelector('small').dataset.town = town ? `${town} in town now` : ''; $('count').textContent = (n ? `${n} ${n === 1 ? 'player' : 'players'} online now.` : 'Nobody else is online right now.') + (LOCAL ? ' This copy runs on a home network, so only people on the same Wi-Fi can be matched.' : ''); } catch { $('count').textContent = ''; }
+  try { const { players: n, town } = await (await fetch('/status')).json(); $('tale-open').querySelector('small').dataset.town = town ? `${town} in town now` : ''; $('count').textContent = (n ? `${n} ${n === 1 ? 'player' : 'players'} online now.` : 'Nobody else is online right now.') + (LOCAL && !pocket() ? ' This copy runs on a home network, so only people on the same Wi-Fi can be matched.' : ''); } catch { $('count').textContent = ''; }
 }
 countPlayers(); setInterval(countPlayers, 5000);
 $('code').value = (new URLSearchParams(location.search).get('lobby') || '').toUpperCase().slice(0, 4);
 if ($('code').value) $('home').classList.add('invited'); // arrived through a friend's link
+if (pocket()) $('name').placeholder = 'Your name';
 const show = (id) => { for (const k of ['home', 'lobby', 'account', 'board', 'report', 'tale', 'pals', 'town']) $(k).hidden = k !== id; if (id === 'home') exitTown(); placeSide(); };
 // The small chat in the corner: in town, and between friends during a quest.
 const placeSide = () => { const fight = !!S?.story && lob?.members.length > 1 && !touch; $('side').hidden = !(inTown() && !$('town').hidden) && !fight; $('side').className = fight ? 'fight' : ''; };
@@ -70,6 +72,7 @@ let counted = '';
 setup(show);
 const tools = { show: (id) => { show(id); placeChat(); }, el, load, save, connect, send: (o) => send(o), town: enterTown, inTown, lobby: () => lob, chime, fighting: () => !!S || !!lob?.playing, join: (code) => connect({ t: 'join', code }) }; setupPals(tools);
 if ('story' in document.documentElement.dataset) { await storyArt(); setupTale(tools); setupTown(tools); $('tale-open').hidden = false; } // the server says so when story mode is on
+requestAnimationFrame(() => openStage());
 const send = (o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
 function leave(text = '') { const w = ws, back = !text && lob?.story; ws = null; w?.close(); $('report').hidden = true; S = null; lob = null; chatting = false; song(); if (back) enterTown(); else show('home'); placeChat(); $('hud').hidden = true; menu(false); refreshPals(); $('msg').textContent = text; history.replaceState(null, '', '/'); }
 

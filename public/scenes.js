@@ -6,23 +6,25 @@ import { drawBeast, drawCrystal, drawAltar, drawOrb } from './beasts.js';
 import { drawMob, portrait } from './painted.js';
 const INK = '#1d2a2b', TAU = Math.PI * 2;
 let g, t, saga = false; // saga: a story picture, with the story's monsters
-const hero = (cls, x, y, k, a = 0.1, more = {}) => { g.save(); g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 20 * k, 7 * k, 0, 0, TAU); g.fill(); g.translate(x, y); if (style.tall && !more.gear) k *= 0.86; g.scale(k, k); drawHero(g, { cls, in: { a }, vx: 0, vy: 0, swing: 0, guard: 0, combo: 0, cd: [0, 0, 0, 0, 0], stun: 0, ...more }, t + cls); g.restore(); };
+let cast = null, mote = ''; // while the start screen asks for a scene in layers, fighters are noted here instead of painted
+const pose = (cls, k, a, more) => { g.scale(k, k); drawHero(g, { cls, in: { a }, vx: 0, vy: 0, swing: 0, guard: 0, combo: 0, cd: [0, 0, 0, 0, 0], stun: 0, ...more }, t + cls); };
+const hero = (cls, x, y, k, a = 0.1, more = {}) => { if (cast) { cast.push({ x, y, k, draw: (q) => { g = q; g.lineJoin = g.lineCap = 'round'; pose(cls, k, a, more); } }); return; } g.save(); g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 20 * k, 7 * k, 0, 0, TAU); g.fill(); g.translate(x, y); if (style.tall && !more.gear) k *= 0.86; pose(cls, k, a, more); g.restore(); };
 const beast = (k, x, y, s, left, more = {}) => { g.save(); g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, 18 * s, 6 * s, 0, 0, TAU); g.fill(); g.translate(x, y); g.scale(s, s); (saga ? drawMob : drawBeast)(g, { k, id: x, a: left ? Math.PI : 0, hp: 1, max: 1, sw: 0, busy: 0, dash: 0, ...more }, t); g.restore(); };
 const glow = (x, y, r, c) => { const d = g.createRadialGradient(x, y, 0, x, y, r); d.addColorStop(0, c); d.addColorStop(1, c.slice(0, 7) + '00'); g.fillStyle = d; g.fillRect(x - r, y - r, r * 2, r * 2); };
 const blob = (x, y, a, b, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, TAU); g.fill(); };
 function back(top, low, hills, ground) {
-  const d = g.createLinearGradient(0, 0, 0, 110); d.addColorStop(0, top); d.addColorStop(1, low); g.fillStyle = d; g.fillRect(0, 0, 360, 150);
-  for (const [x, a, b] of [[30, 90, 42], [150, 110, 30], [285, 120, 48]]) blob(x, 108, a, b, hills); g.fillStyle = ground; g.fillRect(0, 100, 360, 50); for (let i = 0; i < 9; i++) blob((i * 83) % 360, 112 + (i * 17) % 36, 34, 4, '#0000001c');
+  const d = g.createLinearGradient(0, 0, 0, 110); d.addColorStop(0, top); d.addColorStop(1, low); g.fillStyle = d; g.fillRect(-100, -500, 560, 650);
+  for (const [x, a, b] of [[30, 90, 42], [150, 110, 30], [285, 120, 48]]) blob(x, 108, a, b, hills); g.fillStyle = ground; g.fillRect(-100, 100, 560, 50); for (let i = 0; i < 9; i++) blob((i * 83) % 360, 112 + (i * 17) % 36, 34, 4, '#0000001c');
 }
 const views = {}; // a piece of the real land, baked by tools/quest-pictures.mjs. Plain hills until it has loaded
 function painted(n, ...colors) { const v = views[n]; if (v?.naturalWidth) g.drawImage(v, 0, 0, 360, 150); else back(...colors); }
 const star = (x, y, r, c, n = 8) => { g.beginPath(); for (let i = 0; i < n * 2; i++) { const q = i / n * Math.PI + 0.2, k = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(q) * k, y + Math.sin(q) * k); } g.closePath(); g.fillStyle = c; g.fill(); g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke(); };
-const motes = (n, c, rise) => { for (let i = 0; i < n; i++) { const u = (t * 0.12 * (1 + i % 3) + i * 0.37) % 1; g.globalAlpha = Math.sin(u * Math.PI); blob((i * 67 + Math.sin(t + i) * 8) % 360, rise ? 140 - u * 130 : 10 + (i * 41) % 90, 1.6 + i % 2, 1.6 + i % 2, c); } g.globalAlpha = 1; };
+const motes = (n, c, rise) => { if (cast) { mote = c; return; } for (let i = 0; i < n; i++) { const u = (t * 0.12 * (1 + i % 3) + i * 0.37) % 1; g.globalAlpha = Math.sin(u * Math.PI); blob((i * 67 + Math.sin(t + i) * 8) % 360, rise ? 140 - u * 130 : 10 + (i * 41) % 90, 1.6 + i % 2, 1.6 + i % 2, c); } g.globalAlpha = 1; };
 
 const SCENES = {
   any() { // a slice of every mode, for "surprise me"
-    ['#8a3d48', '#2b6485', '#6fae7a', '#4b3179', '#8f3325', '#b98a45'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.moveTo(i * 64 - 30, 150); g.lineTo(i * 64 + 6, 0); g.lineTo(i * 64 + 80, 0); g.lineTo(i * 64 + 44, 150); g.fill(); });
-    hero(15, 180, 140, 1.5, 0.1); hero(3, 80, 142, 1.25, 0.1); hero(16, 282, 142, 1.25, Math.PI - 0.1);
+    const c = ['#8a3d48', '#2b6485', '#6fae7a', '#4b3179', '#8f3325', '#b98a45']; for (let i = -4; i < 8; i++) { g.fillStyle = c[(i + 6) % 6]; g.beginPath(); g.moveTo(i * 64 - 30, 150); g.lineTo(i * 64 + 126, -500); g.lineTo(i * 64 + 200, -500); g.lineTo(i * 64 + 44, 150); g.fill(); }
+    hero(1, 180, 140, 1.5, 0.1); hero(7, 80, 142, 1.3, 0.1); hero(4, 282, 142, 1.3, Math.PI - 0.1);
   },
   gang() {
     back('#4f93ad', '#f3dba4', '#7fae7d', '#5c9460'); glow(180, 60, 150, '#fff3c480'); motes(8, '#fff', true);
@@ -80,6 +82,11 @@ const VIEWS = ['sands', 'frost', 'crypt', 'spore', 'skies', 'ember'];
 export function scene(c, mode, time) {
   c.dataset.scene = mode; if (VIEWS.includes(mode) && !views[mode]?.naturalWidth) { const v = (views[mode] ??= Object.assign(new Image(), { src: `quest-${mode}.jpg` })); v.addEventListener('load', () => { if (c.dataset.scene === mode) scene(c, mode, time); }, { once: true }); }
   settle(c, () => paintScene(c, mode, time));
+}
+// The same scene in layers: everything but the fighters goes on the canvas, with more sky above and more land (side) left and right, and the fighters come back as a list to paint one by one.
+export function layers(c, mode, time, sky, side) {
+  g = c.getContext('2d'); t = time; const k = c.width / (360 + side * 2); g.setTransform(k, 0, 0, k, side * k, sky * k); g.lineJoin = g.lineCap = 'round'; cast = []; mote = '';
+  try { SCENES[mode](); return { cast, mote }; } finally { cast = null; }
 }
 function paintScene(c, mode, time) {
   g = c.getContext('2d'); t = time; g.setTransform(1, 0, 0, 1, 0, 0); const k = Math.max(c.width / 360, c.height / 150); g.translate((c.width - 360 * k) / 2, c.height - 150 * k); g.scale(k, k); g.lineJoin = g.lineCap = 'round'; const was = style.tall; style.tall = ['tale', 'road', 'farm', 'morrakh', 'sands', 'frost', 'crypt', 'spore', 'skies', 'ember'].includes(mode); saga = ['tale', 'road', 'farm', 'camp', 'woods', 'king', 'morrakh', 'sands', 'frost', 'crypt', 'spore', 'skies', 'ember'].includes(mode); SCENES[mode](); style.tall = was;

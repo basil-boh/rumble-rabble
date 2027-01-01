@@ -5,14 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Rumble Rabble</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='1.5' y='1.5' width='61' height='61' rx='14' fill='%2335564c' stroke='%231d2a2b' stroke-width='3'/><g stroke='%231d2a2b' stroke-width='3' stroke-linejoin='round'><g transform='translate(33 31) rotate(-45)'><path d='M-4.5 12V-14L-10 -26H10L4.5 -14V12Z' fill='%23f0b23c'/><path d='M-5.5 9H5.5L9 27H-4Z' fill='%23a35f34'/></g><g transform='translate(31 31) rotate(45)'><path d='M-5 11V-20L0 -28L5 -20V11Z' fill='%23f7f1df'/><path d='M-3.5 14H3.5V27H-3.5Z' fill='%23a35f34'/><path d='M-11 9H11V15.5H-11Z' fill='%23c23b2e'/></g></g></svg>">
+<script>{ const m = matchMedia('(pointer: coarse) and (max-height: 480px), (pointer: coarse) and (max-width: 620px)'), set = () => document.documentElement.classList.toggle('pocket', m.matches); m.addEventListener('change', set); set(); }</script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <canvas id="c"></canvas>
 
 <main id="home" class="card">
+  <div id="stage" aria-hidden="true"></div>
   <canvas id="heroes" width="1720" height="300" role="img" aria-label="The eighteen fighters"></canvas>
-  <div id="top"><h1>Rumble Rabble</h1><div id="who-am-i"><button id="topals" type="button" hidden>Friends</button><button id="toboard" type="button" hidden>Leaderboard</button><button id="mine" type="button" hidden></button><span id="guest"><button id="signin" type="button" hidden>Sign in</button><label>Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false"></label></span></div></div>
+  <div id="top"><h1><span>Rumble</span> <span>Rabble</span></h1><div id="who-am-i"><button id="topals" type="button" hidden>Friends</button><button id="toboard" type="button" hidden>Leaderboard</button><button id="mine" type="button" hidden></button><span id="guest"><button id="signin" type="button" hidden>Sign in</button><label>Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false"></label></span></div></div>
   <button id="tale-open" type="button" hidden><canvas id="tale-pic" width="1400" height="200" aria-hidden="true"></canvas><span><b>Story mode</b><small>Visit the town, level up your fighters, buy gear and find the broken crown. Alone or with friends.</small></span></button>
   <div id="ways">
     <section id="online">
@@ -20,6 +22,7 @@
       <p>Get matched with whoever is around. Bots fill any empty spots.</p>
       <div id="want" class="picks" role="group" aria-label="Game mode"></div>
       <button id="quick" class="big">Find a match</button>
+      <button id="tofriends" type="button" aria-expanded="false" aria-controls="friends">Play with friends</button>
       <small id="count" role="status"></small>
     </section>
     <section id="friends">
